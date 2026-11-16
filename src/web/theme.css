@@ -29,6 +29,9 @@
   --pos: var(--mint);
   --neg: #ff967a;
   --warn: #ffc861;
+  /* action pair: green = go, red = give up. AA on their own text colour */
+  --go-bg: #3fbf7a; --go-fg: #06241c; --go-line: #86e3b0;
+  --stop-bg: #b83224; --stop-fg: #fff7ea; --stop-line: #ff967a;
   --radius: 14px;
   --font-display: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
   --font-ui: 'Bricolage Grotesque Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -57,6 +60,8 @@
     --pos: #0b6b3f;
     --neg: #b23a1a;
     --warn: #9a5b00;
+    --go-bg: #1f7a46; --go-fg: #ffffff; --go-line: #0b6b3f;
+    --stop-bg: #a82a1c; --stop-fg: #fff7ea; --stop-line: #7a1d12;
     --sign-shadow: 2px 2px 0 color-mix(in srgb, #8a6a1f 35%, transparent);
     color-scheme: light;
   }
@@ -103,6 +108,11 @@ button:hover, a.btn:hover { border-color: var(--brass); }
 /* ghost first, so a selected chip (ghost + primary) always gets the readable primary pair */
 button.ghost, a.btn.ghost { background: transparent; }
 button.primary, a.btn.primary { background: var(--brass-soft); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); color: #1d1608; border-color: var(--brass); font-weight: 680; }
+/* go / stop: flat fills, so Play and Pass (or Call and Fold) can never be mistaken for each other */
+button.go { background: var(--go-bg); color: var(--go-fg); border-color: var(--go-line); font-weight: 680; }
+button.stop { background: var(--stop-bg); color: var(--stop-fg); border-color: var(--stop-line); font-weight: 680; }
+button.go:hover, button.stop:hover { border-color: var(--text); }
+button.go:disabled, button.stop:disabled { opacity: .7; filter: saturate(.8); }
 button:disabled { opacity: .5; cursor: not-allowed; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--brass-soft); outline-offset: 2px; }
 input, select {

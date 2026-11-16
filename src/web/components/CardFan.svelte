@@ -92,6 +92,6 @@
 
 <style>
   .fan { isolation: isolate; position: relative; width: 100%; height: 100%; min-height: 40px; }
-  .slot { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; transition: transform .14s ease; }
+  .slot { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; transition: transform .18s cubic-bezier(.34, 1.56, .64, 1); }
   @media (prefers-reduced-motion: reduce) { .slot { transition: none; } }
 </style>

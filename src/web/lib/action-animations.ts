@@ -28,7 +28,8 @@ export function movements(game: string, before: View, after: View): Movement[] {
       for (const card of after.lead.cards) out.push({ from: seat(after.lead.by, you), to: 'played', card });
     }
     for (const id of after.passed) if (!before.passed.includes(id)) out.push({ from: `seat:${id}`, to: `seat:${id}`, pulse: true });
-    if (before.lead && !after.lead) out.push({ from: 'played', to: 'stock', card: null });
+    // everyone passed: the pile goes to whoever won the trick
+    if (before.lead && !after.lead) for (const card of before.lead.cards) out.push({ from: 'played', to: seat(before.lead.by, you), card });
     if (!before.done && after.done) for (const id of players.filter(id => id !== you)) for (const card of after.hands?.[id] ?? []) out.push({ from: `seat:${id}`, to: 'reveal', card });
   } else if (game === 'poker') {
     const actor = before.toAct as string | null;

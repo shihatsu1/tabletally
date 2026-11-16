@@ -87,7 +87,7 @@
 
   {#if me !== null}
     <div class="hole">
-      <div class="holefan" class:folded={mySeat?.folded}><CardFan cards={view.hole} spread={14} maxW={100} label={t('play.yourHand')} /></div>
+      <div class="holefan" class:folded={mySeat?.folded}><CardFan cards={view.hole} spread={14} maxW={150} label={t('play.yourHand')} /></div>
       {#if mySeat?.folded}<span class="dim small">{t('poker.folded')}</span>{:else if mySeat?.allIn}<span class="small">{t('poker.allin')}</span>{/if}
     </div>
 
@@ -108,11 +108,11 @@
         </div>
       {:else}
         <div class="row">
-          <button type="button" onclick={() => onmove({ t: 'fold' })}>{t('poker.fold')}</button>
+          <button type="button" class="stop" onclick={() => onmove({ t: 'fold' })}>{t('poker.fold')}</button>
           {#if view.toCall === 0}
-            <button type="button" class="primary" onclick={() => onmove({ t: 'check' })}>{t('poker.check')}</button>
+            <button type="button" class="go" onclick={() => onmove({ t: 'check' })}>{t('poker.check')}</button>
           {:else}
-            <button type="button" class="primary" onclick={() => onmove({ t: 'call' })}>{t('poker.call', { n: view.toCall })}</button>
+            <button type="button" class="go" onclick={() => onmove({ t: 'call' })}>{t('poker.call', { n: view.toCall })}</button>
           {/if}
           <button type="button" disabled={bounds === null} onclick={() => (raiseOpen = true)}>{view.toCall === 0 ? t('poker.bet') : t('poker.raise')}</button>
         </div>
@@ -126,7 +126,9 @@
   .status .msg { flex: 1; min-width: 0; }
   .pk { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1 1 auto; max-height: 100%; }
   .row, .raise { flex: none; }
-  .hole { flex: 1 1 0; min-height: 64px; max-height: 190px; }
+  .hole { flex: 1 1 0; min-height: 64px; max-height: 300px; }
+  /* the actions sit at the bottom edge, where the thumb rests and where they are on every turn */
+  .pk > .row, .pk > .raise { margin-top: auto; }
   .holefan { width: min(240px, 100%); height: 100%; margin: 0 auto; }
   .holefan.folded { opacity: .5; }
   .status { flex: none; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); font-size: var(--step--1); line-height: 1.3; }
@@ -162,7 +164,7 @@
     .pk > .status { grid-column: 1 / -1; padding: 2px 6px; }
     .pk > .felt { grid-column: 1; grid-row: 2; justify-content: center; overflow-y: auto; }
     .pk > .hole { grid-column: 2; grid-row: 2; max-height: none; min-height: 0; }
-    .pk > .row, .pk > .raise { grid-column: 3; grid-row: 2; align-self: center; }
+    .pk > .row, .pk > .raise { grid-column: 3; grid-row: 2; align-self: center; margin-top: 0; }
     .pk > .row { flex-wrap: wrap; }
     .raise { gap: 2px; }
     .quick { flex-wrap: wrap; }

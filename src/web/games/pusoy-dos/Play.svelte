@@ -75,9 +75,9 @@
   {#if view.you !== null}
     <div class="hand"><CardFan cards={view.hand} selected={picked} onpick={toggle} maxW={124} label={t('play.yourHand')} /></div>
     <div class="row">
-      <button type="button" class="primary" disabled={!canPlay} onclick={play}>{t('play.playBtn')}</button>
-      <button type="button" disabled={!mine || view.lead === null} onclick={pass}>{t('play.passBtn')}</button>
-      <button type="button" class="ghost" disabled={picked.length === 0} onclick={() => (picked = [])}>{t('play.clear')}</button>
+      <button type="button" class="go" disabled={!canPlay} onclick={play}>{t('play.playBtn')}</button>
+      <button type="button" class="ghost clear" disabled={picked.length === 0} onclick={() => (picked = [])}>{t('play.clear')}</button>
+      <button type="button" class="stop" disabled={!mine || view.lead === null} onclick={pass}>{t('play.passBtn')}</button>
     </div>
   {/if}
 </div>
@@ -101,14 +101,15 @@
   .rv { display: flex; align-items: center; gap: 6px; }
   .who { width: 64px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rvfan { flex: 1; height: 58px; }
-  .row { display: flex; gap: 8px; }
+  .row { display: flex; gap: 8px; margin-top: auto; } /* buttons rest at the bottom edge */
   .row button { flex: 1; }
+  .row .clear { flex: 0.7; }
   @media (orientation: landscape) and (max-height: 460px) {
     .pd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 3px 8px; }
     .status { grid-column: 1 / -1; padding: 2px 6px; }
     .mat { grid-column: 1; grid-row: 2 / 4; min-height: 0; }
     .hand { grid-column: 2; grid-row: 2; min-height: 0; }
-    .row { grid-column: 2; grid-row: 3; }
+    .row { grid-column: 2; grid-row: 3; margin-top: 0; }
     .reveal { grid-column: 1; grid-row: 2; overflow: hidden; }
   }
 </style>

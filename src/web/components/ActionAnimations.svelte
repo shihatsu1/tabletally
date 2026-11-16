@@ -60,10 +60,12 @@
       node.className = 'action-cue';
       node.textContent = t(`poker.${m.action === 'allin' ? 'allinBtn' : m.action === 'call' ? 'actionCall' : m.action}`);
       root.append(node);
+      // just below the seat, so the player's name and chips stay readable while the action shows
+      const below = target.getBoundingClientRect().bottom + 15;
       const anim = node.animate([
-        { transform: `translate(${to.x}px, ${to.y}px) translate(-50%, -50%) scale(.8)`, opacity: 0 },
+        { transform: `translate(${to.x}px, ${below}px) translate(-50%, -50%) scale(.8)`, opacity: 0 },
         { opacity: 1, offset: .2 },
-        { transform: `translate(${to.x}px, ${to.y - 24}px) translate(-50%, -50%) scale(1)`, opacity: 0 },
+        { transform: `translate(${to.x}px, ${below + 6}px) translate(-50%, -50%) scale(1)`, opacity: 0 },
       ], { duration: 1100, delay, fill: 'both', easing: 'ease-out' });
       effects.add(anim);
       void anim.finished.catch(() => undefined).then(() => { effects.delete(anim); node.remove(); });
@@ -77,18 +79,33 @@
     const coin = m.coin !== undefined;
     node.className = coin ? 'moving-coin' : 'moving-card';
     if (coin) node.textContent = String(m.coin);
-    else if (m.card !== null && m.card !== undefined) {
-      node.classList.add('face');
-      node.style.backgroundPosition = `${((m.card % 13) * 100) / 12}% ${Math.floor(m.card / 13) * 100 / 3}%`;
-    }
+    // Cards turned over at a showdown or on the board travel face-down and flip half-way.
+    const flip = !coin && m.card != null && (m.to === 'board' || m.to === 'reveal');
+    const facePos = (el: HTMLElement) => { el.style.backgroundPosition = `${((m.card! % 13) * 100) / 12}% ${Math.floor(m.card! / 13) * 100 / 3}%`; };
+    if (!coin && m.card != null && !flip) { node.classList.add('face'); facePos(node); }
     root.append(node);
     const release = !coin && m.card != null && target instanceof HTMLElement && target.hasAttribute('data-animation-card') ? conceal(target) : () => {};
-    const duration = coin ? 400 : 300;
-    const anim = node.animate([
+    const duration = coin ? 400 : flip ? 420 : 300;
+    const at = (p: number) => ({ x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p });
+    const mid = at(.5);
+    const frames: Keyframe[] = [
       { transform: `translate(${from.x}px, ${from.y}px) translate(-50%, -50%) scale(.8)`, opacity: 0 },
       { opacity: 1, offset: .12 },
+      ...(flip ? [{ transform: `translate(${mid.x}px, ${mid.y}px) translate(-50%, -50%) scale(0, 1)`, offset: .5 }] : []),
       { transform: `translate(${to.x}px, ${to.y}px) translate(-50%, -50%) scale(1)`, opacity: 1 },
-    ], { duration, delay, easing: 'ease-in-out', fill: 'both' });
+    ];
+    if (flip) {
+      // The face appears at the half-way point as part of the same clock as the movement (not a timer), so a paused or
+      // seeked animation always shows the right side of the card.
+      const layer = document.createElement('span');
+      layer.className = 'face-layer';
+      facePos(layer);
+      node.append(layer);
+      const swap = layer.animate([{ opacity: 0 }, { opacity: 0, offset: .499 }, { opacity: 1, offset: .5 }, { opacity: 1 }], { duration, delay, fill: 'both' });
+      effects.add(swap);
+      void swap.finished.catch(() => undefined).then(() => effects.delete(swap));
+    }
+    const anim = node.animate(frames, { duration, delay, easing: 'ease-in-out', fill: 'both' });
     effects.add(anim);
     void anim.finished.catch(() => undefined).then(() => { effects.delete(anim); release(); node.remove(); });
   }
@@ -176,8 +193,9 @@
   :global(.animation-arriving) { opacity: 0 !important; }
   :global(.animation-highlight) { outline: 3px solid var(--brass-soft, #e3c77f) !important; outline-offset: 2px; }
   .motion-layer { position: fixed; inset: 0; pointer-events: none; z-index: 100; overflow: hidden; }
-  .motion-layer :global(.action-cue) { position: fixed; left: 0; top: 0; white-space: nowrap; padding: 5px 10px; border: 1px solid var(--brass-soft); border-radius: 999px; background: var(--felt-950); color: var(--cream); font-weight: 800; box-shadow: 0 3px 12px #0009; }
+  .motion-layer :global(.action-cue) { position: fixed; left: 0; top: 0; white-space: nowrap; padding: 3px 9px; font-size: .8rem; line-height: 1.2; border: 1px solid var(--brass-soft); border-radius: 999px; background: var(--felt-950); color: var(--cream); font-weight: 800; box-shadow: 0 3px 12px #0009; }
   .motion-layer :global(.moving-card) { position: fixed; left: 0; top: 0; width: 32px; height: 46px; border: 2px solid #f8efd8; border-radius: 4px; box-shadow: 0 2px 6px #0008; background: repeating-linear-gradient(45deg,#b18c47 0 2px,#164535 2px 6px); }
+  .motion-layer :global(.moving-card .face-layer) { position: absolute; inset: 0; border-radius: 2px; background-image: url('/cards/deck.webp'); background-size: 1300% 400%; background-repeat: no-repeat; background-color: white; opacity: 0; }
   .motion-layer :global(.moving-card.face) { background-image: url('/cards/deck.webp'); background-size: 1300% 400%; background-repeat: no-repeat; background-color: white; }
   .motion-layer :global(.moving-coin) { position: fixed; left: 0; top: 0; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 50%; border: 2px solid #ffe4a0; background: #a67419; box-shadow: 0 2px 7px #0009; color: white; display: grid; place-items: center; font-size: 11px; font-weight: 800; }
 </style>

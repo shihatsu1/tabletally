@@ -305,8 +305,8 @@
       </div>
     {:else if myTurn && view.phase === 'fight'}
       <div class="row">
-        <button type="button" onclick={() => send({ t: 'respond', challenge: false })}>{t('tong.play.fold')}</button>
-        <button type="button" class="primary" onclick={() => send({ t: 'respond', challenge: true })}>{t('tong.play.challenge')}</button>
+        <button type="button" class="stop" onclick={() => send({ t: 'respond', challenge: false })}>{t('tong.play.fold')}</button>
+        <button type="button" class="go" onclick={() => send({ t: 'respond', challenge: true })}>{t('tong.play.challenge')}</button>
       </div>
     {/if}
   {/if}
@@ -337,8 +337,8 @@
   @media (max-width: 400px) { .pile { flex-direction: column; gap: 2px; } }
   /* the pot sits on the table with the two piles */
   .potbox { display: inline-flex; flex-direction: column; align-items: center; min-width: 0; max-width: 92px; line-height: 1.1; padding: 4px 8px; border: 1px dashed rgba(243, 233, 210, .5); border-radius: 14px; }
-  .potamt { font-family: var(--font-display); font-size: var(--step-1); color: var(--brass-soft); font-variant-numeric: lining-nums; }
-  .potsub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: .66rem; color: var(--text-dim); white-space: nowrap; }
+  .potamt { font-family: var(--font-display); font-size: var(--step-1); color: var(--accent); font-variant-numeric: lining-nums; }
+  .potsub { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: .66rem; color: var(--text-dim); white-space: normal; text-align: center; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
   .row { min-height: 44px; }
   /* the discard pile: up to two older cards peek out to the left of the top card */
   .dpile { position: relative; display: block; width: calc(var(--ps) + 16px); height: calc(var(--ps) * 1.4536); }

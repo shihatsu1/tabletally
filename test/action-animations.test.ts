@@ -34,4 +34,13 @@ describe('visible action movements', () => {
     expect(out).toContainEqual({ from: 'pot', to: 'seat:a', coin: 10 });
     expect(out).toContainEqual({ from: 'pot', to: 'seat:b', coin: 10 });
   });
+  it('sends a cleared Pusoy Dos trick to the player who led it', () => {
+    const before = { you: 'a', players: ['a', 'b', 'c'], lead: { by: 'b', cards: [5, 6] }, passed: ['a', 'c'], done: false };
+    const after = { ...before, lead: null, passed: [] };
+    expect(movements('pusoy-dos', before, after)).toEqual([
+      { from: 'played', to: 'seat:b', card: 5 },
+      { from: 'played', to: 'seat:b', card: 6 },
+    ]);
+    expect(movements('pusoy-dos', { ...before, lead: { by: 'a', cards: [7] } }, after)).toEqual([{ from: 'played', to: 'hand', card: 7 }]);
+  });
 });

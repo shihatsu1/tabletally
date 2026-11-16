@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick, type Snippet } from 'svelte';
   import type { RoomView } from '../../shared/protocol';
-  import { fx, setSound } from '../lib/effects.svelte';
+  import { fx, reducedMotion, setSound } from '../lib/effects.svelte';
   import { t } from '../lib/i18n.svelte';
   import { send, session } from '../lib/session.svelte';
   import Icon from './Icon.svelte';
@@ -61,6 +61,17 @@
     if (target && draft.trim() !== '') send(target.id === youId ? { t: 'rename', name: draft } : { t: 'rename', name: draft, playerId: target.id });
     editing = null;
   }
+  // A move the server refused: shake the hand once, so the player sees which part to fix. The error text also shows.
+  let lastError: unknown = null;
+  $effect(() => {
+    const err = session.error;
+    if (!err || err === lastError) return;
+    lastError = err;
+    if (err.code === 'offline' || reducedMotion()) return;
+    for (const el of document.querySelectorAll('.pd .hand, .ps .hand, .ti .hand, .pk .hole')) {
+      el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 280, easing: 'ease-out' });
+    }
+  });
   const errorText = $derived(session.error ? (t(`error.${session.error.code}`) !== `error.${session.error.code}` ? t(`error.${session.error.code}`) : session.error.message) : '');
 </script>
 
@@ -70,7 +81,7 @@
   <ActionAnimations />
   <div class="base" inert={menuOpen}>
   <header>
-    <h1 class="title"><strong>{room.name}</strong> <small class="dim">{t(`game.${room.gameId}`)} · {room.code}</small></h1>
+    <h1 class="title"><strong>{room.name}</strong> <small class="dim"><span class="gname">{t(`game.${room.gameId}`)}</span> · <span class="code">{room.code}</span></small></h1>
     <span class="status" class:live role="status" aria-label={t(`room.status.${live ? 'live' : 'reconnecting'}`)}>{#if !live}{t('room.status.reconnecting')}{/if}</span>
     {#if youId}<button type="button" class="ghost icon" aria-label={t('react.open')} aria-expanded={reactOpen} onclick={() => (reactOpen = !reactOpen)}><Icon name="smile" /></button>{/if}
     <button type="button" class="ghost icon" aria-label={t('room.menu')} bind:this={menuBtn} onclick={openMenu}><Icon name="menu" /></button>
@@ -140,6 +151,12 @@
   .base { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
   header { display: flex; align-items: center; gap: 6px; min-height: 36px; }
   .title { flex: 1; min-width: 0; margin: 0; font-family: var(--font-ui); font-weight: 400; line-height: 1.2; text-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--step-0); }
+  /* the room code is what friends type to join, so the game name shortens first and the code never does */
+  .title { display: flex; align-items: baseline; gap: .4em; }
+  .title strong { flex: 0 0 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+  .title small { display: flex; gap: .3em; min-width: 0; flex: 1 1 0; }
+  .gname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .code { flex: none; }
   .title strong { font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: var(--step-1); color: var(--accent); text-shadow: var(--sign-shadow); }
   .title small { font-size: var(--step--2); font-weight: 500; }
   .status { flex: none; font-size: .75rem; color: #ffb79e; white-space: nowrap; }
@@ -148,9 +165,11 @@
   .icon { min-height: 44px; min-width: 44px; padding: 0; border-radius: 12px; display: inline-grid; place-items: center; color: var(--accent); }
   /* a pop-over under the header, so opening it never pushes the game down */
   .react { position: absolute; z-index: 8; top: calc(env(safe-area-inset-top) + 46px); left: 10px; right: 10px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg, #0b2f25); box-shadow: 0 8px 20px rgba(0,0,0,.45); }
-  .err { margin: 0; font-size: .8rem; }
+  /* shown over the gap under the seats instead of pushing the whole game down 30 px when a move is refused */
+  .err { position: relative; z-index: 3; margin: 0 0 calc(-1.04rem - 8px); font-size: .8rem; line-height: 1.3; background: var(--bg, #0b2f25); }
+  @media (orientation: landscape) and (max-height: 600px) { .err { margin-bottom: calc(-1.04rem - 2px); } }
   .play.offline { opacity: .55; filter: grayscale(.4); }
-  .play { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: hidden; padding-top: 22px; }
+  .play { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: hidden; padding-top: 26px; /* room for the 24 px "Last hand" pill above the table */ }
   .sheet { position: absolute; inset: 0; width: min(520px, 100%); margin: auto; z-index: 30; display: flex; flex-direction: column; background: var(--bg, #0b2f25); padding: calc(env(safe-area-inset-top) + 6px) 10px 10px; }
   .sheet-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; }
   .sheet-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }

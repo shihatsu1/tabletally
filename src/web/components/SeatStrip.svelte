@@ -93,6 +93,8 @@
   .total { grid-area: total; font-size: .9rem; color: var(--cream-dim); }
   .total.pos { color: #7fe0a8; }
   .total.neg { color: #ff9a78; }
+  /* the seat chip stays dark in light mode, so the number inside keeps the chip's own bright colours */
+  .total.pos :global(.num), .total.neg :global(.num) { color: inherit; }
   .delta { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-weight: 800; font-size: 1rem; text-shadow: 0 2px 6px rgba(0,0,0,.8); animation: rise 3.5s ease-out forwards; pointer-events: none; z-index: 3; }
   .delta.pos { color: var(--mint, #6fd49a); }
   .delta.neg { color: #ff9a78; }

@@ -140,12 +140,12 @@
 
   {#if revealing && view.reveal}
     <p class="dim small legend">{view.you ? t('pusoy.play.revealHelp') : t('pusoy.play.revealHelpAll')}</p>
-    <div class="reveal">
-      {#each order as id (id)}
+    <div class="reveal" class:stack={order.length <= 2}>
+      {#each order as id, pi (id)}
         {@const r = view.reveal[id]}
         {@const pr = view.you && id !== view.you && view.outcome ? pairFor(view.outcome, view.you, id) : null}
         {@const units = view.outcome?.units[id] ?? 0}
-        <div class="player" class:me={id === view.you}>
+        <div class="player" class:me={id === view.you} style="--p: {pi}">
           <div class="phead">
             <strong class="pn">{id === view.you ? t('room.you') : nameOf(id)}</strong>
             {#if pr}<span class="vs dim">{t('pusoy.play.vsYou', { n: fmt(pr.units * stake) })}</span>{/if}
@@ -157,7 +157,7 @@
             {@const arr = r.arrangement}
             <div class="rows3">
               {#each ROWS as row, k (row)}
-                <div class="cell">
+                <div class="cell" style="--k: {k}">
                   <span class="mk" class:w={pr?.how === 'rows' && pr.rows[k] === 1} class:l={pr?.how === 'rows' && pr.rows[k] === -1}>
                     {#if pr?.how === 'rows'}
                       <!-- marks are from your side: ✓ your row beat theirs -->
@@ -165,7 +165,7 @@
                     {/if}
                     {kindOf(arr, row)}
                   </span>
-                  <div class="mini"><CardFan cards={arr[row]} spread={0} maxW={64} label={`${nameOf(id)}: ${t(`pusoy.play.row.${row}`)}`} /></div>
+                  <div class="mini"><CardFan cards={arr[row]} spread={0} maxW={order.length <= 2 ? 96 : 64} label={`${nameOf(id)}: ${t(`pusoy.play.row.${row}`)}`} /></div>
                 </div>
               {/each}
             </div>
@@ -219,12 +219,25 @@
   .pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vs { font-size: .72rem; }
   .rows3 { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 3fr 4fr 4fr; grid-template-rows: minmax(0, 1fr); gap: 6px; }
+  /* the showdown, one row at a time: front, then middle, then back, each mark popping after its row */
+  .cell { animation: row-in .35s var(--ease) both; animation-delay: calc(var(--p, 0) * 150ms + var(--k, 0) * 350ms); }
+  .mk > span[aria-hidden] { display: inline-block; animation: mark-pop .3s var(--ease) both; animation-delay: calc(var(--p, 0) * 150ms + var(--k, 0) * 350ms + 250ms); }
+  @keyframes row-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes mark-pop { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .cell, .mk > span[aria-hidden] { animation: none; } }
   .cell { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .mk { font-size: .66rem; line-height: 1.2; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mk.w { color: var(--pos); }
   .mk.l { color: var(--neg); }
   .mk > span[aria-hidden] { font-weight: 800; margin-right: 3px; }
   /* the fan fills whatever height is left in the box, so the cards always stay inside it */
+  /* two players, upright phone: front, middle and back stack as three wide rows with bigger cards */
+  @media (orientation: portrait) {
+    .reveal.stack .rows3 { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    .reveal.stack .cell { flex-direction: row; align-items: center; gap: 8px; }
+    .reveal.stack .mk { flex: none; width: 5.6rem; }
+    .reveal.stack .mini { align-self: stretch; }
+  }
   .mini { flex: 1 1 0; min-height: 0; position: relative; }
   .mini > :global(.fan) { position: absolute; inset: 0; min-height: 0; }
   .nat { color: var(--brass-soft, var(--brass)); font-size: .85rem; }
