@@ -10,14 +10,14 @@
  *   ones who have shown a meld may challenge. Lowest hand total wins; a tie goes to the challenger.
  * - Using every card (melds, lay-offs, last discard) ends the hand: Tong-its.
  * - When the last stock card has been drawn and that player has discarded, the hand ends: lowest total among
- *   players who have shown a meld wins.
- * - Players who never showed a meld are burned.
+ *   players who have shown a meld or still hold a secret four of a kind wins.
+ * - Players who never showed a meld are burned unless they still hold a secret four of a kind at the end.
  */
 import type { BotLevel, PlayEngine } from '../../core/play';
 import { makeRng, rngFrom, shuffle, type Rng } from '../../core/rng';
 import type { Card } from '../cards';
 import { rankOf, suitOf } from '../cards';
-import { bestDeadwood, discardAdvice, organize, pointsOf } from './hand';
+import { bestDeadwood, discardAdvice, organize, pointsOf, resultArrangement } from './hand';
 import type { Ending, TongItsInput, TongItsSetup } from './index';
 import { isInt } from '../../core/check';
 
@@ -160,6 +160,15 @@ export interface TiView {
 
 const without = (cards: readonly Card[], drop: readonly Card[]): Card[] => cards.filter((c) => !drop.includes(c));
 const openedBy = (s: Pick<TiState, 'melds'>, id: string): boolean => s.melds.some((m) => m.owner === id);
+
+/** Undeclared sets stay private in the hand; no move or public meld is needed. */
+function heldSecrets(cards: readonly Card[]): number {
+  const ranks = new Map<number, number>();
+  for (const card of cards) ranks.set(rankOf(card), (ranks.get(rankOf(card)) ?? 0) + 1);
+  return [...ranks.values()].filter((count) => count === 4).length;
+}
+
+const safeFromBurn = (s: TiState, id: string): boolean => openedBy(s, id) || heldSecrets(s.hands[id] as Card[]) > 0;
 
 /** Who must act now: the player on turn, or the next opened player who still has to answer a fight. */
 function actor(s: TiState): string | null {
@@ -328,7 +337,7 @@ function resolveFight(s: TiState): TiState {
 }
 
 function endByStock(s: TiState): TiState {
-  const opened = s.players.filter((id) => openedBy(s, id));
+  const opened = s.players.filter((id) => safeFromBurn(s, id));
   const pool = opened.length > 0 ? opened : s.players;
   // Ties go to the player who would have drawn next.
   const i = s.players.indexOf(s.turn);
@@ -453,7 +462,7 @@ function result(s: TiState): Record<string, unknown> | null {
   const { winner, ending } = s.end;
   const mine = s.melds.filter((m) => m.owner === winner);
   const input: Partial<TongItsInput> & { winner: string; ending: Ending } = { winner, ending };
-  const burned = s.players.filter((id) => id !== winner && !openedBy(s, id));
+  const burned = s.players.filter((id) => id !== winner && !safeFromBurn(s, id));
   if (burned.length > 0) input.burned = burned;
   const aces = [...(s.hands[winner] as Card[]), ...mine.flatMap((m) => m.cards)].filter((c) => rankOf(c) === 1).length;
   let secrets = mine.filter((m) => m.hidden).length;
@@ -462,16 +471,12 @@ function result(s: TiState): Record<string, unknown> | null {
   // if laid down: a four of a kind never shown is a secret set, and a run of five or more is a long run. Of the
   // ways to group the hand, the one with the most of these is used.
   const held = s.hands[winner] as Card[];
+  if (ending !== 'tongits') secrets += heldSecrets(held);
   if (ending === 'tongits' && held.length > 0) {
-    const ways = organize(held, 20).filter((a) => a.points === 0);
-    const bonus = (a: (typeof ways)[number]) => ({
-      secrets: a.melds.filter((m) => m.kind === 'set' && m.cards.length === 4).length,
-      longRuns: a.melds.filter((m) => m.kind === 'run' && m.cards.length >= 5).length,
-    });
-    const best = ways.map(bonus).sort((x, y) => y.secrets + y.longRuns - (x.secrets + x.longRuns) || y.secrets - x.secrets)[0];
-    if (best) {
-      secrets += best.secrets;
-      longRuns += best.longRuns;
+    const best = resultArrangement(held, true);
+    if (best.points === 0) {
+      secrets += best.melds.filter((m) => m.kind === 'set' && m.cards.length === 4).length;
+      longRuns += best.melds.filter((m) => m.kind === 'run' && m.cards.length >= 5).length;
     }
   }
   const sagasa = s.sagasa[winner] ?? 0;

@@ -21,7 +21,7 @@ export interface TongItsSetup {
   /** Winning a challenged Draw. */
   challengeChips: number;
   challengeMode: Mode;
-  /** Extra chips from each burned loser (no meld exposed). */
+  /** Extra chips from each burned loser (no meld exposed and no secret four held). */
   burnedChips: number;
   /** Per ace the winner holds in hand or own exposed melds. */
   aceChips: number;

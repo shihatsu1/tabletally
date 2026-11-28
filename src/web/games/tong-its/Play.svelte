@@ -4,7 +4,7 @@
   import type { TongItsSetup } from '../../../games/tong-its';
   import { potContender, potDealsSince } from './pot';
   import { canSapaw, keepsDiscardMeld, meldKind, meldsContaining, type TiMove, type TiView } from '../../../games/tong-its/engine';
-  import { RANK_LABELS, bestDeadwood, organize, rankOf, suitOf } from '../../../games/tong-its/hand';
+  import { RANK_LABELS, bestDeadwood, organize, rankOf, resultArrangement, suitOf } from '../../../games/tong-its/hand';
   import { t } from '../../lib/i18n.svelte';
   import CardFan from '../../components/CardFan.svelte';
   import PlayingCard from '../../components/PlayingCard.svelte';
@@ -188,7 +188,7 @@
 </script>
 
 <svelte:window bind:innerWidth={winW} bind:innerHeight={winH} onkeydown={(e) => e.key === 'Escape' && (pileOpen = false)} />
-<div class="ti">
+<div class="ti" class:finished={view.done}>
   {#if pileOpen}
     <div class="pilelist" role="dialog" aria-label={t('tong.play.pileTitle', { n: view.discards.length })}>
       <strong>{t('tong.play.pileTitle', { n: view.discards.length })}</strong>
@@ -264,9 +264,32 @@
   </div>
 
   {#if view.done && view.hands}
-    <div class="reveal">
-      {#each view.players.filter((id) => id !== me) as id (id)}
-        <div class="rv"><span class="dim small who">{nameOf(id)}</span><div class="rvfan"><CardFan cards={[...(view.hands[id] ?? [])].sort(byRank)} spread={0} maxW={40} label={nameOf(id)} /></div><span class="card-count">{t('tong.play.points', { n: bestDeadwood(view.hands[id] ?? []) })}</span></div>
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex: round results can scroll on small screens -->
+    <div class="reveal" role="region" aria-label={t('tong.play.results')} tabindex="0">
+      {#each view.players as id (id)}
+        {@const cards = view.hands[id] ?? []}
+        {@const tongitsWinner = view.end?.winner === id && view.end.ending === 'tongits'}
+        {@const result = resultArrangement(cards, tongitsWinner)}
+        {@const splitSecrets = tongitsWinner ? [] : RANK_LABELS.filter((_, i) => cards.filter((c) => rankOf(c) === i + 1).length === 4 && !result.melds.some((m) => m.kind === 'set' && m.cards.length === 4 && rankOf(m.cards[0]!) === i + 1))}
+        <div class="rv">
+          <div class="rvhead"><span class="who">{nameOf(id)}</span><span class="card-count">{t('tong.play.points', { n: result.points })}</span></div>
+          {#if splitSecrets.length > 0}<p class="rvnote dim small">{t('tong.play.resultSplitSecrets', { ranks: splitSecrets.join(', ') })}</p>{/if}
+          <div class="rvgroups">
+            {#each result.melds as meld (meld.cards.join('.'))}
+              {@const label = t(meld.kind === 'set' && meld.cards.length === 4 ? 'tong.play.resultSecret' : 'tong.play.resultMeld')}
+              <div class="rvgroup" style="--cards: {meld.cards.length}">
+                <span class="dim small" aria-hidden="true">{label}</span>
+                <div class="rvfan"><CardFan cards={[...meld.cards].sort(byRank)} spread={0} maxW={34} {label} /></div>
+              </div>
+            {/each}
+            {#if result.deadwood.length > 0}
+              <div class="rvgroup counted" style="--cards: {result.deadwood.length}">
+                <span class="small" aria-hidden="true">{t('tong.play.resultCounted', { n: result.points })}</span>
+                <div class="rvfan"><CardFan cards={[...result.deadwood].sort(byRank)} spread={0} maxW={34} label={t('tong.play.resultCounted', { n: result.points })} /></div>
+              </div>
+            {/if}
+          </div>
+        </div>
       {/each}
     </div>
   {/if}
@@ -286,7 +309,7 @@
         {#if points !== null}<span class="points" aria-live="polite"><span class="sr-only">{t('tong.play.points', { n: points })}</span><span aria-hidden="true">{points}</span></span>{/if}
       </div>
     {/if}
-    <div class="hand"><CardFan cards={held.cards} spread={winW > winH && winH <= 600 ? 0 : undefined} gaps={held.gaps} selected={picked} hinted={useWith} onpick={toggle} maxW={124} label={t('play.yourHand')} />{#if view.done}<span class="card-count own-count">{t('tong.play.points', { n: bestDeadwood(view.hand) })}</span>{/if}</div>
+    {#if !view.done}<div class="hand"><CardFan cards={held.cards} spread={winW > winH && winH <= 600 ? 0 : undefined} gaps={held.gaps} selected={picked} hinted={useWith} onpick={toggle} maxW={124} label={t('play.yourHand')} /></div>{/if}
 
     {#if myTurn && view.phase === 'draw' && choosing}
       <div class="row">
@@ -371,12 +394,17 @@
   .meld > :global(.card + .card) { margin-left: calc(var(--cw) * (var(--show) - 1)); }
   .target { min-height: 0; padding: 0; border: 0; border-radius: 5px; background: transparent; outline: 3px solid var(--pos); outline-offset: 2px; cursor: pointer; }
   .small { font-size: .75rem; }
-  .reveal { display: flex; flex-direction: column; gap: 2px; }
-  .rv { display: flex; align-items: center; gap: 6px; }
-  .who { width: 64px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rvfan { flex: 1; min-width: 0; height: 58px; }
+  .reveal { display: flex; flex-direction: column; gap: 8px; flex: 2 1 0; min-height: 0; overflow-y: auto; }
+  .rv { padding: 6px; border: 1px solid var(--line); border-radius: 10px; }
+  .rvhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .rvnote { margin: 4px 0; }
+  .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }
+  .rvgroups { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
+  .rvgroup { width: calc(36px + var(--cards) * 20px); max-width: 100%; min-width: min(116px, 100%); }
+  .rvgroup > span { display: block; min-height: 2.5em; font-size: .68rem; }
+  .counted { border-left: 1px solid var(--line); padding-left: 8px; color: var(--accent); }
+  .rvfan { height: 54px; }
   .card-count { flex: none; color: var(--accent); font-size: .75rem; white-space: nowrap; }
-  .own-count { position: absolute; right: 0; top: 0; }
   .row { display: flex; gap: 6px; }
   .row button { flex: 1; padding-inline: .4em; font-size: .9rem; }
   @media (orientation: landscape) and (max-height: 600px) {
@@ -391,5 +419,9 @@
     .hand { grid-column: 1 / -1; grid-row: 3; min-height: 0; height: 100%; }
     .row { grid-column: 1 / -1; grid-row: 4; }
     .reveal { grid-column: 2; grid-row: 2; overflow-y: auto; }
+    .ti.finished { grid-template-rows: auto minmax(0, 1fr); }
+    .ti.finished .mat { grid-column: 1; }
+    .ti.finished .piles { display: none; }
+    .ti.finished .melds { flex: 1; }
   }
 </style>

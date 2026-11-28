@@ -3,7 +3,7 @@ import { mixSeed } from '../src/core/rng';
 import { BOT_LEVELS, type BotLevel } from '../src/core/play';
 import { makeCard } from '../src/games/cards';
 import { tongIts, type TongItsSetup } from '../src/games/tong-its';
-import { bestDeadwood } from '../src/games/tong-its/hand';
+import { bestDeadwood, resultArrangement } from '../src/games/tong-its/hand';
 import { canSapaw, handPoints, keepsDiscardMeld, meldKind, meldsContaining, tongItsEngine as E, type TiMove, type TiState } from '../src/games/tong-its/engine';
 
 const C = (suit: 'S' | 'H' | 'D' | 'C', rank: number) => makeCard('SHDC'.indexOf(suit), rank);
@@ -189,6 +189,25 @@ describe('how a hand ends', () => {
     }
   });
 
+  it('uses the scored bonus grouping in round results instead of splitting a long run', () => {
+    const cards = [1, 2, 3, 4, 5, 6, 7].map((r) => C('S', r)).concat([C('H', 7), C('D', 7), C('C', 7)]);
+    const shown = resultArrangement(cards, true);
+    expect(shown.points).toBe(0);
+    expect(shown.melds.map((m) => m.cards.length).sort()).toEqual([4, 6]);
+    const s = base({ hands: { A: cards, B: [C('H', 13)], C: [C('D', 13)] }, phase: 'over', end: { winner: 'A', ending: 'tongits' } });
+    expect(E.result(s)).toMatchObject({ secrets: 1, longRuns: 1 });
+  });
+
+  it('shows a split four as two zero-point melds when the four cannot stay together', () => {
+    const cards = [C('S', 7), C('H', 7), C('D', 7), C('C', 7), C('H', 5), C('H', 6)];
+    const shown = resultArrangement(cards, true);
+    expect(shown.points).toBe(0);
+    expect(shown.deadwood).toEqual([]);
+    expect(shown.melds.map((m) => m.cards.length)).toEqual([3, 3]);
+    const s = base({ hands: { A: cards, B: [C('H', 13)], C: [C('D', 13)] }, phase: 'over', end: { winner: 'A', ending: 'tongits' } });
+    expect(E.result(s)!.secrets).toBeUndefined();
+  });
+
   it('going out by discarding your last card also ends the hand', () => {
     let s = base({ hands: { A: [C('S', 13)], B: [C('S', 5)], C: [C('S', 6)] }, phase: 'play', drew: 'stock', melds: [{ id: 1, owner: 'A', kind: 'set', cards: [C('S', 2), C('H', 2), C('D', 2)], hidden: false }], nextMeld: 2 });
     s = ok(s, 'A', { t: 'discard', card: C('S', 13) });
@@ -282,6 +301,42 @@ describe('how a hand ends', () => {
     expect(s.end).toEqual({ winner: 'B', ending: 'normal' });
     expect(E.result(s)).toMatchObject({ winner: 'B', burned: ['C'] });
     expect(handPoints(s.hands.B!)).toBe(2);
+  });
+
+  it('keeps an undeclared four of a kind private and protects its holder from burning', () => {
+    let s = base({ hands: {
+      A: [C('S', 13)],
+      B: [C('S', 7), C('H', 7), C('D', 7), C('C', 7), C('H', 4)],
+      C: [C('S', 8), C('H', 8), C('D', 8), C('D', 5)],
+    }, phase: 'play', drew: 'stock' });
+    expect(E.viewFor(s, 'A').opened).toEqual([]);
+    expect(E.viewFor(s, 'A').melds).toEqual([]);
+    expect(E.viewFor(s, 'A').hands).toBeUndefined();
+    s = ok(s, 'A', { t: 'discard', card: C('S', 13) });
+    expect(E.result(s)).toMatchObject({ winner: 'A', burned: ['C'] });
+  });
+
+  it('allows an undeclared four of a kind to win at stock out and scores its secret bonus', () => {
+    const melds = [{ id: 1, owner: 'A', kind: 'set' as const, cards: [C('S', 2), C('H', 2), C('D', 2)], hidden: false }];
+    let s = base({ hands: {
+      A: [C('S', 9), C('S', 10)],
+      B: [C('S', 7), C('H', 7), C('D', 7), C('C', 7), C('H', 4)],
+      C: [C('S', 1)],
+    }, melds, nextMeld: 2, stock: [C('C', 4)] });
+    s = ok(s, 'A', { t: 'draw', from: 'stock' });
+    s = ok(s, 'A', { t: 'discard', card: C('S', 10) });
+    expect(s.end).toEqual({ winner: 'B', ending: 'normal' });
+    expect(E.result(s)).toMatchObject({ winner: 'B', burned: ['C'], secrets: 1 });
+  });
+
+  it('burns a player who breaks up their undeclared four of a kind before the end', () => {
+    let s = base({ hands: {
+      A: [C('S', 7), C('H', 7), C('D', 7), C('C', 7), C('H', 4)],
+      B: [C('S', 1), C('H', 3)], C: [C('S', 5)],
+    }, melds: [{ id: 1, owner: 'B', kind: 'set', cards: [C('S', 2), C('H', 2), C('D', 2)], hidden: false }],
+    nextMeld: 2, stockOut: true, phase: 'play', drew: 'stock' });
+    s = ok(s, 'A', { t: 'discard', card: C('C', 7) });
+    expect(E.result(s)).toMatchObject({ winner: 'B', burned: ['A', 'C'] });
   });
 
   it('excludes held melds when resolving a challenge, including ties', () => {

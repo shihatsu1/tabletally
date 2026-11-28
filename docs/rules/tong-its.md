@@ -12,7 +12,7 @@ How TableTally plays and scores Tong-its. The app deals, checks every move and r
 - **Set:** 3 or 4 cards of one rank.
 - **Run:** 3 or more cards in a row in one suit. The ace is low only (A-K-Q is not a run) [S1].
 - A run grows at either end; a set only up to four.
-- A four of a kind may be shown face down as a **secret**: the others see only that it exists. It counts as having shown a meld, and nothing can be added to it.
+- A four of a kind kept in hand is a **secret**. No declaration or face-down display is required. Holding it until the hand ends prevents burning and counts for the winner's secret bonus. Showing it face down remains optional: the others see only that it exists, it counts as having shown a meld, and nothing can be added to it.
 - Card points for comparing hands: A = 1, 2 to 10 face value, J, Q, K = 10. Lower is better.
 - Valid melds still held in a player's hand do not count toward their total; the best non-overlapping grouping is used.
 
@@ -31,9 +31,9 @@ While a hand is on, your phone shows **Points in hand**: what your cards would c
 | **Tong-its** | A player uses every card (melds, lay-offs, or the last card discarded). |
 | **0 points (house rule)** | As soon as every card in a player's hand fits a meld (0 points), the hand ends as a Tong-its for that player, without laying the melds down. It is checked after each of their moves and when their turn starts (the dealer's opening 13 cards too). Melds still in the winner's hand count as if laid down: a four of a kind as a secret set, a run of five or more as a long run. The user's group rule, 2026-11-14. |
 | **Draw (fight)** | At the start of your turn, if you have shown a meld, you may call Draw. Players with no meld shown fold on their own; the others fold or challenge. If everyone folds the caller wins an ordinary hand. Otherwise the lowest total wins and a tie goes to the challenger. A player an opponent has laid a card off onto (*sapaw*) cannot call Draw on their next turn (as the online apps play it; the user's group rule, 2026-11-14). |
-| **Stock runs out** | The player who drew the last card finishes the turn; then the lowest total among players who showed a meld wins. **House choice:** a tie goes to the player who would have drawn next. |
+| **Stock runs out** | The player who drew the last card finishes the turn; then the lowest total among players who showed a meld or still hold a secret four of a kind wins. **House choice:** a tie goes to the player who would have drawn next. |
 
-**Burned (*sunog*):** a player who never showed a meld by the end of the hand.
+**Burned (*sunog*):** a player who never showed a meld and holds no secret four of a kind at the end of the hand. A held three of a kind or run does not prevent burning; breaking up an undeclared four before the end removes its protection.
 
 **Sagasa** (**house choice**): a fourth card laid onto your own shown set of three, when you drew that card from the stock this turn.
 

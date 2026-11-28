@@ -149,12 +149,12 @@ const canonical = (a: Arrangement): string =>
  * The best few arrangements, best first. Arrangements that differ only in how the same cards are
  * labelled are not repeated. Within equal deadwood, more melds come first.
  */
-export function organize(cards: readonly Card[], howMany = 3): Arrangement[] {
+export function organize(cards: readonly Card[], howMany = 3, slack = 6): Arrangement[] {
   if (validateHand(cards).length > 0) throw new RangeError('invalid hand');
   if (cards.length === 0) return [{ melds: [], deadwood: [], points: 0 }];
   const sorted = [...cards].sort((a, b) => a - b);
   const solver = new Solver(sorted);
-  const all = solver.enumerate(6, 800);
+  const all = solver.enumerate(slack, 800);
   const seen = new Set<string>();
   const unique = all.filter((a) => {
     const key = canonical(a);
@@ -164,6 +164,23 @@ export function organize(cards: readonly Card[], howMany = 3): Arrangement[] {
   });
   unique.sort((a, b) => a.points - b.points || b.melds.length - a.melds.length || a.deadwood.length - b.deadwood.length);
   return unique.slice(0, howMany);
+}
+
+/** Exact minimum-point grouping, with the same bonus preference used to score an automatic Tong-its. */
+export function resultArrangement(cards: readonly Card[], tongits = false): Arrangement {
+  // Search only optimal groupings so the enumeration cap cannot leave us with a higher point total.
+  const ways = organize(cards, tongits ? Infinity : 1, 0);
+  if (tongits) {
+    const bonus = (a: Arrangement) => ({
+      secrets: a.melds.filter((m) => m.kind === 'set' && m.cards.length === 4).length,
+      longRuns: a.melds.filter((m) => m.kind === 'run' && m.cards.length >= 5).length,
+    });
+    ways.sort((a, b) => {
+      const x = bonus(a), y = bonus(b);
+      return y.secrets + y.longRuns - (x.secrets + x.longRuns) || y.secrets - x.secrets;
+    });
+  }
+  return ways[0]!;
 }
 
 /** True when every card is in a meld (the hand can call Tong-its). */
