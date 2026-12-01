@@ -5,6 +5,19 @@ export type Lang = 'en' | 'tl';
 // Every string the UI shows lives here. Game modules add their own keys (game.<id>, ...).
 // Tagalog strings are a first pass and need a native-speaker review before release.
 const en: Record<string, string> = {
+  'voice.setting': 'Voice',
+  'voice.hold': 'Hold to talk (up to 10 seconds). Slide away to cancel.',
+  'voice.hint': 'Hold to talk, then release to send.',
+  'voice.recording': 'Recording: {n}s left. Release to send; slide away to cancel.',
+  'voice.permissionWait': 'Allow microphone access, then hold again to talk.',
+  'voice.ready': 'Microphone ready. Hold to talk.',
+  'voice.cancel': 'Discard',
+  'voice.permission': 'Microphone unavailable. Allow microphone access and try again.',
+  'voice.failed': 'Could not record this clip. Please try again.',
+  'voice.tooLarge': 'Voice clip is too large. Try a shorter message.',
+  'voice.speaking': '{name} is speaking. Replay voice message.',
+  'voice.replay': 'Replay voice message from {name}',
+
   'app.tagline': 'Card games with friends. The app deals and keeps the score.',
   'app.disclaimer': 'Score tracker only. TableTally never handles, holds or moves money. If you play for stakes, follow your local laws.',
   'nav.language': 'Language',
@@ -455,6 +468,19 @@ const en: Record<string, string> = {
 };
 
 const tl: Record<string, string> = {
+  'voice.setting': 'Boses',
+  'voice.hold': 'Pindutin nang matagal para magsalita (hanggang 10 segundo). I-slide palayo para kanselahin.',
+  'voice.hint': 'Pindutin nang matagal para magsalita, saka bitawan para ipadala.',
+  'voice.recording': 'Nagre-record: {n}s na lang. Bitawan para ipadala; i-slide palayo para kanselahin.',
+  'voice.permissionWait': 'Payagan ang mikropono, saka pindutin ulit para magsalita.',
+  'voice.ready': 'Handa na ang mikropono. Pindutin nang matagal para magsalita.',
+  'voice.cancel': 'Itapon',
+  'voice.permission': 'Hindi magamit ang mikropono. Payagan ito at subukan ulit.',
+  'voice.failed': 'Hindi ma-record ang mensahe. Subukan ulit.',
+  'voice.tooLarge': 'Masyadong malaki ang voice message. Subukan ang mas maikling mensahe.',
+  'voice.speaking': 'Nagsasalita si {name}. Pakinggan ulit ang voice message.',
+  'voice.replay': 'Pakinggan ulit ang voice message ni {name}',
+
   'app.tagline': 'Baraha kasama ang barkada. Ang app ang nagbabalasa at nagtatala ng puntos.',
   'app.disclaimer': 'Taga-tala lang ng puntos. Hindi humahawak o naglilipat ng pera ang TableTally. Kung may taya, sundin ang batas sa inyong lugar.',
   'nav.language': 'Wika',

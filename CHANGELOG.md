@@ -2,6 +2,12 @@
 
 All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets are the findings of the 2026-11-14 pre-release audit.
 
+## Voice messages (unreleased, 2026-12-01)
+
+- Hold to talk in every game and the waiting room, with a 10-second cap, discard gestures, keyboard support, translated feedback and per-seat replay. Voice playback has its own on/off setting.
+- Record AAC in MP4 first so any phone can play it, switching to Opus when the AAC encoder fails; reuse one gesture-unlocked audio element with a bounded playback queue.
+- Relay clips only between seated players, without storage or logging. Limit whole voice frames to 256 KiB and each player to one clip per 3 seconds and 10 per rolling minute, including reconnects and Worker hibernation (only rate-limit timestamps are persisted). Other messages retain the 4096-byte cap.
+
 ## 0.1.0 (unreleased, 2026-11-14)
 
 ### Play in the app only

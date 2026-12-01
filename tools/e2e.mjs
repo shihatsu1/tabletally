@@ -46,11 +46,11 @@ async function axe(page) {
   });
 }
 
-const browser = await chromium.launch({ channel: 'chrome' });
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 try {
   // 1. Joining: a new phone sees the table, not an error; after a name it is seated.
   {
-    const { code } = await createTable('pusoy-dos', 2, []);
+    const { code, token: hostToken } = await createTable('pusoy-dos', 2, []);
     const { ctx, page, errors } = await phone(browser, PHONES[0]);
     await page.goto(`${base}/#/r/${code}`);
     await page.getByLabel(/Your name/).waitFor();
@@ -60,6 +60,32 @@ try {
     await page.getByRole('button', { name: /Menu/ }).waitFor({ timeout: 5000 });
     check('after giving a name the table fills and the hand screen opens', true);
     check('no console errors while joining', errors.length === 0, errors.join(' | '));
+    const hostPhone = await phone(browser, PHONES[0], hostToken);
+    await hostPhone.page.goto(`${base}/#/r/${code}`);
+    await hostPhone.page.getByRole('button', { name: /Menu/ }).waitFor();
+    // Unlock the receiver's single shared audio element with a real user gesture.
+    await page.locator('h1').click();
+    const mic = hostPhone.page.getByRole('button', { name: /Hold to talk/ });
+    await mic.focus();
+    await hostPhone.page.keyboard.down('Space');
+    await hostPhone.page.waitForFunction(() => document.querySelector('.mic.recording'));
+    await hostPhone.page.waitForTimeout(900);
+    await hostPhone.page.keyboard.up('Space');
+    await page.getByRole('button', { name: /is speaking|Replay voice message/ }).first().waitFor();
+    await page.waitForFunction(() => { const audio = document.querySelector('audio'); return audio.src.startsWith('blob:') && audio.currentTime > 0; }, null, { timeout: 5000 });
+    check('held microphone records, relays and plays on a second phone', await page.locator('audio').count() === 1);
+    await page.getByRole('button', { name: /is speaking|Replay voice message/ }).first().click();
+    check('voice replay stays usable', await page.getByRole('button', { name: /is speaking|Replay voice message/ }).first().isEnabled());
+    check('voice controls fit at 375x667', await fits(hostPhone.page) && await fits(page));
+    // Wait out the server gap, then verify the recorder stops without a release.
+    await hostPhone.page.waitForTimeout(3100);
+    await mic.focus();
+    await hostPhone.page.keyboard.down('Enter');
+    await hostPhone.page.waitForFunction(() => document.querySelector('.mic.recording'));
+    await hostPhone.page.waitForFunction(() => !document.querySelector('.mic.recording'), null, { timeout: 12_000 });
+    check('voice recording automatically stops at ten seconds', true);
+    await hostPhone.page.keyboard.up('Enter');
+    await hostPhone.ctx.close();
     await ctx.close();
   }
 

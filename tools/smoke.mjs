@@ -144,6 +144,35 @@ host.send({ t: 'react', emoji: 'not an allowed emoji' });
 const bad2 = await host.next((m) => m.t === 'error');
 check('an emoji that is not on the list is refused', bad2.code === 'bad_message');
 
+// Voice frames: transient, seated recipients only, per-player gate across sockets.
+drainAll();
+stranger.drain();
+const voiceClip = { t: 'voice', mime: 'audio/mp4;codecs=mp4a.40.2', data: Buffer.alloc(30 * 1024).toString('base64'), ms: 1000 };
+host.send(voiceClip);
+const heard = await guests.D.next((m) => m.t === 'voice');
+check('30 KiB voice reaches another seat with a cleaned mime and id', heard.from === 'p1' && heard.mime === 'audio/mp4' && heard.data === voiceClip.data && typeof heard.id === 'string');
+check('sender receives voice confirmation', (await host.next((m) => m.t === 'voice')).id === heard.id);
+host.send(voiceClip);
+stranger.send(voiceClip);
+await new Promise((r) => setTimeout(r, 250));
+check('unseated phones never receive voice', !stranger.has((m) => m.t === 'voice'));
+check('rapid and unseated voice sends are dropped', !guests.D.has((m) => m.t === 'voice'));
+const hostAgain = connect(code, hostTok, 'A');
+await hostAgain.open;
+hostAgain.join();
+await latest(hostAgain);
+hostAgain.send(voiceClip);
+await new Promise((r) => setTimeout(r, 200));
+check('another socket cannot bypass the player voice gap', !guests.D.has((m) => m.t === 'voice'));
+hostAgain.ws.close();
+host.send({ ...voiceClip, data: 'A'.repeat(256 * 1024) });
+check('voice frame above 256 KiB is too_large', (await host.next((m) => m.t === 'error')).code === 'too_large');
+host.send({ t: 'ping', padding: 'A'.repeat(5000) });
+check('non-voice frames still have a 4096-byte cap', (await host.next((m) => m.t === 'error')).code === 'too_large');
+// 70 KiB is deliberately valid under the corrected 256 KiB cap.
+b2.send({ ...voiceClip, data: 'A'.repeat(70 * 1024) });
+check('70 KiB voice frame is accepted', (await guests.D.next((m) => m.t === 'voice')).data.length === 70 * 1024);
+
 const crossOrigin = await upgradeStatus(`/api/rooms/${code}/ws`, 'https://evil.example');
 check('cross-origin socket is refused', crossOrigin === 403, String(crossOrigin));
 

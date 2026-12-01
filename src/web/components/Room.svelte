@@ -13,6 +13,7 @@
   import PlayScreen from './PlayScreen.svelte';
   import Banners from './Banners.svelte';
   import Reactions from './Reactions.svelte';
+  import VoiceButton from './VoiceButton.svelte';
   import Seats from './Seats.svelte';
 
   let { code }: { code: string } = $props();
@@ -129,7 +130,7 @@
   <Seats {room} youId={session.you?.playerId ?? null}>
     {#snippet center()}{#if gameUi?.Status}<gameUi.Status {room} />{/if}{/snippet}
   </Seats>
-  {#if session.you?.playerId}<Reactions />{/if}
+  {#if session.you?.playerId}<div class="talk"><VoiceButton /></div><Reactions />{/if}
 
   {#if isHost}
     <Invite code={room.code} seated={room.players.length} total={room.playerCount} />
@@ -204,6 +205,7 @@
 {/snippet}
 
 <style>
+  .talk { display: flex; justify-content: center; margin: 0 0 8px; }
   .head { display: flex; align-items: flex-start; gap: 12px; margin-top: 8px; }
   .head h1 { margin: 0; }
   .status { font-size: .8rem; padding: .25em .7em; border: 1px solid var(--line); border-radius: 999px; color: var(--text-dim); white-space: nowrap; }

@@ -1,12 +1,14 @@
 <script lang="ts">
   /** One small stroke icon set for actions, so every platform draws the same shapes. Decorative: the button
    *  that holds an icon carries the accessible name. Emoji reactions are content, not icons, and stay emoji. */
-  export type IconName = 'pen' | 'menu' | 'close' | 'smile' | 'crown' | 'home' | 'help' | 'cards';
+  export type IconName = 'mic' | 'pen' | 'menu' | 'close' | 'smile' | 'crown' | 'home' | 'help' | 'cards';
   let { name, size = 20 }: { name: IconName; size?: number } = $props();
 </script>
 
 <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-  {#if name === 'pen'}
+  {#if name === 'mic'}
+    <rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
+  {:else if name === 'pen'}
     <path d="M4 20h4L19 9l-4-4L4 16v4z" /><path d="M13.5 6.5l4 4" />
   {:else if name === 'menu'}
     <path d="M4 7h16M4 12h16M4 17h16" />

@@ -1,8 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { cryptoRng } from '../core/rng';
-import { RateLimiter, originAllowed, randomCode, readBodyLimited } from './limits';
+import { RateLimiter, VoiceGate, originAllowed, randomCode, readBodyLimited } from './limits';
 import {
   MAX_MESSAGE_BYTES,
+  MAX_VOICE_BYTES,
   HOST_KEY_LENGTH,
   ROOM_CODE_ALPHABET,
   ROOM_CODE_LENGTH,
@@ -274,13 +275,18 @@ export class Room extends DurableObject<Env> {
   private readonly lastReact = new WeakMap<WebSocket, number>();
 
   async webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): Promise<void> {
-    if (typeof message !== 'string' || message.length > MAX_MESSAGE_BYTES) {
+    if (typeof message !== 'string' || message.length > MAX_VOICE_BYTES || new TextEncoder().encode(message).byteLength > MAX_VOICE_BYTES) {
       this.send(ws, { t: 'error', code: 'too_large', message: 'Message too large.' });
       return;
     }
     let parsed;
     try {
-      parsed = parseClientMessage(JSON.parse(message));
+      const raw = JSON.parse(message) as { t?: unknown } | null;
+      if (raw?.t !== 'voice' && new TextEncoder().encode(message).byteLength > MAX_MESSAGE_BYTES) {
+        this.send(ws, { t: 'error', code: 'too_large', message: 'Message too large.' });
+        return;
+      }
+      parsed = parseClientMessage(raw);
     } catch {
       parsed = null;
     }
@@ -337,6 +343,26 @@ export class Room extends DurableObject<Env> {
       }
       await this.save(back.value.state);
       this.broadcast(back.value.state);
+      return;
+    }
+
+    if (parsed.t === 'voice') {
+      const who = ws.deserializeAttachment() as Attachment | null;
+      const id = who ? actorFor(state, who.tokenHash).playerId : null;
+      if (!id) return;
+      // Hibernation and reconnects must not reset the player's gate. Store only timestamps, never clips.
+      const sql = this.ctx.storage.sql;
+      sql.exec('CREATE TABLE IF NOT EXISTS voice_limits (player_id TEXT PRIMARY KEY, times TEXT NOT NULL, last_at INTEGER NOT NULL)');
+      sql.exec('DELETE FROM voice_limits WHERE last_at <= ?', now - 60_000);
+      const saved = sql.exec('SELECT times FROM voice_limits WHERE player_id = ?', id).toArray()[0];
+      const gate = new VoiceGate({ [id]: saved ? JSON.parse(saved.times as string) as number[] : [] });
+      if (!gate.allow(id, now)) return;
+      sql.exec('INSERT INTO voice_limits (player_id, times, last_at) VALUES (?, ?, ?) ON CONFLICT(player_id) DO UPDATE SET times = excluded.times, last_at = excluded.last_at', id, JSON.stringify(gate.timestamps(id)), now);
+      const clip: ServerMessage = { ...parsed, from: id, id: crypto.randomUUID() };
+      for (const socket of this.ctx.getWebSockets()) {
+        const recipient = socket.deserializeAttachment() as Attachment | null;
+        if (recipient && actorFor(state, recipient.tokenHash).playerId) this.send(socket, clip);
+      }
       return;
     }
 

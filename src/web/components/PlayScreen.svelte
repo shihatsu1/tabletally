@@ -4,6 +4,8 @@
   import { fx, reducedMotion, setSound } from '../lib/effects.svelte';
   import { t } from '../lib/i18n.svelte';
   import { send, session } from '../lib/session.svelte';
+  import VoiceButton from './VoiceButton.svelte';
+  import { voice, setVoice } from '../lib/voice.svelte';
   import Icon from './Icon.svelte';
   import PlayTable from './PlayTable.svelte';
   import Reactions from './Reactions.svelte';
@@ -83,7 +85,7 @@
   <header>
     <h1 class="title"><strong>{room.name}</strong> <small class="dim"><span class="gname">{t(`game.${room.gameId}`)}</span> · <span class="code">{room.code}</span></small></h1>
     <span class="status" class:live role="status" aria-label={t(`room.status.${live ? 'live' : 'reconnecting'}`)}>{#if !live}{t('room.status.reconnecting')}{/if}</span>
-    {#if youId}<button type="button" class="ghost icon" aria-label={t('react.open')} aria-expanded={reactOpen} onclick={() => (reactOpen = !reactOpen)}><Icon name="smile" /></button>{/if}
+    {#if youId}<VoiceButton /><button type="button" class="ghost icon" aria-label={t('react.open')} aria-expanded={reactOpen} onclick={() => (reactOpen = !reactOpen)}><Icon name="smile" /></button>{/if}
     <button type="button" class="ghost icon" aria-label={t('room.menu')} bind:this={menuBtn} onclick={openMenu}><Icon name="menu" /></button>
   </header>
 
@@ -104,6 +106,7 @@
       <div class="sheet-body">
         <section class="card">
           <div class="row">
+            <button type="button" class="ghost grow" aria-pressed={voice.on} onclick={() => setVoice(!voice.on)}>{t('voice.setting')}: {t(voice.on ? 'nav.on' : 'nav.off')}</button>
             <button type="button" class="ghost grow" aria-pressed={fx.sound} onclick={() => setSound(!fx.sound)}>{t('nav.sound')}: {t(fx.sound ? 'nav.on' : 'nav.off')}</button>
 >
             <a class="btn ghost" href="#/">{t('room.home')}</a>
@@ -151,10 +154,10 @@
   .base { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
   header { display: flex; align-items: center; gap: 6px; min-height: 36px; }
   .title { flex: 1; min-width: 0; margin: 0; font-family: var(--font-ui); font-weight: 400; line-height: 1.2; text-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--step-0); }
-  /* the room code is what friends type to join, so the game name shortens first and the code never does */
-  .title { display: flex; align-items: baseline; gap: .4em; }
-  .title strong { flex: 0 0 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
-  .title small { display: flex; gap: .3em; min-width: 0; flex: 1 1 0; }
+  /* two lines, so the table name and the room code friends type both keep the full width beside the buttons */
+  .title { display: flex; flex-direction: column; justify-content: center; }
+  .title strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .title small { display: flex; gap: .3em; min-width: 0; max-width: 100%; }
   .gname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .code { flex: none; }
   .title strong { font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: var(--step-1); color: var(--accent); text-shadow: var(--sign-shadow); }

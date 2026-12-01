@@ -3,6 +3,15 @@ import { BOT_LEVELS, type BotLevel } from '../core/play';
 /** Wire format shared by the Worker and the browser. Everything is plain JSON. */
 
 export const MAX_MESSAGE_BYTES = 4096;
+export const MAX_VOICE_BYTES = 256 * 1024;
+export const VOICE_MAX_MS = 10_000;
+export const VOICE_MIMES = ['audio/mp4', 'audio/webm', 'audio/ogg'] as const;
+
+/** Codec parameters vary between browsers. Only relay the allow-listed base type. */
+export function voiceMime(value: string): string | null {
+  const base = value.split(';')[0]!.trim().toLowerCase();
+  return (VOICE_MIMES as readonly string[]).includes(base) ? base : null;
+}
 export const MAX_NAME_LENGTH = 24;
 export const TOKEN_PATTERN = /^[0-9a-f]{32,64}$/;
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0 O 1 I L
@@ -38,6 +47,7 @@ export type ClientMessage =
   | { t: 'move'; move: unknown }
   | { t: 'setup'; setup: unknown }
   | { t: 'keep'; days: 1 | 30 }
+  | { t: 'voice'; mime: string; data: string; ms: number }
   | { t: 'react'; emoji: string }
   | { t: 'ping' };
 
@@ -112,6 +122,7 @@ export type ServerMessage =
   | { t: 'error'; code: string; message: string }
   /** Sent to a phone that is not seated (yet): the table it opened, and whether it can sit down. */
   | { t: 'lobby'; lobby: LobbyInfo }
+  | { t: 'voice'; from: string; mime: string; data: string; ms: number; id: string }
   | { t: 'react'; from: string; emoji: string }
   | { t: 'pong' };
 
@@ -159,6 +170,13 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return isRecord(raw.setup) ? { t: 'setup', setup: raw.setup } : null;
     case 'keep':
       return raw.days === 1 || raw.days === 30 ? { t: 'keep', days: raw.days } : null;
+    case 'voice': {
+      const mime = typeof raw.mime === 'string' ? voiceMime(raw.mime) : null;
+      if (!mime || typeof raw.data !== 'string' || !finite(raw.ms) || raw.ms < 500 || raw.ms > VOICE_MAX_MS + 500) return null;
+      if (!raw.data.length || raw.data.length > MAX_VOICE_BYTES || raw.data.length % 4 !== 0 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw.data)) return null;
+      const msg = { t: 'voice' as const, mime, data: raw.data, ms: raw.ms };
+      return new TextEncoder().encode(JSON.stringify(msg)).byteLength <= MAX_VOICE_BYTES ? msg : null;
+    }
     case 'react':
       return typeof raw.emoji === 'string' && (REACTIONS as readonly string[]).includes(raw.emoji) ? { t: 'react', emoji: raw.emoji } : null;
     case 'ping':

@@ -6,6 +6,7 @@
   import { t } from '../lib/i18n.svelte';
   import { session } from '../lib/session.svelte';
   import AnimatedNumber from './AnimatedNumber.svelte';
+  import VoiceClip from './VoiceClip.svelte';
   import Icon from './Icon.svelte';
   import { potContender } from '../games/tong-its/pot';
 
@@ -66,6 +67,7 @@
       </span>
       <span class="total num" class:pos={total > 0} class:neg={total < 0} aria-hidden="true"><AnimatedNumber value={total} /></span>
       {#if deltas[p.id]}<span class="delta num" class:pos={deltas[p.id]! > 0} class:neg={deltas[p.id]! < 0} aria-hidden="true">{fmt(deltas[p.id]!)}</span>{/if}
+      <VoiceClip playerId={p.id} name={p.name} small />
       {#each session.reactions.filter((r) => r.from === p.id) as r (r.id)}<span class="react" aria-hidden="true">{r.emoji}</span>{/each}
     </div>
   {/each}

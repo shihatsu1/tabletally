@@ -44,6 +44,8 @@ Fill any empty seat with a computer player (Easy, Normal or Hard), or play alone
 
 ## Privacy
 
+Voice messages (up to 10 seconds) are relayed live only to seated players and never stored or logged by the server. Clips stay in browser memory for up to 60 seconds or until you leave. Microphone access is requested only while holding the talk button; tracks stop after each clip. Voice playback can be switched off independently of sound effects. Only rate-limit timestamps are kept by the server to prevent reconnects from bypassing limits; they are pruned when voice is used and deleted when the table expires. Text chat is not supported.
+
 The server keeps the table, the players' display names, the hand history and the hand being played. Each phone is sent only its own cards. A phone is recognised by a random token, and the server keeps only a hash of it. Tables are deleted 24 hours after the last activity (the host can keep one for 30 days). No tracking, no ads, no analytics.
 
 ## Run it locally

@@ -1,3 +1,4 @@
+import { enqueueVoice, clearVoice } from './voice.svelte';
 import type { BotLevel } from '../../core/play';
 import type { ClientMessage, LobbyInfo, PlayEnvelope, RoomView, ServerMessage } from '../../shared/protocol';
 import { deviceToken, getItem, setItem } from './storage';
@@ -45,6 +46,7 @@ function connect(): void {
   };
 
   socket.onmessage = (e: MessageEvent<string>) => {
+    if (ws !== socket || !wanted) return;
     const msg = JSON.parse(e.data) as ServerMessage;
     if (msg.t === 'state') {
       if (session.status === 'live' && session.room?.code === msg.room.code && msg.play) {
@@ -59,13 +61,19 @@ function connect(): void {
       session.status = 'live';
     } else if (msg.t === 'lobby') {
       // Not seated (new here, or the host took this seat away): show the table preview and the name form.
+      clearVoice();
       Object.assign(session, { lobby: msg.lobby, room: null, play: null, you: null, status: 'live' });
+    } else if (msg.t === 'voice') {
+      if (session.you?.playerId) enqueueVoice(msg, session.you.playerId);
     } else if (msg.t === 'react') {
       const id = ++reactionId;
       session.reactions = [...session.reactions.slice(-8), { id, from: msg.from, emoji: msg.emoji }];
       setTimeout(() => (session.reactions = session.reactions.filter((r) => r.id !== id)), 2600);
     } else if (msg.t === 'error') {
-      if (msg.code === 'no_room') session.status = 'closed';
+      if (msg.code === 'no_room') {
+        clearVoice();
+        session.status = 'closed';
+      }
       session.error = { code: msg.code, message: msg.message };
       if (session.status !== 'closed' && !session.room) session.status = 'live';
     }
@@ -76,6 +84,7 @@ function connect(): void {
     if (!wanted || ws !== socket) return;
     window.dispatchEvent(new Event('tt:animation-reset'));
     if (e.code === 4004) {
+      clearVoice();
       session.status = 'closed';
       return;
     }
@@ -112,6 +121,7 @@ export function openRoom(code: string): void {
 }
 
 export function leaveRoom(): void {
+  clearVoice();
   wanted = false;
   clearTimeout(timer);
   clearInterval(pinger);

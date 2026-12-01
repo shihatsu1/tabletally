@@ -89,3 +89,24 @@ export function randomCode(alphabet: string, length: number, bytes: (n: number) 
   }
   return out;
 }
+
+/** Rolling voice limits per seated player. Serializable timestamps only; never clip data. */
+export class VoiceGate {
+  private readonly hits: Map<string, number[]>;
+
+  constructor(saved: Record<string, number[]> = {}) {
+    this.hits = new Map(Object.entries(saved).map(([id, times]) => [id, [...times]]));
+  }
+
+  timestamps(playerId: string): number[] {
+    return [...(this.hits.get(playerId) ?? [])];
+  }
+
+  allow(playerId: string, now: number): boolean {
+    const recent = (this.hits.get(playerId) ?? []).filter((at) => now - at < 60_000);
+    const last = recent.at(-1);
+    if ((last !== undefined && now - last < 3000) || recent.length >= 10) return false;
+    this.hits.set(playerId, [...recent, now]);
+    return true;
+  }
+}

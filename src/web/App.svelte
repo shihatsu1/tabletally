@@ -1,9 +1,14 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
+  import { attachVoiceAudio, voice, setVoice } from './lib/voice.svelte';
   import { ROOM_CODE_PATTERN } from '../shared/protocol';
   import Home from './components/Home.svelte';
   import Room from './components/Room.svelte';
   import { fx, setSound } from './lib/effects.svelte';
   import { setLang, t, ui } from './lib/i18n.svelte';
+
+  let voiceAudio: HTMLAudioElement;
+  onMount(() => attachVoiceAudio(voiceAudio));
 
   let hash = $state(location.hash);
   $effect(() => {
@@ -20,11 +25,12 @@
   });
 </script>
 
+<audio bind:this={voiceAudio} preload="auto"></audio>
 <main>
   <nav class="row">
     <a class="grow brand" href="#/">TableTally</a>
     <button type="button" class="ghost tog" aria-pressed={fx.sound} onclick={() => setSound(!fx.sound)}>{t('nav.sound')}: {t(fx.sound ? 'nav.on' : 'nav.off')}</button>
-
+    <button type="button" class="ghost tog" aria-pressed={voice.on} onclick={() => setVoice(!voice.on)}>{t('voice.setting')}: {t(voice.on ? 'nav.on' : 'nav.off')}</button>
   </nav>
 
   {#if roomCode}
@@ -43,6 +49,5 @@
   .brand { display: inline-flex; align-items: center; min-height: 44px; }
   nav { flex-wrap: wrap; }
   .tog { min-height: 44px; padding: .3em .8em; font-size: .85rem; }
-  .tog[aria-pressed='true'] { border-color: var(--pos); color: var(--pos); }
   footer { font-size: var(--step--2); margin: 28px auto 0; text-align: center; max-width: 42ch; line-height: 1.5; }
 </style>

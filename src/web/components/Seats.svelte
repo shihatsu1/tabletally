@@ -4,6 +4,7 @@
   import { t } from '../lib/i18n.svelte';
   import { seatSlots } from '../lib/seats';
   import { send, session } from '../lib/session.svelte';
+  import VoiceClip from './VoiceClip.svelte';
   import Icon from './Icon.svelte';
 
   /** The waiting room: who has sat down and which seats are still free. Hands are played on PlayScreen. */
@@ -60,6 +61,7 @@
               <button type="button" class="pen" aria-label={t('room.renameFor', { name: p.name })} onclick={() => { editing = p.id; draft = p.name; }}><Icon name="pen" /></button>
             {/if}
           </div>
+          <VoiceClip playerId={p.id} name={p.name} />
           {#each session.reactions.filter((r) => r.from === p.id) as r (r.id)}
             <span class="react" aria-hidden="true">{r.emoji}</span>
           {/each}
