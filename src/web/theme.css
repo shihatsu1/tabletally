@@ -78,8 +78,8 @@ body {
   line-height: 1.45;
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
-  min-height: 100dvh;
-  padding: env(safe-area-inset-top) 16px env(safe-area-inset-bottom);
+  height: 100%;
+  overflow: hidden;
 }
 h1, h2, h3 {
   font-family: var(--font-display);

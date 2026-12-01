@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { onDestroy, untrack } from 'svelte';
+  import Callout from './Callout.svelte';
+  import { PHRASES } from '../../shared/protocol';
+  import { callouts } from '../lib/banners.svelte';
+  import Table from './Table.svelte';
   import { gameUis } from '../games';
   import type { RoomView } from '../../shared/protocol';
   import { t } from '../lib/i18n.svelte';
@@ -10,6 +13,7 @@
 
   const gameUi = $derived(gameUis[room.gameId]);
   const play = $derived(session.play);
+  const winner = $derived(room.rounds.length ? gameUi?.winnerOf(room.rounds.at(-1)!, room.setup) : null);
   const over = $derived(play !== null && play.toAct === null);
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? id;
 
@@ -45,44 +49,9 @@
   });
   const canShowLast = $derived(lastDone !== null && play !== null && !over && lastDone.handNo !== play.handNo);
 
-  // Countdown for a turn that has a time limit. Only ticks while one is running.
-  let now = $state(Date.now());
-  const deadline = $derived(play?.turnEndsAt ?? null);
-  let visibleTurnMs = $state(1);
-  let ticker: ReturnType<typeof setInterval> | undefined;
-  $effect(() => {
-    clearInterval(ticker);
-    if (deadline !== null) {
-      now = Date.now();
-      // Start a fresh ring for each deadline, including when joining mid-turn.
-      visibleTurnMs = Math.max(1, deadline - (Date.now() + untrack(() => session.clockOffset)));
-      ticker = setInterval(() => (now = Date.now()), 100);
-    }
-    return () => clearInterval(ticker);
-  });
-  onDestroy(() => clearInterval(ticker));
-  const remainingMs = $derived(deadline === null ? null : Math.max(0, deadline - (now + session.clockOffset)));
-  const secondsLeft = $derived(remainingMs === null ? null : Math.ceil(remainingMs / 1000));
-  const ringOffset = $derived(100 * (1 - Math.min(1, (remainingMs ?? 0) / visibleTurnMs)));
-  const clock = $derived(secondsLeft === null ? '' : secondsLeft >= 60 ? `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}` : `${secondsLeft}s`);
-  const urgency = $derived(secondsLeft === null ? '' : secondsLeft <= 10 ? 'low' : secondsLeft <= 30 ? 'warn' : '');
 </script>
 
-<div class="pt">
-  {#snippet timer()}
-  {#if secondsLeft !== null && !over}
-    <div class="timer {urgency}" role="timer" aria-label={t('play.timeLeft', { t: clock })}>
-      {#key deadline}
-        <svg viewBox="0 0 64 64" aria-hidden="true">
-          <circle class="timer-track" cx="32" cy="32" r="28" />
-          <circle class="timer-ring" cx="32" cy="32" r="28" pathLength="100" stroke-dasharray="100 100" stroke-dashoffset={ringOffset} />
-        </svg>
-      {/key}
-      <span class="timer-number" aria-hidden="true">{clock}</span>
-    </div>
-  {/if}
-  {/snippet}
-  {#if room.gameId !== 'tong-its'}{@render timer()}{/if}
+<div class="pt" class:summary={over && callouts.result !== null && !callouts.result.details}>
   {#if canShowLast}<button type="button" class="ghost last" aria-expanded={showLast} onclick={() => (showLast = !showLast)}>{t('play.lastHand')}</button>{/if}
   {#if play?.unscored}<p class="error" role="alert">{t('play.unscored')}</p>{/if}
 
@@ -92,7 +61,21 @@
       <gameUi.Play view={lastDone.view} stake={lastDone.stake} {nameOf} {room} onmove={() => undefined} />
     </div>
   {:else if play && gameUi}
-    <gameUi.Play timer={secondsLeft !== null && !over ? timer : undefined} view={play.view} stake={play.stake} {nameOf} {room} onmove={(move: unknown) => send({ t: 'move', move })} />
+    <gameUi.Play view={play.view} stake={play.stake} {nameOf} {room} onmove={(move: unknown) => send({ t: 'move', move })} />
+  {:else}
+    <Table {room} />
+  {/if}
+
+  <Callout {room} />
+  {#if over && callouts.result}
+    <span class="result-total" class:loss={callouts.result.amount < 0} aria-live="polite">{callouts.result.amount > 0 ? '+' : ''}{callouts.result.amount} {callouts.result.unit}</span>
+  {/if}
+  {#if over && session.you?.playerId}
+    <div class="phrases" role="group" aria-label={t('callout.phrases')}>
+      {#each PHRASES[winner === session.you.playerId ? 'win' : 'loss'] as phrase (phrase)}
+        <button type="button" onclick={() => send({ t: 'react', phrase })}>{t(`phrase.${phrase}`)}</button>
+      {/each}
+    </div>
   {/if}
 
   {#if isHost && (!play || over)}
@@ -121,31 +104,21 @@
 </div>
 
 <style>
+  .summary :global(.finished .centre), .summary :global(.pk .felt), .summary :global(.ps .reveal), .summary :global(.pd .reveal) { visibility: hidden; }
+  .result-total { flex: none; text-align: center; font: 900 clamp(20px, 3cqh, 28px) var(--font-display); line-height: 1.1; color: #ffe0a2; background: #082a22; border-radius: 8px; animation: total-rise .4s ease-out both; }
+  .result-total.loss { color: #d8d9e2; }
+  @keyframes total-rise { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .result-total { animation: none; } }
+  .phrases { flex: none; display: flex; justify-content: center; gap: 4px; min-width: 0; }
+  .phrases button { min-width: 44px; min-height: 44px; padding: 3px 8px; font-size: .75rem; border-radius: 999px; }
   .pt { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1 1 auto; max-height: 100%; }
-  .timer { position: absolute; top: 0; right: 0; z-index: 4; flex: none; width: 36px; height: 36px; display: grid; place-items: center; color: var(--accent); border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--bg) 85%, transparent) 55%, transparent 72%); }
-  .timer svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 6; }
-  .timer-track { stroke: currentColor; opacity: .2; }
-  .timer-ring { stroke: currentColor; stroke-linecap: round; transition: stroke-dashoffset 100ms linear, stroke 300ms; }
-  .timer-number { font-family: var(--font-display, var(--font-ui)); font-size: .75rem; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
-  .timer.warn { color: var(--warn); }
-  .timer.low { color: var(--neg); animation: timer-pulse 1s var(--ease) 5; }
-  .timer.low .timer-number { color: currentColor; }
-  @keyframes timer-pulse { 50% { transform: scale(1.08); } }
-  @media (max-height: 700px) {
-    .timer { width: 36px; height: 36px; }
-    .timer-number { font-size: .75rem; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .timer.low { animation: none; }
-    .timer-ring { transition: none; }
-  }
-  .last { position: absolute; left: 0; top: -24px; min-height: 0; padding: 2px 10px; font-size: .75rem; border-radius: 999px; z-index: 5; }
+  .last { position: absolute; right: 52px; top: 0; min-height: 44px; padding: 2px 10px; font-size: .75rem; border-radius: 999px; z-index: 5; }
   .lastview { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; gap: 6px; background: var(--bg, #0b2f25); border-radius: 12px; }
   .lasthead { display: flex; justify-content: space-between; align-items: center; }
-  .deal { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; align-items: end; }
-  .deal.one { grid-template-columns: 1fr; }
-  .deal.one button { grid-column: 1 / -1; }
-  .turns { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .deal { flex: none; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(80px, .5fr) minmax(100px, 1fr); gap: 6px 8px; align-items: end; }
+  .deal.one { grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr); }
+  .deal.one button { grid-column: auto; }
+  .turns { grid-column: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 0; padding: 0; border: 0; min-width: 0; }
   .turns legend { font-size: .75rem; padding: 0; margin-bottom: 2px; }
   .turn { position: relative; display: grid; place-items: center; min-height: 44px; padding: 0 4px; border: 1px solid var(--line); margin-left: -1px; font-size: .85rem; font-weight: 600; text-align: center; cursor: pointer; color: var(--text); }
   .turn:first-of-type { margin-left: 0; border-radius: 12px 0 0 12px; }

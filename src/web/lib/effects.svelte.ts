@@ -117,10 +117,13 @@ export async function confettiBurst(): Promise<void> {
     if (!canvas) {
       canvas = document.createElement('canvas');
       canvas.setAttribute('aria-hidden', 'true');
-      canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60';
-      document.body.appendChild(canvas);
+      canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:60';
+      document.querySelector('.stage')?.appendChild(canvas);
     }
-    const fire = confetti.create(canvas, { resize: true, disableForReducedMotion: true });
+    const stage = document.querySelector<HTMLElement>('.stage');
+    canvas.width = stage?.clientWidth ?? canvas.clientWidth;
+    canvas.height = stage?.clientHeight ?? canvas.clientHeight;
+    const fire = confetti.create(canvas, { resize: false, disableForReducedMotion: true });
     void fire({ ...CONFETTI.first, colors: CONFETTI.colors });
     setTimeout(() => void fire({ ...CONFETTI.second, colors: CONFETTI.colors }), CONFETTI.secondAfterMs);
   } catch (e) {

@@ -1,21 +1,25 @@
 <script lang="ts">
+  import Table from '../../components/Table.svelte';
+  import { cardMinimum } from '../../lib/card-layout';
+  import { orientation } from '../../lib/orientation.svelte';
   import type { PkMove, PkView } from '../../../games/poker/engine';
   import { t } from '../../lib/i18n.svelte';
   import CardFan from '../../components/CardFan.svelte';
   import PlayingCard from '../../components/PlayingCard.svelte';
   import HowToPlay from '../../components/HowToPlay.svelte';
 
+  import type { RoomView } from '../../../shared/protocol';
   interface Props {
+    room: RoomView;
     view: PkView;
     nameOf: (id: string) => string;
     onmove: (move: PkMove) => void;
   }
-  let { view, nameOf, onmove }: Props = $props();
+  let { view, nameOf, onmove, room }: Props = $props();
 
   const KINDS = ['high', 'pair', 'twoPair', 'trips', 'straight', 'flush', 'fullHouse', 'quads', 'straightFlush'];
-  // On a very short screen (a phone on its side) the cards shrink so everything still fits without scrolling.
-  let winH = $state(800);
-  const board = $derived(winH < 460 ? 40 : winH < 700 ? 46 : 54);
+  const board = $derived(cardMinimum(orientation.height, 'table'));
+  const resultSize = $derived(cardMinimum(orientation.height, 'result'));
   const me = $derived(view.you);
   const myTurn = $derived(me !== null && view.toAct === me && !view.done);
   const mySeat = $derived(me ? view.seat[me] : undefined);
@@ -47,19 +51,22 @@
   const slots = [0, 1, 2, 3, 4];
   const RULES = ['poker.rule.deal', 'poker.rule.act', 'poker.rule.win', 'poker.rule.chips'];
   // At the end the cards of every other player still in the hand are turned face up (yours stay in your hand below).
-  const shown = $derived(view.done && view.reveal ? view.reveal.filter((r) => r.id !== me) : []);
+  const shown = $derived(view.done && view.reveal ? view.reveal : []);
   const wonBy = (id: string): number => (view.wins ?? []).filter((w) => w.id === id).reduce((a, w) => a + w.amount, 0);
 </script>
 
-<svelte:window bind:innerHeight={winH} />
 <div class="pk">
+  <Table {room} finished={view.done}>
+  {#snippet plaque()}
   <div class="status" class:mine={myTurn} aria-live="polite">
     <span class="msg">{#if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}{' · '}{/if}{/if}{status}</span>
     <HowToPlay small title={t('play.howTo')} items={RULES.map((k) => t(k))} />
   </div>
+  {/snippet}
+  {#snippet centre()}
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex: showdown results can scroll on short screens -->
-  <div class="felt" role="region" aria-label={t('poker.board')} tabindex="0">
+  <div class="felt" class:done={view.done} style="--board-width: {board * 5 + 16}px" role="region" aria-label={t('poker.board')} tabindex="0">
     <div class="info">
       <span class="pot">{t('poker.pot')} <strong>{view.pot}</strong></span>
       <span class="dim small">{t(`poker.street.${view.street}`)} · {blindLine}</span>
@@ -74,7 +81,7 @@
         {#each shown as r (r.id)}
           {@const won = wonBy(r.id)}
           <div class="rv" class:won={won > 0} role="listitem">
-            <span class="cards">{#each r.hole as c (c)}<PlayingCard card={c} size={shown.length > 3 ? 24 : 30} />{/each}</span>
+            <span class="cards">{#each r.hole as c (c)}<PlayingCard card={c} size={resultSize} />{/each}</span>
             <span class="who">
               <span class="nm">{nameOf(r.id)}{#if won > 0}<b>+{won}</b>{/if}</span>
               <span class="kd">{r.cat !== null ? t(`pusoy.play.hand.${KINDS[r.cat]}`) : ''}</span>
@@ -85,12 +92,18 @@
     {/if}
   </div>
 
-  {#if me !== null}
+  {/snippet}
+  {#snippet hand()}
+  {#if me !== null && !view.done}
     <div class="hole">
-      <div class="holefan" class:folded={mySeat?.folded}><CardFan cards={view.hole} spread={14} maxW={150} label={t('play.yourHand')} /></div>
+      <div class="holefan" class:folded={mySeat?.folded}><CardFan cards={view.hole} spread={0} maxW={200} label={t('play.yourHand')} /></div>
       {#if mySeat?.folded}<span class="dim small">{t('poker.folded')}</span>{:else if mySeat?.allIn}<span class="small">{t('poker.allin')}</span>{/if}
     </div>
 
+  {/if}
+  {/snippet}
+  {#snippet actions()}
+  {#if me !== null}
     {#if myTurn}
       {#if raiseOpen && bounds}
         <div class="raise">
@@ -119,17 +132,19 @@
       {/if}
     {/if}
   {/if}
+  {/snippet}
+  </Table>
 </div>
 
 <style>
-  .status { display: flex; align-items: center; gap: 6px; }
-  .status .msg { flex: 1; min-width: 0; }
+  .status { display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; }
+  .status .msg { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .pk { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1 1 auto; max-height: 100%; }
   .row, .raise { flex: none; }
   .hole { flex: 1 1 0; min-height: 64px; max-height: 300px; }
   /* the actions sit at the bottom edge, where the thumb rests and where they are on every turn */
   .pk > .row, .pk > .raise { margin-top: auto; }
-  .holefan { width: min(240px, 100%); height: 100%; margin: 0 auto; }
+  .holefan { width: min(420px, 100%); height: 100%; margin: 0 auto; }
   .holefan.folded { opacity: .5; }
   .status { flex: none; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); font-size: var(--step--1); line-height: 1.3; }
   .status strong { font-family: var(--font-display); font-weight: 800; font-size: 1.05em; color: var(--accent); }
@@ -144,7 +159,8 @@
   .rv { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; padding: 1px 4px; border-radius: 8px; border: 1px solid transparent; }
   .rv.won { border-color: var(--brass-soft); background: rgba(0,0,0,.18); }
   .cards { display: inline-flex; flex: none; }
-  .cards { gap: 2px; }
+  .cards { gap: 0; }
+  .cards :global(.card + .card) { margin-left: -12px; }
   .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
   .nm, .kd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nm { font-size: .75rem; }
@@ -159,14 +175,18 @@
   .quick button { flex: 1; min-height: 44px; padding-inline: .3em; }
   input[type='range'] { width: 100%; min-height: 44px; }
   /* a phone on its side: the table and your cards on the left, the actions on the right, so nothing is pushed off screen */
-  @media (orientation: landscape) and (max-height: 600px) {
-    .pk { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr) minmax(180px, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 4px 8px; align-items: stretch; }
-    .pk > .status { grid-column: 1 / -1; padding: 2px 6px; }
-    .pk > .felt { grid-column: 1; grid-row: 2; justify-content: center; overflow-y: auto; }
-    .pk > .hole { grid-column: 2; grid-row: 2; max-height: none; min-height: 0; }
-    .pk > .row, .pk > .raise { grid-column: 3; grid-row: 2; align-self: center; margin-top: 0; }
-    .pk > .row { flex-wrap: wrap; }
-    .raise { gap: 2px; }
-    .quick { flex-wrap: wrap; }
+  .hole { min-height: 0; max-height: none; height: 100%; }
+  .status { min-height: 44px; padding: 0 8px; background: var(--bg); }
+  .reveal { min-height: 0; }
+  .felt { min-height: 0; padding: 0; border: 0; background: none; }
+  .reveal, .reveal.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 2px; }
+  .raise { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; gap: 8px; }
+  .row button { min-height: 44px; padding: 6px 12px; }
+  @container stage (height <= 460px) {
+    .felt.done { display: grid; grid-template-columns: var(--board-width) minmax(0, 1fr); gap: 4px; }
+    .done .info { grid-column: 1; grid-row: 1; }
+    .done .board { grid-column: 1; grid-row: 2; }
+    .done .reveal { grid-column: 2; grid-row: 1 / 3; }
+    .done .pot strong { font-size: 1rem; }
   }
 </style>

@@ -9,7 +9,7 @@ import { chromium } from 'playwright-core';
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
 const base = process.argv[2] ?? 'http://localhost:8787';
-const PHONES = [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 667, height: 375 }, { width: 568, height: 320 }];
+const PHONES = [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 667, height: 375 }, { width: 568, height: 320 }, { width: 844, height: 390 }, { width: 1180, height: 820 }];
 const GAMES = [['pusoy-dos', 4], ['tong-its', 3], ['pusoy', 4], ['poker', 4]];
 
 let failures = 0;
@@ -107,7 +107,7 @@ try {
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height) return false;
         let p = el.parentElement;
-        while (p) {
+        while (p && p !== document.body && p !== document.documentElement) {
           const style = getComputedStyle(p), box = p.getBoundingClientRect();
           if (/(hidden|clip)/.test(style.overflow + style.overflowX + style.overflowY) && (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1)) return true;
           p = p.parentElement;
@@ -115,12 +115,60 @@ try {
         return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight;
       }).map((el) => el.getAttribute('aria-label') || el.textContent.trim()));
       check(`${tag}: enabled actions are visible`, clipped.length === 0, clipped.join(', '));
+      const covered = await page.locator('.play button:not(:disabled):not(.card)').evaluateAll(els => els.filter(el => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return false;
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !hit || !el.contains(hit);
+      }).map(el => el.getAttribute('aria-label') || el.textContent.trim()));
+      check(`${tag}: enabled controls can be tapped`, covered.length === 0, covered.join(', '));
       check(`${tag}: real card faces are drawn`, (await page.locator('.art').count()) >= 2);
+      if (size.width > size.height && (gameId === 'tong-its' || size.height >= 700)) {
+        const heights = await page.locator('.hand .card, .holefan .card').evaluateAll(els => els.map(el => el.getBoundingClientRect().height));
+        const minimum = size.height * (size.height >= 700 ? .22 : .30);
+        check(`${tag}: hand cards stay readable`, heights.length > 0 && Math.min(...heights) >= minimum, `${Math.round(Math.min(...heights))}px, expected at least ${Math.round(minimum)}px`);
+      }
+      if (size.width > size.height) {
+        const scale = Math.max(0, Math.min(1, (size.height - 320) / 500));
+        const cardChecks = await page.locator('.play [data-animation-card]').evaluateAll((els, scale) => els.flatMap(el => {
+          const r = el.getBoundingClientRect();
+          const hand = el.closest('.hand, .holefan');
+          const table = el.closest('.pile, .piles, .board');
+          const minimum = hand ? 48 + 32 * scale : table ? 36 + 28 * scale : 30 + 22 * scale;
+          return r.width + .5 < minimum ? [`${el.getAttribute('aria-label')}: ${r.width}px < ${minimum}px`] : [];
+        }), scale);
+        check(`${tag}: all card faces meet width minimums`, cardChecks.length === 0, cardChecks.join(', '));
+        const tilted = await page.locator('.fan .slot').evaluateAll(els => els.some(el => {
+          const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
+          return Math.abs(m.b) > .001 || Math.abs(m.c) > .001;
+        }));
+        check(`${tag}: every hand is straight`, !tilted);
+      }
+      const targets = await page.locator('.play button:not(:disabled):not(.card)').evaluateAll(els => els.filter(el => {
+        const r = el.getBoundingClientRect();
+        return r.width && r.height && (r.width < 43.5 || r.height < 43.5);
+      }).map(el => el.getAttribute('aria-label') || el.textContent.trim()));
+      check(`${tag}: controls have 44px touch targets`, targets.length === 0, targets.join(', '));
       const v = await axe(page);
       check(`${tag}: no WCAG 2.2 AA violations (axe)`, v.length === 0, v.join(', '));
       check(`${tag}: no console errors`, errors.length === 0, errors.join(' | '));
       await ctx.close();
     }
+  }
+
+  // The waiting-room seat table must fit the left column above the fold.
+  for (const size of PHONES.filter(s => s.width > s.height)) {
+    const { code, token: tok } = await createTable('tong-its', 3, ['normal']);
+    const { ctx, page } = await phone(browser, size, tok);
+    await page.goto(`${base}/#/r/${code}`);
+    await page.locator('.waiting-table .table').waitFor();
+    const seated = await page.locator('.waiting-table .seat').evaluateAll(els => els.every(el => {
+      const r = el.getBoundingClientRect();
+      const column = el.closest('.waiting-table').getBoundingClientRect();
+      return r.left >= column.left - 1 && r.right <= column.right + 1 && r.top >= 0 && r.bottom <= innerHeight;
+    }));
+    check(`waiting room at ${size.width}x${size.height}: seats fit above the fold`, seated);
+    await ctx.close();
   }
 
   // 3. A move: in Pusoy Dos the human picks a card and plays or passes, and the turn moves on.
@@ -156,6 +204,31 @@ try {
     await page.getByRole('button', { name: /Create table/ }).waitFor();
     const v = await axe(page);
     check(`home (${scheme}): no WCAG 2.2 AA violations (axe)`, v.length === 0, v.join(', '));
+    await ctx.close();
+  }
+
+  // 5. Flying cards use window coordinates on wide screens, and their layer fills the window.
+  {
+    const { code, token: tok } = await createTable('tong-its', 3, ['easy', 'easy']);
+    const { ctx, page } = await phone(browser, { width: 1180, height: 820 }, tok);
+    await page.goto(`${base}/#/r/${code}`);
+    await page.getByRole('button', { name: /^Deal/ }).click();
+    await page.locator('.moving-card').first().waitFor();
+    const motion = await page.evaluate(() => {
+      const animations = document.getAnimations().filter((a) => a.effect?.target?.classList.contains('moving-card'));
+      for (const a of animations) {
+        a.pause();
+        a.currentTime = a.effect.getComputedTiming().endTime - 1;
+      }
+      const cards = animations.map((a) => {
+        const r = a.effect.target.getBoundingClientRect();
+        const last = a.effect.getKeyframes().at(-1);
+        return { x: r.left + r.width / 2, expectedX: parseFloat(last.transform.match(/translate\(([^,]+),/)[1]) };
+      });
+      const r = document.querySelector('.motion-layer').getBoundingClientRect();
+      return { cards, layer: { x: r.x, y: r.y, width: r.width, height: r.height }, window: { width: innerWidth, height: innerHeight } };
+    });
+    check('flying cards align with window coordinates at 1180x820', motion.cards.length > 0 && motion.cards.every((c) => Math.abs(c.x - c.expectedX) <= 2) && motion.layer.x === 0 && motion.layer.y === 0 && motion.layer.width === motion.window.width && motion.layer.height === motion.window.height, JSON.stringify(motion));
     await ctx.close();
   }
 } finally {

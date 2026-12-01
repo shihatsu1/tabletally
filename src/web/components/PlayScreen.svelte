@@ -9,8 +9,6 @@
   import Icon from './Icon.svelte';
   import PlayTable from './PlayTable.svelte';
   import Reactions from './Reactions.svelte';
-  import SeatStrip from './SeatStrip.svelte';
-  import ActionAnimations from './ActionAnimations.svelte';
 
   interface Props {
     room: RoomView;
@@ -80,7 +78,6 @@
 <svelte:window onkeydown={(e) => e.key === 'Escape' && menuOpen && closeMenu()} />
 <div class="backdrop"></div>
 <div class="screen">
-  <ActionAnimations />
   <div class="base" inert={menuOpen}>
   <header>
     <h1 class="title"><strong>{room.name}</strong> <small class="dim"><span class="gname">{t(`game.${room.gameId}`)}</span> · <span class="code">{room.code}</span></small></h1>
@@ -89,7 +86,6 @@
     <button type="button" class="ghost icon" aria-label={t('room.menu')} bind:this={menuBtn} onclick={openMenu}><Icon name="menu" /></button>
   </header>
 
-  <SeatStrip {room} {youId} />
   {#if reactOpen && youId}<div class="react"><Reactions /></div>{/if}
   {#if errorText}<p class="error err" role="alert">{errorText}</p>{/if}
 
@@ -108,7 +104,6 @@
           <div class="row">
             <button type="button" class="ghost grow" aria-pressed={voice.on} onclick={() => setVoice(!voice.on)}>{t('voice.setting')}: {t(voice.on ? 'nav.on' : 'nav.off')}</button>
             <button type="button" class="ghost grow" aria-pressed={fx.sound} onclick={() => setSound(!fx.sound)}>{t('nav.sound')}: {t(fx.sound ? 'nav.on' : 'nav.off')}</button>
->
             <a class="btn ghost" href="#/">{t('room.home')}</a>
           </div>
         </section>
@@ -138,20 +133,10 @@
 </div>
 
 <style>
-  .backdrop { position: fixed; inset: 0; z-index: 20; background: var(--bg, #0b2f25); }
-  .screen {
-    position: fixed; z-index: 21; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
-    width: min(520px, 100vw); box-sizing: border-box; height: 100dvh; overflow: hidden;
-    display: flex; flex-direction: column; gap: 8px;
-    padding: calc(env(safe-area-inset-top) + 6px) 10px calc(env(safe-area-inset-bottom) + 8px);
-  }
-  @media (orientation: landscape) and (max-height: 600px) {
-    .screen { width: 100vw; gap: 2px; padding: 2px max(8px, env(safe-area-inset-right)) 2px max(8px, env(safe-area-inset-left)); }
-    .base { gap: 2px; }
-    header { min-height: 30px; }
-    .play { padding-top: 2px; }
-  }
-  .base { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .backdrop { position: absolute; inset: 0; z-index: 20; background: var(--bg, #0b2f25); }
+  .screen { position: absolute; z-index: 21; inset: 0; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column;
+    padding: calc(var(--safe-top) + 2px) max(8px, var(--safe-right)) calc(var(--safe-bottom) + 4px) max(8px, var(--safe-left)); }
+  .base { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
   header { display: flex; align-items: center; gap: 6px; min-height: 36px; }
   .title { flex: 1; min-width: 0; margin: 0; font-family: var(--font-ui); font-weight: 400; line-height: 1.2; text-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--step-0); }
   /* two lines, so the table name and the room code friends type both keep the full width beside the buttons */
@@ -167,18 +152,18 @@
   .status.live::before { background: var(--pos, #6fd49a); margin-right: 0; }
   .icon { min-height: 44px; min-width: 44px; padding: 0; border-radius: 12px; display: inline-grid; place-items: center; color: var(--accent); }
   /* a pop-over under the header, so opening it never pushes the game down */
-  .react { position: absolute; z-index: 8; top: calc(env(safe-area-inset-top) + 46px); left: 10px; right: 10px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg, #0b2f25); box-shadow: 0 8px 20px rgba(0,0,0,.45); }
+  .react { position: absolute; z-index: 8; top: calc(var(--safe-top) + 46px); left: 10px; right: 10px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg, #0b2f25); box-shadow: 0 8px 20px rgba(0,0,0,.45); }
   /* shown over the gap under the seats instead of pushing the whole game down 30 px when a move is refused */
   .err { position: relative; z-index: 3; margin: 0 0 calc(-1.04rem - 8px); font-size: .8rem; line-height: 1.3; background: var(--bg, #0b2f25); }
-  @media (orientation: landscape) and (max-height: 600px) { .err { margin-bottom: calc(-1.04rem - 2px); } }
   .play.offline { opacity: .55; filter: grayscale(.4); }
-  .play { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: hidden; padding-top: 26px; /* room for the 24 px "Last hand" pill above the table */ }
-  .sheet { position: absolute; inset: 0; width: min(520px, 100%); margin: auto; z-index: 30; display: flex; flex-direction: column; background: var(--bg, #0b2f25); padding: calc(env(safe-area-inset-top) + 6px) 10px 10px; }
+  .play { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: hidden; padding-top: 0; /* room for the 24 px "Last hand" pill above the table */ }
+  .sheet { position: absolute; inset: 0; width: 100%; margin: auto; z-index: 30; display: flex; flex-direction: column; background: var(--bg, #0b2f25); padding: calc(var(--safe-top) + 6px) 10px 10px; }
   .sheet-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; }
   .sheet-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
   .sheet-body :global(.row) { flex-wrap: wrap; min-width: 0; }
   .sheet-body :global(.card) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
   .sheet-body :global(input) { min-width: 0; }
+  @container stage (aspect-ratio > 1) { .sheet-body { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .prow { align-items: center; margin: 4px 0; }
   .rename { margin-top: 8px; }
 </style>

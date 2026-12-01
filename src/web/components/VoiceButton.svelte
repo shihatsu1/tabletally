@@ -87,5 +87,5 @@
   .recording { color: var(--neg); }
   .ring { position: absolute; inset: 0; width: 44px; height: 44px; pointer-events: none; transform: rotate(-90deg); }
   circle { fill: none; stroke: currentColor; stroke-width: 2; }
-  .notice { position: fixed; top: calc(env(safe-area-inset-top) + 64px); left: 12px; right: 12px; z-index: 80; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); text-align: center; font-size: .85rem; }
+  .notice { position: fixed; top: calc(var(--safe-top) + 64px); left: 12px; right: 12px; z-index: 80; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); text-align: center; font-size: .85rem; }
 </style>

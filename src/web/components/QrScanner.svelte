@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { setScannerOpen } from '../lib/orientation.svelte';
+  import { t } from '../lib/i18n.svelte';
   import { roomCodeFromQr } from '../lib/qr-join';
 
   let { onclose, onscan }: { onclose: () => void; onscan: (code: string) => void } = $props();
@@ -7,6 +9,7 @@
   let error = $state('');
   let scanning = $state(true);
   onMount(() => {
+    setScannerOpen(true);
     let active = true;
     let stream: MediaStream | undefined;
     let frame = 0;
@@ -32,7 +35,7 @@
             if (result) {
               const code = roomCodeFromQr(result.data, location.origin);
               if (code) { active = false; camera.getTracks().forEach(track => track.stop()); onscan(code); return; }
-              error = 'That QR code is not a table invitation. Try another code.';
+              error = t('qr.wrong');
             }
           }
           frame = requestAnimationFrame(scan);
@@ -40,18 +43,18 @@
         frame = requestAnimationFrame(scan);
       } catch {
         stream?.getTracks().forEach(track => track.stop());
-        if (active) { scanning = false; error = 'Camera unavailable. Allow camera access or enter the table code instead.'; }
+        if (active) { scanning = false; error = t('qr.unavailable'); }
       }
     }
     void start();
-    return () => { active = false; cancelAnimationFrame(frame); stream?.getTracks().forEach(track => track.stop()); };
+    return () => { setScannerOpen(false); active = false; cancelAnimationFrame(frame); stream?.getTracks().forEach(track => track.stop()); };
   });
 </script>
 
-<div class="scanner" role="region" aria-label="Scan table QR code">
-  {#if scanning}<video bind:this={video} playsinline muted aria-label="Camera preview"></video><p>Point your camera at the table’s QR code.</p>{/if}
+<div class="scanner" role="region" aria-label={t('qr.scan')}>
+  {#if scanning}<video bind:this={video} playsinline muted aria-label={t('qr.preview')}></video><p>{t('qr.point')}</p>{/if}
   {#if error}<p class="error" role="status">{error}</p>{/if}
-  <button type="button" class="ghost" onclick={onclose}>Close camera</button>
+  <button type="button" class="ghost" onclick={onclose}>{t('qr.close')}</button>
 </div>
 
 <style>

@@ -30,7 +30,7 @@ const out = join(root, run), baseDir = join(root, 'baseline');
 mkdirSync(out, { recursive: true });
 mkdirSync(baseDir, { recursive: true });
 
-const PHONES = QUICK ? [{ width: 390, height: 844 }] : [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 844, height: 390 }];
+const PHONES = QUICK ? [{ width: 390, height: 844 }] : [{ width: 375, height: 667 }, { width: 390, height: 844 }, { width: 568, height: 320 }, { width: 667, height: 375 }, { width: 844, height: 390 }, { width: 1180, height: 820 }];
 const LANGS = QUICK ? ['en'] : ['en', 'tl'];
 const GAMES = [['pusoy-dos', 4], ['tong-its', 3], ['pusoy', 4], ['poker', 4]];
 const findings = [];
@@ -83,7 +83,7 @@ async function inspect(page, where) {
     }
     for (const el of document.querySelectorAll('button:not(:disabled):not(.card), a.btn')) {
       const r = el.getBoundingClientRect();
-      if (r.width && r.height && (r.width < 24 || r.height < 24)) bad.push(`tap target under 24 px: "${name(el)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
+      if (r.width && r.height && (r.width < 43.5 || r.height < 43.5)) bad.push(`tap target under 44 px: "${name(el)}" ${Math.round(r.width)}x${Math.round(r.height)}`);
     }
     const raw = document.body.innerText.match(/\b(?:play|poker|tong|pusoy|pdos|room|game|nav|error|opt|react|history)\.[A-Za-z][A-Za-z0-9.]*/g);
     if (raw) bad.push(`untranslated key: ${[...new Set(raw)].slice(0, 4).join(', ')}`);
@@ -97,7 +97,7 @@ async function inspect(page, where) {
 
 /** Where the main blocks sit. Compared against the baseline instead of pixels, because the cards are dealt at random. */
 // Only blocks that do not change with the dealt cards or whose turn it is (Tong-its, Pusoy and Poker hands vary).
-const GEO_SELECTORS = { 'pusoy-dos': ['header', '.status', '.mat', '.hand'], 'tong-its': ['header', '.status'], pusoy: ['header', '.status'], poker: ['header', '.status', '.felt', '.board'] };
+const GEO_SELECTORS = { 'pusoy-dos': ['header', '.status', '.mat', '.hand'], 'tong-its': ['header', '.status', '.mat', '.hand', '.rail-controls', '.potbox'], pusoy: ['header', '.status'], poker: ['header', '.status', '.felt', '.board'] };
 const geo = {};
 async function geometry(page, key) {
   const sels = GEO_SELECTORS[key.split('_')[0]] ?? ['header'];

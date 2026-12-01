@@ -144,6 +144,19 @@ host.send({ t: 'react', emoji: 'not an allowed emoji' });
 const bad2 = await host.next((m) => m.t === 'error');
 check('an emoji that is not on the list is refused', bad2.code === 'bad_message');
 
+// Phrases share the reaction gate; invalid ids must never become free text.
+await new Promise(r => setTimeout(r, 1100));
+drainAll();
+host.send({ t: 'react', phrase: 'lucky' });
+const phrase = await guests.D.next(m => m.t === 'react');
+check('a listed phrase is relayed with its sender', phrase.phrase === 'lucky' && phrase.from === 'p1' && !('emoji' in phrase));
+host.send({ t: 'react', phrase: 'arbitrary free text' });
+const badPhrase = await host.next(m => m.t === 'error');
+check('an unlisted phrase is rejected', badPhrase.code === 'bad_message');
+host.send({ t: 'react', emoji: '\u{1F525}' });
+await new Promise(r => setTimeout(r, 300));
+check('phrases and emoji share the one-per-second limit', !guests.D.has(m => m.t === 'react'));
+
 // Voice frames: transient, seated recipients only, per-player gate across sockets.
 drainAll();
 stranger.drain();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { movements } from '../src/web/lib/action-animations';
+import { dealMovements, movements, payoutMovements, fightReplies } from '../src/web/lib/action-animations';
 
 describe('visible action movements', () => {
   it('shows a stock draw to the acting player without exposing their card', () => {
@@ -43,4 +43,41 @@ describe('visible action movements', () => {
     ]);
     expect(movements('pusoy-dos', { ...before, lead: { by: 'a', cards: [7] } }, after)).toEqual([{ from: 'played', to: 'hand', card: 7 }]);
   });
+});
+
+it('targets a lay-off to the actual meld instead of another owner’s cards', () => {
+  const before = { you: 'a', players: ['a', 'b'], turn: 'a', hand: [3], stockCount: 20, discards: [], melds: [{ id: 'm1', owner: 'b', cards: [0, 1, 2] }], done: false };
+  const after = { ...before, hand: [], melds: [{ id: 'm1', owner: 'b', cards: [0, 1, 2, 3] }] };
+  expect(movements('tong-its', before, after)).toContainEqual({ from: 'hand', to: 'meld:m1', card: 3 });
+});
+it('a taken discard moves directly into its mandatory meld, never briefly into a seat', () => {
+  const before = { you: 'a', players: ['a', 'b'], turn: 'b', hand: [8], stockCount: 20, discards: [2], melds: [], done: false };
+  const after = { ...before, discards: [], melds: [{ id: 'new', owner: 'b', cards: [0, 1, 2] }] };
+  const result = movements('tong-its', before, after);
+  expect(result.filter(m => m.card === 2)).toEqual([{ from: 'discard', to: 'meld:new', card: 2 }]);
+});
+
+it('deals every public count without inventing opponents’ faces, with your Pusoy cards included', () => {
+  const out = dealMovements({ players: ['a', 'b'], you: 'a', hand: [0, 1, 2], counts: { a: 3, b: 3 } });
+  expect(out).toHaveLength(6);
+  expect(out.filter(m => m.to === 'hand').map(m => m.card)).toEqual([0, 1, 2]);
+  expect(out.filter(m => m.to === 'seat:b').every(m => m.card === null)).toBe(true);
+  expect(dealMovements({ players: ['a', 'b'], you: 'a', cards: [4, 5] }).filter(m => m.to === 'hand').map(m => m.card)).toEqual([4, 5]);
+});
+
+it('moves coins from every losing seat and conserves split winnings', () => {
+  expect(payoutMovements({ a: -7, b: -3, c: 6, d: 4 })).toEqual([
+    { from: 'seat:a', to: 'seat:c', coin: 6 },
+    { from: 'seat:a', to: 'seat:d', coin: 1 },
+    { from: 'seat:b', to: 'seat:d', coin: 3 },
+  ]);
+  expect(payoutMovements({ a: 0, b: 0 })).toEqual([]);
+});
+
+it('recovers a terminal fight answer only when the public outcome identifies it', () => {
+  const before = { toAct: 'c', fight: { caller: 'a', replies: { b: 'fold' } } };
+  expect(fightReplies(before, { done: true, end: { winner: 'a', ending: 'normal' } })).toEqual({ b: 'fold', c: 'fold' });
+  expect(fightReplies(before, { done: true, end: { winner: 'c', ending: 'challenge' } })).toEqual({ b: 'fold', c: 'challenge' });
+  const challenged = { ...before, fight: { caller: 'a', replies: { b: 'challenge' } } };
+  expect(fightReplies(challenged, { done: true, end: { winner: 'a', ending: 'challenge' } })).toEqual({ b: 'challenge' });
 });

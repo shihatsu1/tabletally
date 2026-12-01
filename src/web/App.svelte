@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { attachOrientation, orientation } from './lib/orientation.svelte';
+  import ActionAnimations from './components/ActionAnimations.svelte';
   import { attachVoiceAudio, voice, setVoice } from './lib/voice.svelte';
   import { ROOM_CODE_PATTERN } from '../shared/protocol';
   import Home from './components/Home.svelte';
@@ -9,6 +11,7 @@
 
   let voiceAudio: HTMLAudioElement;
   onMount(() => attachVoiceAudio(voiceAudio));
+  onMount(attachOrientation);
 
   let hash = $state(location.hash);
   $effect(() => {
@@ -17,6 +20,10 @@
     return () => window.removeEventListener('hashchange', on);
   });
   $effect(() => setLang(ui.lang));
+  $effect(() => {
+    void orientation.rotated;
+    window.dispatchEvent(new Event('tt:animation-reset'));
+  });
 
   const roomCode = $derived.by(() => {
     const m = /^#\/r\/([A-Za-z0-9]{1,12})$/.exec(hash);
@@ -25,6 +32,7 @@
   });
 </script>
 
+<div class="stage" class:rotated={orientation.rotated}>
 <audio bind:this={voiceAudio} preload="auto"></audio>
 <main>
   <nav class="row">
@@ -41,9 +49,18 @@
 
   <footer class="dim">{t('app.disclaimer')}</footer>
 </main>
+<ActionAnimations />
+</div>
 
 <style>
-  main { max-width: 520px; margin: 0 auto; padding: 10px 0 40px; }
+  .stage { position: fixed; inset: 0; width: 100dvw; height: 100dvh; container-type: size; container-name: stage; overflow: auto; overscroll-behavior: contain;
+    --safe-top: env(safe-area-inset-top); --safe-right: env(safe-area-inset-right); --safe-bottom: env(safe-area-inset-bottom); --safe-left: env(safe-area-inset-left);
+    padding: var(--safe-top) max(12px, var(--safe-right)) var(--safe-bottom) max(12px, var(--safe-left)); }
+  .stage.rotated { inset: auto; top: 0; left: 0; width: 100dvh; height: 100dvw; transform-origin: top left; transform: translateX(100vw) rotate(90deg);
+    --safe-top: env(safe-area-inset-right); --safe-right: env(safe-area-inset-bottom); --safe-bottom: env(safe-area-inset-left); --safe-left: env(safe-area-inset-top); }
+  @container stage (aspect-ratio <= 1) { main { max-width: 520px; } }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 10px 0 40px; }
   nav { margin-top: 6px; }
   nav a { font-family: var(--font-display); font-variation-settings: 'SOFT' 100; color: var(--accent); text-decoration: none; font-weight: 800; font-size: var(--step-1); text-shadow: var(--sign-shadow); }
   .brand { display: inline-flex; align-items: center; min-height: 44px; }

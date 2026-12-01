@@ -1,4 +1,4 @@
-import type { Component, Snippet } from 'svelte';
+import type { Component } from 'svelte';
 import type { PublicRound } from '../../shared/protocol';
 import { analyze as analyzePusoy, type PusoyInput, type PusoySetup } from '../../games/pusoy';
 import { deuceMultiplier, type PusoyDosInput, type PusoyDosSetup, type Tier } from '../../games/pusoy-dos';
@@ -42,13 +42,12 @@ const countSeat = (view: unknown, id: string): SeatInfo | null => {
 /** Props every game's Play screen takes. */
 export interface PlayProps<View, Move> {
   view: View;
-  timer?: Snippet;
   /** The hand's stake (only some games show it). */
   stake?: number;
   nameOf: (id: string) => string;
   onmove: (move: Move) => void;
   /** The room, for games that show table-wide facts during a hand (the Tong-its pot). */
-  room?: RoomView;
+  room: RoomView;
 }
 
 /** Props every game's options screen takes. */

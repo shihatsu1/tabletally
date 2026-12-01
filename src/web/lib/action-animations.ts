@@ -1,5 +1,5 @@
 /** Movements inferred exclusively from the two views the current viewer is allowed to see. */
-export interface Movement { from: string; to: string; card?: number | null; coin?: number; pulse?: boolean; action?: 'fold' | 'check' | 'call' | 'bet' | 'raise' | 'allin' }
+export interface Movement { from: string; to: string; card?: number | null; coin?: number; pulse?: boolean; deal?: boolean; dealIndex?: number; dealCount?: number; action?: 'fold' | 'check' | 'call' | 'bet' | 'raise' | 'allin' }
 type View = Record<string, any>;
 const seat = (id: string, you: string | null) => id === you ? 'hand' : `seat:${id}`;
 
@@ -14,13 +14,15 @@ export function movements(game: string, before: View, after: View): Movement[] {
       const drawn = actor === you ? (after.hand as number[]).find(c => !(before.hand as number[]).includes(c)) ?? null : null;
       out.push({ from: 'stock', to: source, card: drawn });
     }
-    if (after.discards.length < before.discards.length) out.push({ from: 'discard', to: source, card: before.discards.at(-1) ?? null });
+    const taken = after.discards.length < before.discards.length ? before.discards.at(-1) : undefined;
+    const takenMeld = taken === undefined ? undefined : after.melds.find((m: View) => m.cards.includes(taken));
+    if (taken !== undefined && !takenMeld) out.push({ from: 'discard', to: source, card: taken });
     if (after.discards.length > before.discards.length) out.push({ from: source, to: 'discard', card: after.discards.at(-1) ?? null });
     for (const meld of after.melds) {
       const old = before.melds.find((m: View) => m.id === meld.id);
       const added: number[] = meld.cards.filter((c: number) => !old?.cards.includes(c));
-      if (added.length) for (const card of added) out.push({ from: source, to: 'melds', card });
-      else if (!old && meld.hidden) for (let i = 0; i < meld.size; i++) out.push({ from: source, to: 'melds', card: null });
+      if (added.length) for (const card of added) out.push({ from: card === taken ? 'discard' : source, to: `meld:${meld.id}`, card });
+      else if (!old && meld.hidden) for (let i = 0; i < meld.size; i++) out.push({ from: source, to: `meld:${meld.id}`, card: null });
     }
     if (!before.done && after.done) for (const id of players.filter(id => id !== you)) for (const card of after.hands?.[id] ?? []) out.push({ from: `seat:${id}`, to: 'reveal', card });
   } else if (game === 'pusoy-dos') {
@@ -61,4 +63,42 @@ export function movements(game: string, before: View, after: View): Movement[] {
     }
   }
   return out;
+}
+
+/** Round-robin backs for every seat; only the viewer's private cards may have faces. */
+export function dealMovements(view: View): Movement[] {
+  const own: number[] = view.hand ?? view.hole ?? view.cards ?? [];
+  const count = (id: string) => id === view.you ? own.length : view.counts?.[id] ?? (view.hole ? 2 : own.length || 13);
+  const out: Movement[] = [];
+  const max = Math.max(0, ...view.players.map(count));
+  for (let i = 0; i < max; i++) for (const id of view.players as string[]) {
+    if (i < count(id)) out.push({ from: 'stock', to: seat(id, view.you), card: id === view.you ? own[i]! : null, deal: true, dealIndex: i, dealCount: count(id) });
+  }
+  return out;
+}
+
+/** Presentation only: animate the recorded net, without deriving or changing any score. */
+export function payoutMovements(delta: Record<string, number>): Movement[] {
+  const losers = Object.entries(delta).filter(([, n]) => n < 0).map(([id, n]) => ({ id, left: -n }));
+  const out: Movement[] = [];
+  for (const [winner, amount] of Object.entries(delta).filter(([, n]) => n > 0)) {
+    let left = amount;
+    for (const loser of losers) {
+      const coin = Math.min(left, loser.left);
+      if (coin > 0) out.push({ from: `seat:${loser.id}`, to: `seat:${winner}`, coin });
+      loser.left -= coin;
+      left -= coin;
+      if (!left) break;
+    }
+  }
+  return out;
+}
+
+/** Finished views clear `fight`. Recover only terminal answers the public result proves. */
+export function fightReplies(before: View, after: View): Record<string, 'fold' | 'challenge'> {
+  const replies: Record<string, 'fold' | 'challenge'> = { ...(after.fight?.replies ?? before.fight?.replies ?? {}) };
+  if (!after.done || !before.fight || !before.toAct) return replies;
+  if (after.end?.ending === 'normal') replies[before.toAct] = 'fold';
+  else if (after.end?.ending === 'challenge' && (!Object.values(replies).includes('challenge') || after.end.winner === before.toAct)) replies[before.toAct] = 'challenge';
+  return replies;
 }

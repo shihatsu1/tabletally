@@ -17,7 +17,7 @@
   .mark { display: grid; place-items: center; }
   .small { inset: 0; width: 100%; height: 100%; min-width: 0; min-height: 0; background: transparent; border-color: transparent; border-radius: 10px; }
   .small .mark { position: absolute; top: -6px; right: -4px; width: 20px; height: 20px; border-radius: 50%; background: var(--brass); color: #1d1608; }
-  .speaking { animation: speaking .7s ease-in-out infinite alternate; }
+  .speaking { animation: speaking .7s ease-in-out 14 alternate; }
   @keyframes speaking { to { box-shadow: 0 0 0 4px var(--brass); } }
   @media (prefers-reduced-motion: reduce) { .speaking { animation: none; box-shadow: 0 0 0 2px var(--brass); } }
 </style>

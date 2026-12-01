@@ -1,5 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte';
+  import Table from '../../components/Table.svelte';
+  import type { RoomView } from '../../../shared/protocol';
+  import { orientation, toStage } from '../../lib/orientation.svelte';
   import { arrangementProblem, eval3, eval5, type Arrangement, type PsMove, type PsView } from '../../../games/pusoy/engine';
   import { pairFor } from '../../../games/pusoy';
   import { fmt } from '../../lib/format';
@@ -10,13 +13,14 @@
   import HowToPlay from '../../components/HowToPlay.svelte';
 
   interface Props {
+    room: RoomView;
     view: PsView;
     /** The hand's stake, so the reveal can show points in the table's unit. */
     stake?: number;
     nameOf: (id: string) => string;
     onmove: (move: PsMove) => void;
   }
-  let { view, stake = 1, nameOf, onmove }: Props = $props();
+  let { room, view, stake = 1, nameOf, onmove }: Props = $props();
 
   type Row = 'front' | 'middle' | 'back';
   // Held like a hand of cards: the top row (3) at the back, the bottom row (5) in front.
@@ -79,14 +83,14 @@
   const labelsOf = (a: Record<Row, readonly number[]>): string[] => ROWS.map((r) => `${t(`pusoy.play.row.${r}`)} · ${kindOf(a, r)}`);
 
   function animateRearrangement(update: () => void) {
-    const before = new Map([...document.querySelectorAll<HTMLElement>('.ps [data-held-card]')].map(el => [el.dataset.heldCard, el.getBoundingClientRect()]));
+    const before = new Map([...document.querySelectorAll<HTMLElement>('.ps [data-held-card]')].map(el => [el.dataset.heldCard, toStage(el.getBoundingClientRect(), orientation.rotated, orientation.viewportWidth)]));
     update();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     void tick().then(() => {
       for (const el of document.querySelectorAll<HTMLElement>('.ps [data-held-card]')) {
         const old = before.get(el.dataset.heldCard);
         if (!old) continue;
-        const now = el.getBoundingClientRect();
+        const now = toStage(el.getBoundingClientRect(), orientation.rotated, orientation.viewportWidth);
         if (old.left !== now.left || old.top !== now.top) el.animate([{ transform: `translate(${old.left - now.left}px, ${old.top - now.top}px)` }, { transform: 'translate(0, 0)' }], { duration: 300, easing: 'ease-out' });
       }
     });
@@ -123,7 +127,7 @@
   const settled = $derived(view.mine !== null || view.myNatural !== null);
   const revealing = $derived(view.done && view.reveal !== undefined && view.reveal !== null);
   /** Only the reveal and the bystander view keep the help button in the corner; there is no row label beside it. */
-  const helpInCorner = $derived(revealing || (!settled && !(view.you !== null && layout.length === 13)));
+
 
   // --- the reveal: you first, then everyone else in seat order
   const order = $derived(view.you ? [view.you, ...view.players.filter((id) => id !== view.you)] : view.players);
@@ -136,11 +140,19 @@
 {/snippet}
 <!-- The help button sits in a row of its own controls while your hand is on screen, so it never covers the row labels. -->
 <div class="ps">
-  {#if helpInCorner}{@render help(true)}{/if}
-
+  <Table {room} finished={revealing} expandedHand={!revealing}>
+    {#snippet plaque()}
+      <div class="status">
+        {@render help(false)}
+        {#if settled}<p class="dim small">{view.myNatural ? t('pusoy.play.declared', { name: t(`pusoy.n.${view.myNatural}`) }) : t('pusoy.play.setDone')}</p>{/if}
+        {#if waiting.length > 0}<p class="dim small">{t('pusoy.play.waiting', { names: waiting.map(nameOf).join(', ') })}</p>{/if}
+        {#if touched && problem === 'order' && !settled}<p class="hint" role="alert">{t('pusoy.play.order')}</p>{/if}
+      </div>
+    {/snippet}
+    {#snippet centre()}
   {#if revealing && view.reveal}
     <p class="dim small legend">{view.you ? t('pusoy.play.revealHelp') : t('pusoy.play.revealHelpAll')}</p>
-    <div class="reveal" class:stack={order.length <= 2}>
+    <div class="reveal" class:stack={order.length <= 2} style="--players: {order.length}">
       {#each order as id, pi (id)}
         {@const r = view.reveal[id]}
         {@const pr = view.you && id !== view.you && view.outcome ? pairFor(view.outcome, view.you, id) : null}
@@ -165,7 +177,7 @@
                     {/if}
                     {kindOf(arr, row)}
                   </span>
-                  <div class="mini"><CardFan cards={arr[row]} spread={0} maxW={order.length <= 2 ? 96 : 64} label={`${nameOf(id)}: ${t(`pusoy.play.row.${row}`)}`} /></div>
+                  <div class="mini"><CardFan cards={arr[row]} cardRole="result" maxW={100} label={`${nameOf(id)}: ${t(`pusoy.play.row.${row}`)}`} /></div>
                 </div>
               {/each}
             </div>
@@ -173,30 +185,28 @@
         </div>
       {/each}
     </div>
-  {:else if settled}
-    {#if view.mine}
-      {@const mine = view.mine as Arrangement}
-      <div class="hand"><HeldRows rows={[mine.front, mine.middle, mine.back]} labels={labelsOf(mine)} label={t('play.yourHand')} /></div>
-    {/if}
-    <div class="status">{@render help(false)}<p class="dim small">{view.myNatural ? t('pusoy.play.declared', { name: t(`pusoy.n.${view.myNatural}`) }) : t('pusoy.play.setDone')}{#if waiting.length > 0} · {t('pusoy.play.waiting', { names: waiting.map(nameOf).join(', ') })}{/if}</p></div>
-  {:else if view.you !== null && layout.length === 13}
-    {#each view.eligible as key (key)}
-      <button type="button" class="nat-btn" onclick={() => onmove({ t: 'natural', key })}>
-        {t('pusoy.play.declare', { name: t(`pusoy.n.${key}`), n: view.naturalValues[key] ?? 0 })}
-      </button>
-    {/each}
-
-    <div class="hand">
-      <HeldRows rows={[rows.front, rows.middle, rows.back]} labels={labelsOf(rows)} selected={sel} onpick={pick} bad={touched && problem === 'order'} label={t('play.yourHand')} />
-    </div>
-    {#if touched && problem === 'order'}<p class="hint" role="alert">{t('pusoy.play.order')}</p>{/if}
-    <div class="acts">
-      {@render help(false)}
-      <button type="button" onclick={swapRows}>⇅ {t('pusoy.play.swapRows')}</button>
-      <button type="button" class="primary" disabled={problem !== null} onclick={confirm}>{t('pusoy.play.confirm')}</button>
-    </div>
-    {#if waiting.length > 0}<p class="dim small">{t('pusoy.play.waiting', { names: waiting.map(nameOf).join(', ') })}</p>{/if}
   {/if}
+    {/snippet}
+    {#snippet hand()}
+      {#if !revealing}
+        {#if settled && view.mine}
+          {@const mine = view.mine as Arrangement}
+          <div class="hand"><HeldRows maxW={orientation.height >= 700 ? orientation.height * .25 / 1.4536 : undefined} rows={[mine.front, mine.middle, mine.back]} labels={labelsOf(mine)} label={t('play.yourHand')} /></div>
+        {:else if !settled && view.you !== null && layout.length === 13}
+          <div class="hand"><HeldRows maxW={orientation.height >= 700 ? orientation.height * .25 / 1.4536 : undefined} rows={[rows.front, rows.middle, rows.back]} labels={labelsOf(rows)} selected={sel} onpick={pick} bad={touched && problem === 'order'} label={t('play.yourHand')} /></div>
+        {/if}
+      {/if}
+    {/snippet}
+    {#snippet actions()}
+      {#if !revealing && !settled && view.you !== null && layout.length === 13}
+        <div class="acts">
+          {#each view.eligible as key (key)}<button type="button" class="nat-btn" onclick={() => onmove({ t: 'natural', key })}>{t('pusoy.play.declare', { name: t(`pusoy.n.${key}`), n: view.naturalValues[key] ?? 0 })}</button>{/each}
+          <button type="button" onclick={swapRows}>⇅ {t('pusoy.play.swapRows')}</button>
+          <button type="button" class="primary" disabled={problem !== null} onclick={confirm}>{t('pusoy.play.confirm')}</button>
+        </div>
+      {/if}
+    {/snippet}
+  </Table>
 </div>
 
 <style>
@@ -213,37 +223,50 @@
   .small { margin: 0; font-size: .78rem; text-align: center; }
   .legend { padding-right: 44px; text-align: left; }
   .reveal { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
-  .player { flex: 1 1 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; padding: 4px 6px; border: 1px solid var(--line); border-radius: 10px; }
+  .player { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 4px 6px; border: 1px solid var(--line); border-radius: 10px; }
   .player.me { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 8%, transparent); }
   .phead { display: flex; align-items: baseline; gap: 8px; font-size: .8rem; line-height: 1.15; }
   .pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vs { font-size: .72rem; }
-  .rows3 { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 3fr 4fr 4fr; grid-template-rows: minmax(0, 1fr); gap: 6px; }
+  .rows3 { padding-bottom: clamp(22px, 4cqh, 40px); flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); isolation: isolate; }
   /* the showdown, one row at a time: front, then middle, then back, each mark popping after its row */
   .cell { animation: row-in .35s var(--ease) both; animation-delay: calc(var(--p, 0) * 150ms + var(--k, 0) * 350ms); }
   .mk > span[aria-hidden] { display: inline-block; animation: mark-pop .3s var(--ease) both; animation-delay: calc(var(--p, 0) * 150ms + var(--k, 0) * 350ms + 250ms); }
   @keyframes row-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes mark-pop { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .cell, .mk > span[aria-hidden] { animation: none; } }
-  .cell { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-  .mk { font-size: .66rem; line-height: 1.2; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cell { display: flex; align-items: start; min-height: 0; min-width: 0; position: relative; z-index: var(--k); }
+  .mk { flex: none; width: 64px; white-space: normal; padding-right: 4px; font-size: .66rem; line-height: 1.2; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mk.w { color: var(--pos); }
   .mk.l { color: var(--neg); }
   .mk > span[aria-hidden] { font-weight: 800; margin-right: 3px; }
   /* the fan fills whatever height is left in the box, so the cards always stay inside it */
   /* two players, upright phone: front, middle and back stack as three wide rows with bigger cards */
-  @media (orientation: portrait) {
+  @container stage (aspect-ratio <= 1) {
     .reveal.stack .rows3 { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 3px; }
     .reveal.stack .cell { flex-direction: row; align-items: center; gap: 8px; }
     .reveal.stack .mk { flex: none; width: 5.6rem; }
     .reveal.stack .mini { align-self: stretch; }
   }
-  .mini { flex: 1 1 0; min-height: 0; position: relative; }
+  .mini { flex: 1; height: calc(clamp(30px, 6.4cqh, 52px) * 1.4536 + 4px); min-width: 0; position: relative; }
   .mini > :global(.fan) { position: absolute; inset: 0; min-height: 0; }
   .nat { color: var(--brass-soft, var(--brass)); font-size: .85rem; }
-  @media (orientation: landscape) and (max-height: 460px) {
-    .ps { gap: 3px; }
-    .hand { min-height: 0; }
-    .reveal { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .hand { min-height: 0; height: 100%; }
+  .status { min-height: 44px; background: var(--bg); border-radius: 10px; }
+  .reveal { display: grid; grid-template-columns: repeat(var(--players), minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
+  @container stage (height <= 460px) { .mk { width: 48px; } .player { padding: 3px; } .vs { display: none; } }
+  .reveal.stack { grid-template-rows: minmax(0, 1fr); }
+  .acts { display: flex; justify-content: flex-end; }
+  .acts button { width: auto; }
+  /* the line can sit above the felt, so it carries its own dark backing */
+  .legend { align-self: center; padding: 2px 12px; border-radius: 999px; background: var(--felt-900); color: var(--cream); }
+  /* tall stages (tablets): the row name goes above its cards, and the cards take the height that is free */
+  @container stage (height > 460px) {
+    .reveal { padding: 10px 8px 6px; }
+    .player { display: flex; flex-direction: column; min-height: 0; }
+    .rows3 { padding-bottom: 0; gap: 8px; }
+    .cell { flex-direction: column; align-items: stretch; }
+    .mk { width: auto; }
+    .mini { height: auto; min-height: 0; }
   }
 </style>

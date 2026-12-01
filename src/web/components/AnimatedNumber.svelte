@@ -1,14 +1,14 @@
 <script lang="ts">
   import { reducedMotion } from '../lib/effects.svelte';
-  import { fmt } from '../lib/format';
+  import { fmt, plain } from '../lib/format';
 
-  let { value }: { value: number } = $props();
+  let { value, initial, signed = true }: { value: number; initial?: number; signed?: boolean } = $props();
 
   // The true value is always the exact integer in `value`. `shown` only drives the count-up display.
   // svelte-ignore state_referenced_locally
-  let shown = $state(value);
+  let shown = $state(initial ?? value);
   // svelte-ignore state_referenced_locally
-  let previous = value;
+  let previous = initial ?? value;
 
   $effect(() => {
     const target = value;
@@ -35,4 +35,4 @@
   });
 </script>
 
-<span class="num" class:pos={value > 0} class:neg={value < 0}>{fmt(shown)}</span>
+<span class="num" class:pos={value > 0} class:neg={value < 0}>{signed ? fmt(shown) : plain(shown)}</span>

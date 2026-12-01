@@ -1,6 +1,6 @@
 import { enqueueVoice, clearVoice } from './voice.svelte';
 import type { BotLevel } from '../../core/play';
-import type { ClientMessage, LobbyInfo, PlayEnvelope, RoomView, ServerMessage } from '../../shared/protocol';
+import type { ClientMessage, PhraseId, LobbyInfo, PlayEnvelope, RoomView, ServerMessage } from '../../shared/protocol';
 import { deviceToken, getItem, setItem } from './storage';
 
 export type Status = 'idle' | 'connecting' | 'live' | 'reconnecting' | 'closed';
@@ -18,7 +18,7 @@ export const session = $state<{
   /** Server time minus this phone's time, so the countdown agrees across phones. */
   clockOffset: number;
   /** Reactions on screen right now (they vanish after a couple of seconds). */
-  reactions: { id: number; from: string; emoji: string }[];
+  reactions: { id: number; from: string; emoji?: string; phrase?: PhraseId }[];
 }>({ status: 'idle', code: null, room: null, play: null, you: null, lobby: null, error: null, clockOffset: 0, reactions: [] });
 
 let ws: WebSocket | null = null;
@@ -49,6 +49,7 @@ function connect(): void {
     if (ws !== socket || !wanted) return;
     const msg = JSON.parse(e.data) as ServerMessage;
     if (msg.t === 'state') {
+      if (session.play?.handNo !== msg.play?.handNo) session.reactions = [];
       if (session.status === 'live' && session.room?.code === msg.room.code && msg.play) {
         window.dispatchEvent(new CustomEvent('tt:play-update', { detail: { before: session.play, after: msg.play, beforeRoom: session.room, room: msg.room } }));
       }
@@ -67,8 +68,8 @@ function connect(): void {
       if (session.you?.playerId) enqueueVoice(msg, session.you.playerId);
     } else if (msg.t === 'react') {
       const id = ++reactionId;
-      session.reactions = [...session.reactions.slice(-8), { id, from: msg.from, emoji: msg.emoji }];
-      setTimeout(() => (session.reactions = session.reactions.filter((r) => r.id !== id)), 2600);
+      session.reactions = [...session.reactions.slice(-8), { id, from: msg.from, ...('phrase' in msg ? { phrase: msg.phrase } : { emoji: msg.emoji }) }];
+      setTimeout(() => (session.reactions = session.reactions.filter((r) => r.id !== id)), 2500);
     } else if (msg.t === 'error') {
       if (msg.code === 'no_room') {
         clearVoice();
@@ -122,6 +123,8 @@ export function openRoom(code: string): void {
 
 export function leaveRoom(): void {
   clearVoice();
+  session.reactions = [];
+  window.dispatchEvent(new Event('tt:animation-reset'));
   wanted = false;
   clearTimeout(timer);
   clearInterval(pinger);

@@ -2,8 +2,20 @@
 
 All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets are the findings of the 2026-11-14 pre-release audit.
 
+## Landscape card table (unreleased, 2026-12-01)
+
+- Fixed waiting-room height, top seats, rail plaques, help targets and Pusoy labels; added destination-sized card flights, draw/deal flips, ante/payout coins, fight and winner callouts with Details, and eight translated canned quick phrases sharing the reaction rate limit.
+
+- Made all hands and reveals straight rows with shared, tested card-size minimums; Tong-its now keeps tinted melds in the hand in both remembered rank/suit orders, with group-to-single-card selection and Ungroup/Regroup rail pills.
+
+- Reserved readable hand space, enlarged tablet cards, fitted the waiting-room table, and moved status/actions clear of the rail. Tong-its adds tinted meld groups, rail controls, remembered sorting, a streak pot plaque, owner-positioned melds with sapaw/block indicators, draw markers and a five-column discard viewer. Browser checks now stop clipping walks before body/html.
+
+- Added a landscape stage with touch auto-rotation, stage-relative overlays and card motion, shared felt tables, ordered seat avatars with turn rings, and landscape layouts for home, waiting rooms and menus.
+
 ## Voice messages (unreleased, 2026-12-01)
 
+- Fixed: Tong-its stock-out ties favor the last drawer when tied, otherwise the tied player whose turn comes next.
+- Fixed: play animations were off-screen on tablets and wide screens.
 - Hold to talk in every game and the waiting room, with a 10-second cap, discard gestures, keyboard support, translated feedback and per-seat replay. Voice playback has its own on/off setting.
 - Record AAC in MP4 first so any phone can play it, switching to Opus when the AAC encoder fails; reuse one gesture-unlocked audio element with a bounded playback queue.
 - Relay clips only between seated players, without storage or logging. Limit whole voice frames to 256 KiB and each player to one clip per 3 seconds and 10 per rolling minute, including reconnects and Worker hibernation (only rate-limit timestamps are persisted). Other messages retain the 4096-byte cap.

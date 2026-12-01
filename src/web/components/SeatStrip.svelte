@@ -68,7 +68,7 @@
       <span class="total num" class:pos={total > 0} class:neg={total < 0} aria-hidden="true"><AnimatedNumber value={total} /></span>
       {#if deltas[p.id]}<span class="delta num" class:pos={deltas[p.id]! > 0} class:neg={deltas[p.id]! < 0} aria-hidden="true">{fmt(deltas[p.id]!)}</span>{/if}
       <VoiceClip playerId={p.id} name={p.name} small />
-      {#each session.reactions.filter((r) => r.from === p.id) as r (r.id)}<span class="react" aria-hidden="true">{r.emoji}</span>{/each}
+      {#each session.reactions.filter((r) => r.from === p.id) as r (r.id)}<span class="react" aria-hidden="true">{r.phrase ? t(`phrase.${r.phrase}`) : r.emoji}</span>{/each}
     </div>
   {/each}
 </div>
@@ -78,7 +78,7 @@
   .seat { position: relative; display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'top top' 'live total'; align-items: center; column-gap: 4px; padding: 4px 6px; border-radius: 10px; background: rgba(5, 30, 23, .9); border: 1px solid color-mix(in srgb, var(--brass) 40%, transparent); min-width: 0; min-height: 50px; }
   .seat.mine { border-color: var(--brass); }
   .seat.out { border-style: dashed; }
-  @media (max-width: 520px) { .strip.two { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @container stage (width <= 520px) { .strip.two { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   .seat.turn { box-shadow: 0 0 0 2px var(--brass-soft, var(--brass)); animation: glow 1.4s var(--ease) 3; }
   .top { grid-area: top; display: flex; align-items: center; gap: 3px; min-width: 0; }
   .crown { color: var(--brass-soft); display: inline-flex; }

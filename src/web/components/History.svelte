@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { RoomView } from '../../shared/protocol';
   import { gameUis } from '../games';
   import { fmt } from '../lib/format';
@@ -17,25 +18,29 @@
   const live = $derived(session.status === 'live');
 
   let open = $state<string | null>(null);
-  let confirmBox = $state<HTMLDialogElement | undefined>();
+  let confirming = $state(false);
+  let cancelButton = $state<HTMLButtonElement>();
+  let opener: HTMLElement | null = null;
+  async function confirmVoid() { opener = document.activeElement as HTMLElement; confirming = true; await tick(); cancelButton?.focus(); }
+  function closeConfirm() { confirming = false; opener?.focus(); }
 
   // The last thing that happened to the ledger was a void: the voided hand can still be brought back.
   const lastEntry = $derived(room.history.at(-1));
   const canRestore = $derived(canVoid && lastEntry?.action === 'undo');
 
   function voidLast() {
-    confirmBox?.close();
+    closeConfirm();
     send({ t: 'undo' });
   }
 </script>
 
-<section class="card">
+<section class="card" inert={confirming}>
   <div class="row head">
     <h2 class="grow">{t('room.history')}</h2>
     {#if canRestore}
       <button type="button" class="ghost" disabled={!live} onclick={() => send({ t: 'restore' })}>{t('room.restore')}</button>
     {:else if canVoid && room.rounds.length > 0}
-      <button type="button" class="ghost" disabled={!live} onclick={() => confirmBox?.showModal()}>{t('room.void')}</button>
+      <button type="button" class="ghost" disabled={!live} onclick={confirmVoid}>{t('room.void')}</button>
     {/if}
   </div>
 
@@ -69,14 +74,18 @@
   {/if}
 </section>
 
-<dialog bind:this={confirmBox} aria-labelledby="void-title">
+{#if confirming}
+<div class="confirm-shade">
+<div class="confirm" role="dialog" aria-modal="true" aria-labelledby="void-title" tabindex="-1" onkeydown={(e) => { if (e.key === 'Escape') closeConfirm(); if (e.key === 'Tab') { e.preventDefault(); const buttons = e.currentTarget.querySelectorAll('button'); (document.activeElement === buttons[0] ? buttons[1] : buttons[0])?.focus(); } }}>
   <h2 id="void-title">{t('room.void')}</h2>
   <p>{t('room.voidConfirm')}</p>
   <div class="row">
-    <button type="button" class="ghost grow" onclick={() => confirmBox?.close()}>{t('room.cancel')}</button>
+    <button type="button" class="ghost grow" bind:this={cancelButton} onclick={closeConfirm}>{t('room.cancel')}</button>
     <button type="button" class="primary grow" onclick={voidLast}>{t('room.voidYes')}</button>
   </div>
-</dialog>
+</div>
+</div>
+{/if}
 
 <style>
   .head { align-items: center; }
@@ -92,8 +101,8 @@
   .detail .sub { margin: 0 0 6px; font-size: .85rem; }
   .detail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
   .detail li { display: flex; gap: 10px; }
-  dialog { max-width: min(360px, calc(100vw - 32px)); border: 1px solid var(--brass); border-radius: var(--radius); background: var(--bg-raised); color: var(--text); padding: 18px; }
-  dialog::backdrop { background: rgba(0, 0, 0, .55); }
-  dialog h2 { margin-top: 0; }
+  .confirm-shade { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: #0009; }
+  .confirm { max-width: min(360px, calc(100cqw - 32px)); border: 1px solid var(--brass); border-radius: var(--radius); background: var(--bg-raised); color: var(--text); padding: 18px; }
+  .confirm h2 { margin-top: 0; }
   @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 </style>

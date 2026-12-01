@@ -372,7 +372,7 @@ export class Room extends DurableObject<Env> {
       const id = who ? actorFor(state, who.tokenHash).playerId : null;
       if (!id || now - (this.lastReact.get(ws) ?? 0) < REACT_GAP_MS) return;
       this.lastReact.set(ws, now);
-      for (const s of this.ctx.getWebSockets()) this.send(s, { t: 'react', from: id, emoji: parsed.emoji });
+      for (const s of this.ctx.getWebSockets()) this.send(s, { ...parsed, from: id });
       return;
     }
 

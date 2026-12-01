@@ -4,6 +4,7 @@ export interface Banner {
   id: number;
   text: string;
   tone: Tone;
+  reply?: 'fold' | 'challenge';
 }
 
 export const banners = $state<{ current: Banner | null }>({ current: null });
@@ -22,7 +23,7 @@ function advance(): void {
 }
 
 /** Show the callouts for a newly recorded hand. Anything still queued from an older hand is dropped. */
-export function pushBanners(items: { text: string; tone: Tone }[]): void {
+export function pushBanners(items: Omit<Banner, 'id'>[]): void {
   clearTimeout(timer);
   queue.length = 0;
   for (const it of items.slice(0, PER_HAND)) queue.push({ id: nextId++, ...it });
@@ -33,4 +34,35 @@ export function clearBanners(): void {
   clearTimeout(timer);
   queue.length = 0;
   banners.current = null;
+}
+
+export interface HandResult {
+  handNo: number;
+  winner: string | null;
+  mine: boolean;
+  amount: number;
+  unit: string;
+  details: boolean;
+}
+export const callouts = $state<{
+  result: HandResult | null;
+  tags: Record<string, 'fold' | 'challenge'>;
+  splash: boolean;
+  ante: number;
+  special: string | null;
+}>({ result: null, tags: {}, splash: false, ante: 0, special: null });
+let resultTimer: ReturnType<typeof setTimeout> | undefined;
+export function showResult(result: HandResult): void {
+  clearTimeout(resultTimer);
+  callouts.result = result;
+  resultTimer = setTimeout(() => { callouts.result = null; }, 4200);
+}
+export function resetCallouts(): void {
+  clearTimeout(resultTimer);
+  callouts.result = null;
+  callouts.tags = {};
+  callouts.splash = false;
+  callouts.ante = 0;
+  callouts.special = null;
+  clearBanners();
 }

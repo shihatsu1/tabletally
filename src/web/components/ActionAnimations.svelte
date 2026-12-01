@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { cardMinimum, CARD_RATIO } from '../lib/card-layout';
+  import { orientation, toStage } from '../lib/orientation.svelte';
   import type { PlayEnvelope, RoomView } from '../../shared/protocol';
-  import { movements, type Movement } from '../lib/action-animations';
+  import { dealMovements, movements, payoutMovements, type Movement } from '../lib/action-animations';
   import { t } from '../lib/i18n.svelte';
 
   interface Update { before: PlayEnvelope | null; after: PlayEnvelope; beforeRoom: RoomView; room: RoomView }
@@ -27,13 +29,10 @@
       else hidden.set(el, remaining);
     };
   }
-  function highlight(el: Element) {
-    el.classList.add('animation-highlight');
-    later(() => el.classList.remove('animation-highlight'), 500);
-  }
   function destination(m: Movement): Element | null {
     const container = find(m.to);
-    if (!container || m.card == null) return container;
+    if (!container) return null;
+    if (m.card == null) return container.querySelector('[data-animation-card]') ?? container;
     return container.querySelector(`[data-animation-card="${m.card}"]`) ?? container;
   }
   const selectors: Record<string, string> = {
@@ -45,13 +44,14 @@
     reveal: '.ps .reveal, .ti .reveal, .pd .reveal, .pk .reveal',
   };
   function find(name: string): Element | null {
+    if (name.startsWith('meld:')) return [...document.querySelectorAll('[data-animation-meld]')].find(el => el.getAttribute('data-animation-meld') === name.slice(5)) ?? null;
     if (name.startsWith('seat:')) return [...document.querySelectorAll('[data-animation-seat]')].find(el => el.getAttribute('data-animation-seat') === name.slice(5)) ?? null;
     return document.querySelector(selectors[name] ?? '');
   }
   function center(el: Element | null): { x: number; y: number } | null {
     if (!el) return null;
     const r = el.getBoundingClientRect();
-    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    return toStage({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, orientation.rotated, orientation.viewportWidth);
   }
   function fly(m: Movement, from: {x: number; y: number}, to: {x: number; y: number}, delay: number, target: Element) {
     if (!root || !active) return;
@@ -61,7 +61,8 @@
       node.textContent = t(`poker.${m.action === 'allin' ? 'allinBtn' : m.action === 'call' ? 'actionCall' : m.action}`);
       root.append(node);
       // just below the seat, so the player's name and chips stay readable while the action shows
-      const below = target.getBoundingClientRect().bottom + 15;
+      const rect = toStage(target.getBoundingClientRect(), orientation.rotated, orientation.viewportWidth);
+      const below = rect.top + rect.height + 15;
       const anim = node.animate([
         { transform: `translate(${to.x}px, ${below}px) translate(-50%, -50%) scale(.8)`, opacity: 0 },
         { opacity: 1, offset: .2 },
@@ -72,28 +73,79 @@
       return;
     }
     if (m.pulse) {
-      find(m.to)?.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(2)' }, { filter: 'brightness(1)' }], { duration: 400, delay });
+      const pulse = find(m.to)?.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(2)' }, { filter: 'brightness(1)' }], { duration: 400, delay });
+      if (pulse) { effects.add(pulse); void pulse.finished.catch(() => undefined).then(() => effects.delete(pulse)); }
       return;
     }
     const node = document.createElement('span');
     const coin = m.coin !== undefined;
     node.className = coin ? 'moving-coin' : 'moving-card';
     if (coin) node.textContent = String(m.coin);
+    else {
+      const role = m.to === 'hand' || m.to.startsWith('seat:') ? 'hand' : m.to === 'reveal' || m.to === 'melds' ? 'result' : 'table';
+      const width = toStage(target.getBoundingClientRect(), orientation.rotated, orientation.viewportWidth).width;
+      node.style.width = `${target.hasAttribute('data-animation-card') ? width : cardMinimum(orientation.height, role)}px`;
+      node.style.height = `${parseFloat(node.style.width) * CARD_RATIO}px`;
+    }
     // Cards turned over at a showdown or on the board travel face-down and flip half-way.
-    const flip = !coin && m.card != null && (m.to === 'board' || m.to === 'reveal');
+    const draw = m.from === 'stock' && m.to === 'hand' && !m.deal;
+    const flip = !coin && m.card != null && (draw || m.deal || m.to === 'board' || m.to === 'reveal');
     const facePos = (el: HTMLElement) => { el.style.backgroundPosition = `${((m.card! % 13) * 100) / 12}% ${Math.floor(m.card! / 13) * 100 / 3}%`; };
     if (!coin && m.card != null && !flip) { node.classList.add('face'); facePos(node); }
     root.append(node);
     const release = !coin && m.card != null && target instanceof HTMLElement && target.hasAttribute('data-animation-card') ? conceal(target) : () => {};
-    const duration = coin ? 400 : flip ? 420 : 300;
+    const duration = m.deal ? 700 : draw ? 1050 : coin ? 500 : flip ? 420 : 300;
+    const peakOpacity = m.from.startsWith('seat:') && !coin ? .65 : 1;
+    if (m.to.startsWith('seat:') && !coin) {
+      const rect = toStage(target.getBoundingClientRect(), orientation.rotated, orientation.viewportWidth);
+      const half = parseFloat(node.style.height) / 2;
+      to = { x: to.x, y: rect.top + rect.height + half + 4 <= orientation.height ? rect.top + rect.height + half + 4 : Math.max(half, rect.top - half - 4) };
+    }
     const at = (p: number) => ({ x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p });
     const mid = at(.5);
-    const frames: Keyframe[] = [
-      { transform: `translate(${from.x}px, ${from.y}px) translate(-50%, -50%) scale(.8)`, opacity: 0 },
-      { opacity: 1, offset: .12 },
-      ...(flip ? [{ transform: `translate(${mid.x}px, ${mid.y}px) translate(-50%, -50%) scale(0, 1)`, offset: .5 }] : []),
-      { transform: `translate(${to.x}px, ${to.y}px) translate(-50%, -50%) scale(1)`, opacity: 1 },
+    const transform = (x: number, y: number, scale = '1') => `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})`;
+    const arrive = draw ? .19 : m.deal ? .35 : .5;
+    const edge = draw ? .74 : m.deal ? .75 : .5;
+    const hand = find('hand');
+    const handRect = hand ? toStage(hand.getBoundingClientRect(), orientation.rotated, orientation.viewportWidth) : null;
+    const cardWidth = parseFloat(node.style.width);
+    const landing = handRect && m.to === 'hand' && (draw || m.deal) ? {
+      x: draw ? handRect.left + handRect.width - cardWidth / 2 : handRect.left + cardWidth / 2 + (handRect.width - cardWidth) * (m.dealIndex ?? 0) / Math.max(1, (m.dealCount ?? 1) - 1),
+      y: to.y,
+    } : to;
+    const frames: Keyframe[] = draw || m.deal ? [
+      { transform: transform(from.x, from.y), opacity: 0 },
+      { transform: transform(landing.x, landing.y), opacity: peakOpacity, offset: arrive },
+      { transform: transform(landing.x, landing.y), opacity: peakOpacity, offset: draw ? .62 : .6 },
+      { transform: transform(landing.x, landing.y, '0, 1'), opacity: peakOpacity, offset: edge },
+      { transform: transform(landing.x, landing.y), opacity: peakOpacity, offset: .86 },
+      { transform: transform(to.x, to.y), opacity: peakOpacity },
+    ] : [
+      { transform: transform(from.x, from.y), opacity: 0 },
+      { opacity: peakOpacity, offset: .12 },
+      ...(coin ? [{ transform: transform(mid.x, mid.y - 45), opacity: 1, offset: .5 }] : flip ? [{ transform: transform(mid.x, mid.y, '0, 1'), offset: .5 }] : []),
+      { transform: transform(to.x, to.y), opacity: peakOpacity },
     ];
+    if (!coin && m.to === 'discard') {
+      for (let k = 0; k < 5; k++) {
+        const spark = document.createElement('span');
+        spark.className = 'gold-spark';
+        root.append(spark);
+        const point = at(.2 + k * .15);
+        const sparkle = spark.animate([
+          { transform: transform(point.x, point.y), opacity: 0 },
+          { opacity: 1, offset: .3 },
+          { transform: transform(point.x - 9, point.y + 12, '.2'), opacity: 0 },
+        ], { duration: 180, delay: delay + k * 25, fill: 'both' });
+        effects.add(sparkle);
+        void sparkle.finished.catch(() => undefined).then(() => { effects.delete(sparkle); spark.remove(); });
+      }
+    }
+    if (!coin && (m.to === 'discard' || m.to.startsWith('meld:'))) {
+      const shimmer = node.animate([{ boxShadow: '0 0 0 transparent' }, { boxShadow: '0 0 14px 5px #e3c77f', offset: .55 }, { boxShadow: '0 0 0 transparent' }], { duration: 300, delay, fill: 'both' });
+      effects.add(shimmer);
+      void shimmer.finished.catch(() => undefined).then(() => effects.delete(shimmer));
+    }
     if (flip) {
       // The face appears at the half-way point as part of the same clock as the movement (not a timer), so a paused or
       // seeked animation always shows the right side of the card.
@@ -101,11 +153,11 @@
       layer.className = 'face-layer';
       facePos(layer);
       node.append(layer);
-      const swap = layer.animate([{ opacity: 0 }, { opacity: 0, offset: .499 }, { opacity: 1, offset: .5 }, { opacity: 1 }], { duration, delay, fill: 'both' });
+      const swap = layer.animate([{ opacity: 0 }, { opacity: 0, offset: edge - .001 }, { opacity: 1, offset: edge }, { opacity: 1 }], { duration, delay, fill: 'both' });
       effects.add(swap);
       void swap.finished.catch(() => undefined).then(() => effects.delete(swap));
     }
-    const anim = node.animate(frames, { duration, delay, easing: 'ease-in-out', fill: 'both' });
+    const anim = node.animate(frames, { duration, delay, easing: draw ? 'linear' : 'ease-in-out', fill: 'both' });
     effects.add(anim);
     void anim.finished.catch(() => undefined).then(() => { effects.delete(anim); release(); node.remove(); });
   }
@@ -120,10 +172,9 @@
         const seats = (after.view as { seat: Record<string, { bet: number }> }).seat;
         for (const id of view.players) if ((seats[id]?.bet ?? 0) > 0) items.push({ from: `seat:${id}`, to: 'pot', coin: seats[id]!.bet });
       }
-      for (const id of view.players) {
-        const cards = id === view.you ? (view.hand ?? view.hole ?? []) : [null, null];
-        for (const card of cards) items.push({ from: 'stock', to: id === view.you ? 'hand' : `seat:${id}`, card });
-      }
+      const ante = room.gameId === 'tong-its' ? ((room.setup as { potAnte?: number }).potAnte ?? 0) * after.stake : 0;
+      if (ante > 0) for (const id of view.players) items.push({ from: `seat:${id}`, to: 'pot', coin: ante });
+      items.push(...dealMovements(view));
     } else {
       const transitions = (after.transitions ?? []).filter(entry => entry.revision > (before.revision ?? 0));
       if (transitions.length) {
@@ -138,13 +189,16 @@
         const setup = room.setup as { potAnte?: number };
         const pot = room.gameId === 'tong-its' ? (input.potDeals ?? 0) * (setup.potAnte ?? 0) * room.players.length * after.stake : 0;
         if (winner && pot > 0) items.push({ from: 'pot', to: `seat:${winner}`, coin: pot });
-        for (const [id, amount] of Object.entries(round.delta)) if (amount > 0) {
-          const ordinary = amount - (id === winner && pot > 0 ? pot - (pot / room.players.length) : 0);
-          const loser = Object.entries(round.delta).find(([, delta]) => delta < 0)?.[0];
-          if (ordinary > 0 && loser) items.push({ from: `seat:${loser}`, to: `seat:${id}`, coin: ordinary });
+        const delta = { ...round.delta };
+        if (winner && pot > 0) {
+          // The pot already collected the ante on each deal; do not charge those coins to a losing seat again.
+          for (const id of Object.keys(delta)) delta[id] = delta[id]! + pot / room.players.length - (id === winner ? pot : 0);
         }
+        items.push(...payoutMovements(delta));
       }
     }
+    // A new hand or rapid next action cancels obsolete copies and releases hidden real cards first.
+    if (!before || before.handNo !== after.handNo) clearEffects();
     const sources = items.map(m => {
       const origin = find(m.from);
       const card = m.card != null ? origin?.querySelector(`[data-animation-card="${m.card}"]`) : null;
@@ -153,15 +207,12 @@
     const generation = sequence;
     void tick().then(() => {
       if (!active || generation !== sequence) return;
-      if (reduced) {
-        for (const target of new Set(items.map(destination).filter((el): el is Element => el !== null))) highlight(target);
-        return;
-      }
+      if (reduced) return;
       items.forEach((m, i) => {
         const from = sources[i] ?? center(find(m.from));
         const target = destination(m);
         const to = center(target);
-        if (from && to && target) fly(m, from, to, Math.min(600, queue + i * 35), target);
+        if (from && to && target) fly(m, from, to, m.deal ? 750 + i * Math.min(18, 700 / items.length) : Math.min(600, queue + i * 20), target);
       });
       queue = Math.min(400, queue + items.length * 35);
       later(() => { queue = 0; }, 500);
@@ -174,13 +225,18 @@
     for (const el of hidden.keys()) el.classList.remove('animation-arriving');
     for (const el of document.querySelectorAll('.animation-highlight')) el.classList.remove('animation-highlight');
     hidden.clear(); timers.clear(); effects.clear(); queue = 0;
+    root?.replaceChildren();
   }
   onMount(() => {
     active = true;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const onPreference = () => { if (reduced.matches) clearEffects(); };
+    reduced.addEventListener('change', onPreference);
     window.addEventListener('tt:play-update', onUpdate);
     window.addEventListener('tt:animation-reset', clearEffects);
     return () => {
       active = false;
+      reduced.removeEventListener('change', onPreference);
       window.removeEventListener('tt:play-update', onUpdate);
       window.removeEventListener('tt:animation-reset', clearEffects);
       clearEffects();
@@ -192,10 +248,11 @@
 <style>
   :global(.animation-arriving) { opacity: 0 !important; }
   :global(.animation-highlight) { outline: 3px solid var(--brass-soft, #e3c77f) !important; outline-offset: 2px; }
-  .motion-layer { position: fixed; inset: 0; pointer-events: none; z-index: 100; overflow: hidden; }
-  .motion-layer :global(.action-cue) { position: fixed; left: 0; top: 0; white-space: nowrap; padding: 3px 9px; font-size: .8rem; line-height: 1.2; border: 1px solid var(--brass-soft); border-radius: 999px; background: var(--felt-950); color: var(--cream); font-weight: 800; box-shadow: 0 3px 12px #0009; }
-  .motion-layer :global(.moving-card) { position: fixed; left: 0; top: 0; width: 32px; height: 46px; border: 2px solid #f8efd8; border-radius: 4px; box-shadow: 0 2px 6px #0008; background: repeating-linear-gradient(45deg,#b18c47 0 2px,#164535 2px 6px); }
+  .motion-layer { position: absolute; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
+  .motion-layer :global(.action-cue) { position: absolute; left: 0; top: 0; white-space: nowrap; padding: 3px 9px; font-size: .8rem; line-height: 1.2; border: 1px solid var(--brass-soft); border-radius: 999px; background: var(--felt-950); color: var(--cream); font-weight: 800; box-shadow: 0 3px 12px #0009; }
+  .motion-layer :global(.moving-card) { position: absolute; left: 0; top: 0;  border: 2px solid #f8efd8; border-radius: 4px; box-shadow: 0 2px 6px #0008; background: repeating-linear-gradient(45deg,#b18c47 0 2px,#164535 2px 6px); }
   .motion-layer :global(.moving-card .face-layer) { position: absolute; inset: 0; border-radius: 2px; background-image: url('/cards/deck.webp'); background-size: 1300% 400%; background-repeat: no-repeat; background-color: white; opacity: 0; }
   .motion-layer :global(.moving-card.face) { background-image: url('/cards/deck.webp'); background-size: 1300% 400%; background-repeat: no-repeat; background-color: white; }
-  .motion-layer :global(.moving-coin) { position: fixed; left: 0; top: 0; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 50%; border: 2px solid #ffe4a0; background: #a67419; box-shadow: 0 2px 7px #0009; color: white; display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+  .motion-layer :global(.gold-spark) { position: absolute; left: 0; top: 0; width: 5px; height: 5px; background: #ffe2a0; box-shadow: 0 0 6px #ffce65; clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%); }
+  .motion-layer :global(.moving-coin) { position: absolute; left: 0; top: 0; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 50%; border: 2px solid #ffe4a0; background: #a67419; box-shadow: 0 2px 7px #0009; color: white; display: grid; place-items: center; font-size: 11px; font-weight: 800; }
 </style>

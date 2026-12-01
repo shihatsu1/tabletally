@@ -62,8 +62,9 @@
   }
 </script>
 
+<div class="home-grid">
 <header class="hero">
-  <h1>Gather around the table</h1>
+  <h1>{t('home.gather')}</h1>
   <p class="dim">{t('app.tagline')}</p>
 </header>
 
@@ -74,7 +75,7 @@
     <input id="code" bind:value={joinCode} maxlength={ROOM_CODE_LENGTH} autocapitalize="characters" autocomplete="off" spellcheck="false" class="code" />
     <button type="submit" class="primary" disabled={!joinOk}>{t('home.go')}</button>
   </div>
-  <button type="button" class="ghost scan" aria-expanded={scanning} onclick={() => (scanning = !scanning)}>Scan QR code</button>
+  <button type="button" class="ghost scan" aria-expanded={scanning} onclick={() => (scanning = !scanning)}>{t('qr.scan')}</button>
   {#if scanning}<QrScanner onclose={() => (scanning = false)} onscan={(code) => { scanning = false; location.hash = `#/r/${code}`; }} />{/if}
 </form>
 
@@ -131,9 +132,18 @@
   </button>
 </form>
 
-
+</div>
 
 <style>
+  .home-grid { min-width: 0; }
+  @container stage (aspect-ratio > 1) {
+    .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .hero { grid-column: 1; grid-row: 1; }
+    .home-grid > form:first-of-type { grid-column: 1; grid-row: 2; margin: 0; }
+    .home-grid > form:last-of-type { grid-column: 2; grid-row: 1 / 4; margin: 0; }
+    .game-choice img { aspect-ratio: 2.5; }
+  }
+
   .scan { width: 100%; margin-top: 10px; }
   .game-picker { border: 0; padding: 0; margin: 20px 0; min-width: 0; }
   .game-picker legend { font-family: var(--font-display); font-size: var(--step-1); color: var(--accent); margin-bottom: 10px; }

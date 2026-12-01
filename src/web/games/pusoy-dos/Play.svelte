@@ -1,16 +1,19 @@
 <script lang="ts">
+  import Table from '../../components/Table.svelte';
   import type { PdMove, PdView } from '../../../games/pusoy-dos/engine';
   import { classify, playProblem } from '../../../games/pusoy-dos/engine';
   import { t } from '../../lib/i18n.svelte';
   import CardFan from '../../components/CardFan.svelte';
   import HowToPlay from '../../components/HowToPlay.svelte';
 
+  import type { RoomView } from '../../../shared/protocol';
   interface Props {
+    room: RoomView;
     view: PdView;
     nameOf: (id: string) => string;
     onmove: (move: PdMove) => void;
   }
-  let { view, nameOf, onmove }: Props = $props();
+  let { view, nameOf, onmove, room }: Props = $props();
 
   let picked = $state<number[]>([]);
   // Drop any selection that is no longer in the hand (after a play or a new deal).
@@ -49,15 +52,19 @@
 </script>
 
 <div class="pd">
+  <Table {room} finished={view.done}>
+  {#snippet plaque()}
   <div class="status" class:mine aria-live="polite">
     <span class="msg">{#if mine && !problem}<strong>{t('play.yourTurn')}</strong>{#if status}{' · '}{/if}{/if}{status}</span>
     <HowToPlay small title={t('play.howTo')} items={RULES.map((k) => t(k))} />
   </div>
+  {/snippet}
+  {#snippet centre()}
 
   <div class="mat" aria-label={t('play.table')}>
     {#if view.lead}
       <span class="by">{nameOf(view.lead.by)} · {t(`play.kind.${leadKind ?? 'single'}`)}</span>
-      <div class="pile"><CardFan cards={view.lead.cards} spread={view.lead.cards.length > 1 ? 10 : 0} maxW={70} label={t('play.table')} /></div>
+      <div class="pile"><CardFan cards={view.lead.cards} cardRole="table" maxW={110} label={t('play.table')} /></div>
       {#if passedNames}<span class="dim small">{t('play.passed')}: {passedNames}</span>{/if}
     {:else}
       <span class="dim">{t('play.nothing')}</span>
@@ -66,20 +73,28 @@
 
   {#if view.done && view.hands}
     <div class="reveal">
-      {#each view.players.filter((id) => id !== view.you && (view.hands?.[id]?.length ?? 0) > 0) as id (id)}
-        <div class="rv"><span class="dim small who">{nameOf(id)}</span><div class="rvfan"><CardFan cards={view.hands[id] ?? []} spread={0} maxW={40} label={nameOf(id)} /></div></div>
+      {#each view.players.filter((id) => (view.hands?.[id]?.length ?? 0) > 0) as id (id)}
+        <div class="rv"><span class="dim small who">{nameOf(id)}</span><div class="rvfan"><CardFan cards={view.hands[id] ?? []} cardRole="result" maxW={100} label={nameOf(id)} /></div></div>
       {/each}
     </div>
   {/if}
 
-  {#if view.you !== null}
-    <div class="hand"><CardFan cards={view.hand} selected={picked} onpick={toggle} maxW={124} label={t('play.yourHand')} /></div>
+  {/snippet}
+  {#snippet hand()}
+  {#if view.you !== null && !view.done}
+    <div class="hand"><CardFan cards={view.hand} spread={0} selected={picked} onpick={toggle} maxW={200} label={t('play.yourHand')} /></div>
+  {/if}
+  {/snippet}
+  {#snippet actions()}
+  {#if view.you !== null && !view.done}
     <div class="row">
       <button type="button" class="go" disabled={!canPlay} onclick={play}>{t('play.playBtn')}</button>
       <button type="button" class="ghost clear" disabled={picked.length === 0} onclick={() => (picked = [])}>{t('play.clear')}</button>
       <button type="button" class="stop" disabled={!mine || view.lead === null} onclick={pass}>{t('play.passBtn')}</button>
     </div>
   {/if}
+  {/snippet}
+  </Table>
 </div>
 
 <style>
@@ -104,12 +119,23 @@
   .row { display: flex; gap: 8px; margin-top: auto; } /* buttons rest at the bottom edge */
   .row button { flex: 1; }
   .row .clear { flex: 0.7; }
-  @media (orientation: landscape) and (max-height: 460px) {
-    .pd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 3px 8px; }
-    .status { grid-column: 1 / -1; padding: 2px 6px; }
-    .mat { grid-column: 1; grid-row: 2 / 4; min-height: 0; }
-    .hand { grid-column: 2; grid-row: 2; min-height: 0; }
-    .row { grid-column: 2; grid-row: 3; margin-top: 0; }
-    .reveal { grid-column: 1; grid-row: 2; overflow: hidden; }
+  .hand { min-height: 0; max-height: none; height: 100%; }
+  .status { min-height: 44px; padding: 0 8px; background: var(--bg); }
+  .mat { flex: 1; min-height: 0; max-height: 100%; }
+  .reveal { min-height: 0; overflow: hidden; }
+  .pd :global(.finished .centre > .mat) { display: none; }
+  .reveal { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .rv { min-width: 0; flex-direction: column; align-items: stretch; }
+  .rvfan { flex: 1; min-height: 40px; }
+  .row button { min-height: 44px; padding: 6px 12px; }
+  @container stage (height <= 460px) {
+    .mat { padding: 0; border: 0; gap: 0; overflow: visible; }
+    .by, .mat > .small { font-size: .625rem; line-height: 1; }
+  }
+  @container stage (height > 460px) {
+    .reveal { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); flex: 1 1 0; gap: 8px; padding: 22px 14px 6px; }
+    .rv .who { width: auto; max-width: none; }
+    .rv { display: flex; flex-direction: column; min-height: 0; }
+    .rvfan { flex: 1; min-height: 0; height: auto; }
   }
 </style>

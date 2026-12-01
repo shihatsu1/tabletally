@@ -10,7 +10,8 @@
  *   ones who have shown a meld may challenge. Lowest hand total wins; a tie goes to the challenger.
  * - Using every card (melds, lay-offs, last discard) ends the hand: Tong-its.
  * - When the last stock card has been drawn and that player has discarded, the hand ends: lowest total among
- *   players who have shown a meld or still hold a secret four of a kind wins.
+ *   players who have shown a meld or still hold a secret four of a kind wins. Ties favor the last drawer,
+ *   then the tied player whose turn would have come next.
  * - Players who never showed a meld are burned unless they still hold a secret four of a kind at the end.
  */
 import type { BotLevel, PlayEngine } from '../../core/play';
@@ -339,9 +340,9 @@ function resolveFight(s: TiState): TiState {
 function endByStock(s: TiState): TiState {
   const opened = s.players.filter((id) => safeFromBurn(s, id));
   const pool = opened.length > 0 ? opened : s.players;
-  // Ties go to the player who would have drawn next.
+  // Ties favor the last drawer if tied; otherwise the tied player whose turn would have come next.
   const i = s.players.indexOf(s.turn);
-  const order = [...pool].sort((a, b) => ((s.players.indexOf(a) - i - 1 + 6) % 3) - ((s.players.indexOf(b) - i - 1 + 6) % 3));
+  const order = [...pool].sort((a, b) => ((s.players.indexOf(a) - i + 3) % 3) - ((s.players.indexOf(b) - i + 3) % 3));
   return finish(s, lowest(s, order), 'normal');
 }
 

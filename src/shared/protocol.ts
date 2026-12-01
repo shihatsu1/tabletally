@@ -25,6 +25,13 @@ export const ROOM_CODE_PATTERN = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
 /** Quick reactions anyone seated can send. They are shown for a moment and never stored. */
 export const REACTIONS = ['\u{1F44D}', '\u{1F602}', '\u{1F62E}', '\u{1F621}', '\u{1F62D}', '\u{1F525}', '\u{1F44F}', '\u{1F91D}'] as const;
 
+/** Fixed ids only: the wire never carries user-authored text. */
+export const PHRASES = {
+  win: ['lucky', 'yes', 'finally', 'good-game'],
+  loss: ['next-time', 'well-played', 'not-my-day', 'you-rock'],
+} as const;
+export type PhraseId = (typeof PHRASES)[keyof typeof PHRASES][number];
+
 export type ClientMessage =
   | { t: 'join'; token: string; name: string }
   /** Host: void the last recorded hand (not while a hand is being played; never in games whose hands carry over). */
@@ -48,7 +55,8 @@ export type ClientMessage =
   | { t: 'setup'; setup: unknown }
   | { t: 'keep'; days: 1 | 30 }
   | { t: 'voice'; mime: string; data: string; ms: number }
-  | { t: 'react'; emoji: string }
+  | { t: 'react'; emoji: string; phrase?: never }
+  | { t: 'react'; phrase: PhraseId; emoji?: never }
   | { t: 'ping' };
 
 export interface PublicPlayer {
@@ -123,7 +131,8 @@ export type ServerMessage =
   /** Sent to a phone that is not seated (yet): the table it opened, and whether it can sit down. */
   | { t: 'lobby'; lobby: LobbyInfo }
   | { t: 'voice'; from: string; mime: string; data: string; ms: number; id: string }
-  | { t: 'react'; from: string; emoji: string }
+  | { t: 'react'; from: string; emoji: string; phrase?: never }
+  | { t: 'react'; from: string; phrase: PhraseId; emoji?: never }
   | { t: 'pong' };
 
 const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -178,6 +187,7 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return new TextEncoder().encode(JSON.stringify(msg)).byteLength <= MAX_VOICE_BYTES ? msg : null;
     }
     case 'react':
+      if ('phrase' in raw) return !('emoji' in raw) && typeof raw.phrase === 'string' && ([...PHRASES.win, ...PHRASES.loss] as readonly string[]).includes(raw.phrase) ? { t: 'react', phrase: raw.phrase as PhraseId } : null;
       return typeof raw.emoji === 'string' && (REACTIONS as readonly string[]).includes(raw.emoji) ? { t: 'react', emoji: raw.emoji } : null;
     case 'ping':
       return { t: 'ping' };

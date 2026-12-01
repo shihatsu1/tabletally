@@ -303,6 +303,24 @@ describe('how a hand ends', () => {
     expect(handPoints(s.hands.B!)).toBe(2);
   });
 
+  it.each([
+    { name: 'last drawer tied with the next player', a: 5, b: 5, c: 9, winner: 'A' },
+    { name: 'last drawer tied with the previous player', a: 5, b: 9, c: 5, winner: 'A' },
+    { name: 'the other two tie below the last drawer', a: 9, b: 5, c: 5, winner: 'B' },
+    { name: 'all three tie', a: 5, b: 5, c: 5, winner: 'A' },
+  ])('stock out tie: $name', ({ a, b, c, winner }) => {
+    const melds = [
+      { id: 1, owner: 'A', kind: 'set' as const, cards: [C('S', 2), C('H', 2), C('D', 2)], hidden: false },
+      { id: 2, owner: 'B', kind: 'set' as const, cards: [C('S', 3), C('H', 3), C('D', 3)], hidden: false },
+      { id: 3, owner: 'C', kind: 'set' as const, cards: [C('S', 4), C('H', 4), C('D', 4)], hidden: false },
+    ];
+    let s = base({ hands: { A: [C('S', a)], B: [C('H', b)], C: [C('D', c)] }, melds, nextMeld: 4, stock: [C('C', 13)], turn: 'A' });
+    s = ok(s, 'A', { t: 'draw', from: 'stock' });
+    expect(s.stockOut).toBe(true);
+    s = ok(s, 'A', { t: 'discard', card: C('C', 13) });
+    expect(s.end).toEqual({ winner, ending: 'normal' });
+  });
+
   it('keeps an undeclared four of a kind private and protects its holder from burning', () => {
     let s = base({ hands: {
       A: [C('S', 13)],

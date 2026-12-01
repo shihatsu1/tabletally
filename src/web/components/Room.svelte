@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from 'svelte';
   import { getEngine } from '../../games/engines';
   import { gameUis } from '../games';
-  import { clearBanners, pushBanners } from '../lib/banners.svelte';
+  import { showResult, resetCallouts, callouts } from '../lib/banners.svelte';
   import { celebrateRound } from '../lib/effects.svelte';
   import { t } from '../lib/i18n.svelte';
   import { leaveRoomIfCurrent, openRoom, roomGeneration, send, session, sitDown } from '../lib/session.svelte';
@@ -24,7 +24,7 @@
     myGeneration = roomGeneration();
   });
   onDestroy(() => {
-    clearBanners();
+    resetCallouts();
     // Clear the session AFTER this page has finished tearing down: its children read `session.room` while they
     // unmount, and a null room there throws. Never clear a room opened in the meantime.
     const mine = myGeneration;
@@ -42,7 +42,21 @@
       const winner = last ? gameUis[r.gameId]?.winnerOf(last, r.setup) ?? null : null;
       celebrateRound(winner !== null && winner === session.you?.playerId);
       const nameOf = (id: string) => r.players.find((p) => p.id === id)?.name ?? id;
-      if (last) pushBanners(gameUis[r.gameId]?.banners(last, r.setup, nameOf, t) ?? []);
+      if (last) showResult({ handNo: session.play?.handNo ?? n, winner, mine: winner !== null && winner === session.you?.playerId, amount: last.delta[session.you?.playerId ?? ''] ?? 0, unit: r.unit, details: false });
+      if (last) {
+        const items = gameUis[r.gameId]?.banners(last, r.setup, nameOf, t) ?? [];
+        callouts.special = items.slice(1).map(item => item.text).join(' · ') || null;
+        if (r.gameId === 'poker') {
+          const v = session.play?.view as { reveal?: { cat: number | null }[] } | undefined;
+          if (v?.reveal?.some(entry => entry.cat !== null)) callouts.special = t('callout.showdown');
+        }
+        if (r.gameId === 'pusoy') {
+          const v = session.play?.view as { reveal?: Record<string, { natural: string | null }> } | undefined;
+          const naturals = Object.entries(v?.reveal ?? {}).filter(([, entry]) => entry.natural).map(([id, entry]) => `${nameOf(id)}: ${t(`pusoy.n.${entry.natural}`)}!`);
+          if (naturals.length) callouts.special = naturals.join(' · ');
+        }
+
+      }
     }
     seenRounds = n;
   });
@@ -117,6 +131,8 @@
     {/snippet}
   </PlayScreen>
 {:else}
+  <div class="waiting">
+  <div class="waiting-table">
   <header class="head">
     <div class="grow">
       <h1>{room.name}</h1>
@@ -132,6 +148,8 @@
   </Seats>
   {#if session.you?.playerId}<div class="talk"><VoiceButton /></div><Reactions />{/if}
 
+  </div>
+  <div class="waiting-options">
   {#if isHost}
     <Invite code={room.code} seated={room.players.length} total={room.playerCount} />
     <HostKey code={room.code} />
@@ -142,6 +160,8 @@
   {@render optionsCard()}
   {@render rulesCard()}
   {@render keepCard()}
+  </div>
+  </div>
 {/if}
 
 {#snippet botsCard()}
@@ -205,6 +225,12 @@
 {/snippet}
 
 <style>
+  .waiting, .waiting-table, .waiting-options { min-width: 0; }
+  @container stage (aspect-ratio > 1) {
+    .waiting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .waiting-table { position: sticky; top: 0; }
+  }
+
   .talk { display: flex; justify-content: center; margin: 0 0 8px; }
   .head { display: flex; align-items: flex-start; gap: 12px; margin-top: 8px; }
   .head h1 { margin: 0; }

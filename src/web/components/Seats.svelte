@@ -63,7 +63,7 @@
           </div>
           <VoiceClip playerId={p.id} name={p.name} />
           {#each session.reactions.filter((r) => r.from === p.id) as r (r.id)}
-            <span class="react" aria-hidden="true">{r.emoji}</span>
+            <span class="react" aria-hidden="true">{r.phrase ? t(`phrase.${r.phrase}`) : r.emoji}</span>
           {/each}
         {:else}
           <div class="avatar free" aria-hidden="true"></div>
@@ -87,6 +87,12 @@
 <style>
   .table-wrap { margin: 14px 0; }
   .table { position: relative; height: 300px; }
+  @container stage (aspect-ratio > 1) and (height <= 460px) {
+    .table-wrap { margin: 4px 0; }
+    .table { height: max(120px, calc(100cqh - 204px)); }
+    .table .avatar { width: 34px; height: 34px; }
+    .plate { margin-top: 2px; }
+  }
   .felt {
     position: absolute; inset: 10% 6%; border-radius: 50%;
     background: radial-gradient(ellipse at 50% 40%, var(--felt-600), var(--felt-700) 55%, var(--felt-900));
