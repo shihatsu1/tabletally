@@ -1,7 +1,7 @@
 <script lang="ts">
   /** One small stroke icon set for actions, so every platform draws the same shapes. Decorative: the button
    *  that holds an icon carries the accessible name. Emoji reactions are content, not icons, and stay emoji. */
-  export type IconName = 'mic' | 'pen' | 'menu' | 'close' | 'smile' | 'crown' | 'home' | 'help' | 'cards';
+  export type IconName = 'mic' | 'pen' | 'menu' | 'close' | 'smile' | 'crown' | 'home' | 'help' | 'cards' | 'sound' | 'sound-off';
   let { name, size = 20 }: { name: IconName; size?: number } = $props();
 </script>
 
@@ -24,5 +24,9 @@
     <circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.6" /><path d="M12 17h.01" stroke-width="3" />
   {:else if name === 'cards'}
     <rect x="3" y="6" width="11" height="15" rx="2" /><path d="M8 3h11a2 2 0 0 1 2 2v13" />
+  {:else if name === 'sound'}
+    <path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
+  {:else if name === 'sound-off'}
+    <path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9l5 6M22 9l-5 6" />
   {/if}
 </svg>

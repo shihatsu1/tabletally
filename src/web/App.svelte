@@ -5,6 +5,7 @@
   import { attachVoiceAudio, voice, setVoice } from './lib/voice.svelte';
   import { ROOM_CODE_PATTERN } from '../shared/protocol';
   import Home from './components/Home.svelte';
+  import Icon from './components/Icon.svelte';
   import Room from './components/Room.svelte';
   import { fx, setSound } from './lib/effects.svelte';
   import { setLang, t, ui } from './lib/i18n.svelte';
@@ -37,8 +38,8 @@
 <main>
   <nav class="row">
     <a class="grow brand" href="#/">TableTally</a>
-    <button type="button" class="ghost tog" aria-pressed={fx.sound} onclick={() => setSound(!fx.sound)}>{t('nav.sound')}: {t(fx.sound ? 'nav.on' : 'nav.off')}</button>
-    <button type="button" class="ghost tog" aria-pressed={voice.on} onclick={() => setVoice(!voice.on)}>{t('voice.setting')}: {t(voice.on ? 'nav.on' : 'nav.off')}</button>
+    <button type="button" class="ghost tog" aria-pressed={fx.sound} aria-label={`${t('nav.sound')}: ${t(fx.sound ? 'nav.on' : 'nav.off')}`} onclick={() => setSound(!fx.sound)}><Icon name={fx.sound ? 'sound' : 'sound-off'} /><span class="txt">{t('nav.sound')}: {t(fx.sound ? 'nav.on' : 'nav.off')}</span></button>
+    <button type="button" class="ghost tog" aria-pressed={voice.on} aria-label={`${t('voice.setting')}: ${t(voice.on ? 'nav.on' : 'nav.off')}`} onclick={() => setVoice(!voice.on)}><Icon name="mic" /><span class="txt">{t('voice.setting')}: {t(voice.on ? 'nav.on' : 'nav.off')}</span></button>
   </nav>
 
   {#if roomCode}
@@ -47,7 +48,7 @@
     <Home />
   {/if}
 
-  <footer class="dim">{t('app.disclaimer')}</footer>
+  <footer class="dim"><span class="full-disclaimer">{t('app.disclaimer')}</span><span class="short-disclaimer">{t('app.disclaimerShort')}</span></footer>
 </main>
 <ActionAnimations />
 </div>
@@ -66,5 +67,19 @@
   .brand { display: inline-flex; align-items: center; min-height: 44px; }
   nav { flex-wrap: wrap; }
   .tog { min-height: 44px; padding: .3em .8em; font-size: .85rem; }
+  .tog { display: inline-flex; align-items: center; gap: 8px; }
+  .tog[aria-pressed='false'] :global(svg) { opacity: .7; }
   footer { font-size: var(--step--2); margin: 28px auto 0; text-align: center; max-width: 42ch; line-height: 1.5; }
+  .short-disclaimer { display: none; }
+  /* Short stages (a phone held sideways): icon-only toggles, slimmer bar and footer. */
+  @container stage (height < 520px) {
+    main { padding: 2px 0; }
+    nav { margin-top: 0; flex-wrap: nowrap; }
+    .tog { width: 44px; height: 44px; flex: none; padding: 0; justify-content: center; }
+    .tog .txt { display: none; }
+    .full-disclaimer { display: none; }
+    .short-disclaimer { display: inline; }
+    footer { margin: 4px auto 0; max-width: none; font-size: .7rem; line-height: 1.25; }
+  }
+
 </style>

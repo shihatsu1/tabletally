@@ -1,5 +1,6 @@
 <script lang="ts">
   import QrScanner from './QrScanner.svelte';
+  import HomeMore from './HomeMore.svelte';
   import type { BotLevel } from '../../core/play';
   import { games } from '../../games';
   import { getEngine } from '../../games/engines';
@@ -25,10 +26,14 @@
 
   const counts = $derived(getEngine(gameId)?.playerCounts ?? games[gameId]?.playerCounts ?? [4]);
   const ui = $derived(gameUis[gameId]);
-  const levels: BotLevel[] = ['easy', 'normal', 'hard'];
-
   // Scoring options start from the game's defaults and reset when the game or player count changes.
   let setup = $state<unknown>(undefined);
+  let more = $state(false);
+  const changed = $derived(
+    roomName !== t('home.roomNameDefault') || unit !== 'pts' || botLevels.some((l) => l !== 'normal') ||
+    (!!games[gameId] && JSON.stringify(setup) !== JSON.stringify(games[gameId]!.defaultSetup(playerCount))),
+  );
+
   $effect(() => {
     const g = games[gameId];
     if (g) setup = g.defaultSetup(playerCount);
@@ -46,6 +51,7 @@
 
   async function create(e: SubmitEvent) {
     e.preventDefault();
+    if (!roomName.trim() || !unit.trim()) { more = true; return; }
     busy = true;
     error = '';
     const res = await createRoom({ name: roomName, gameId, playerCount, unit, hostName, setup, bots: botLevels });
@@ -62,103 +68,124 @@
   }
 </script>
 
-<div class="home-grid">
-<header class="hero">
-  <h1>{t('home.gather')}</h1>
-  <p class="dim">{t('app.tagline')}</p>
-</header>
-
-<form class="card" onsubmit={join}>
+<div class="home">
+<section class="join-pane">
+<header class="hero"><h1>{t('home.gather')}</h1></header>
+<form class="card join" onsubmit={join}>
   <h2>{t('home.join')}</h2>
-  <label for="code">{t('home.code')}</label>
+  <label class="sr-only" for="code">{t('home.code')}</label>
   <div class="row">
-    <input id="code" bind:value={joinCode} maxlength={ROOM_CODE_LENGTH} autocapitalize="characters" autocomplete="off" spellcheck="false" class="code" />
+    <input id="code" bind:value={joinCode} placeholder={t('home.codeExample')} maxlength={ROOM_CODE_LENGTH} autocapitalize="characters" autocomplete="off" spellcheck="false" class="code" />
     <button type="submit" class="primary" disabled={!joinOk}>{t('home.go')}</button>
   </div>
   <button type="button" class="ghost scan" aria-expanded={scanning} onclick={() => (scanning = !scanning)}>{t('qr.scan')}</button>
   {#if scanning}<QrScanner onclose={() => (scanning = false)} onscan={(code) => { scanning = false; location.hash = `#/r/${code}`; }} />{/if}
+  <p class="dim tag">{t('app.tagline')}</p>
 </form>
+</section>
 
-<form class="card" onsubmit={create}>
+<form class="card start" onsubmit={create}>
   <h2>{t('home.create')}</h2>
 
-  <label for="room-name">{t('home.roomName')}</label>
-  <input id="room-name" bind:value={roomName} maxlength="40" required />
+  <fieldset class="games"><legend class="sr-only">{t('home.game')}</legend>
+    {#each gameList as g (g.id)}<button type="button" class="game-choice" aria-pressed={gameId === g.id} aria-label={t(`game.${g.id}`)} onclick={() => (gameId = g.id)}><img src={`/brand/${g.id}.webp`} alt="" /><span>{t(`game.${g.id}.short`)}</span></button>{/each}
+  </fieldset>
 
-  <fieldset class="game-picker"><legend>{t('home.game')}</legend><div class="game-grid">
-    {#each gameList as g (g.id)}<button type="button" class="game-choice" aria-pressed={gameId === g.id} onclick={() => (gameId = g.id)}><img src={`/brand/${g.id}.webp`} alt="" /><span>{t(`game.${g.id}`)}</span></button>{/each}
-  </div></fieldset>
-
-  <div class="row">
-    <div class="grow">
-      <fieldset class="opts"><legend>{t('home.players')}</legend><div class="row">
-        {#each counts as c (c)}<button type="button" class="ghost" aria-pressed={playerCount === c} onclick={() => (playerCount = c)}>{c}</button>{/each}
-      </div></fieldset>
-    </div>
-    <div class="grow">
-      <label for="unit">{t('home.unit')}</label>
-      <input id="unit" bind:value={unit} maxlength="12" required />
-
+  <div class="seat-options" class:expanded={counts.length > 3 || playerCount > 4}>
+  <div class="line" role="group" aria-labelledby="players-l">
+    <span class="lbl" id="players-l">{t('home.players')}</span>
+    <div class="chips">{#each counts as c (c)}<button type="button" class="ghost" aria-pressed={playerCount === c} onclick={() => (playerCount = c)}>{c}</button>{/each}</div>
+  </div>
+  <div class="line" role="group" aria-labelledby="bots-l">
+    <span class="lbl" id="bots-l">{t('home.computers')}</span>
+    <div class="chips">
+      {#each Array.from({ length: playerCount }, (_, i) => i) as n (n)}<button type="button" class="ghost" aria-label={`${t('home.bots')}: ${n}`} aria-pressed={botLevels.length === n} onclick={() => setBotCount(n)}>{n}</button>{/each}
+      <button type="button" class="ghost solo" aria-label={t('home.bots.solo')} onclick={() => setBotCount(playerCount - 1)}>{t('home.solo')}</button>
     </div>
   </div>
 
-  <fieldset class="opts">
-    <legend>{t('home.bots')}</legend>
-    <div class="row">
-      {#each Array.from({ length: playerCount }, (_, i) => i) as n (n)}<button type="button" class="ghost" aria-label={`${t('home.bots')}: ${n}`} aria-pressed={botLevels.length === n} onclick={() => setBotCount(n)}>{n}</button>{/each}
-      <button type="button" class="ghost" onclick={() => setBotCount(playerCount - 1)}>{t('home.bots.solo')}</button>
-    </div>
-    <p class="dim small">{t('home.bots.help')}</p>
-    {#each botLevels as level, i (i)}
-      <fieldset class="opts"><legend>{t('home.bots.level', { n: i + 1 })}</legend><div class="row">
-        {#each levels as l (l)}<button type="button" class="ghost" aria-pressed={level === l} onclick={() => (botLevels[i] = l)}>{t(`level.${l}`)}</button>{/each}
-      </div></fieldset>
-    {/each}
-  </fieldset>
-
-  {#if ui && setup}
-    <details class="opts"><summary>{t('home.options')}</summary>
-      <ui.Setup {setup} {playerCount} onchange={(next: unknown) => (setup = next)} />
-    </details>
-  {/if}
-
-  <label for="host-name">{t('home.yourName')}</label>
-  <input id="host-name" bind:value={hostName} maxlength="24" autocomplete="nickname" required />
+  </div>
 
   {#if !persists}<p class="warn" role="note">{t('home.noStorage')}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  <button type="submit" class="primary wide" disabled={busy}>
-    {busy ? t('home.creating') : t('home.createBtn')}
-  </button>
+  <div class="finish">
+    <label class="sr-only" for="host-name">{t('home.yourName')}</label>
+    <input id="host-name" class="name" bind:value={hostName} placeholder={t('home.yourName')} maxlength="24" autocomplete="nickname" required />
+    <button type="button" class="ghost more" aria-haspopup="dialog" aria-expanded={more} onclick={() => (more = true)}>{t('home.more')}{#if changed}<span class="dot" aria-hidden="true"></span><span class="sr-only">{t('home.moreChanged')}</span>{/if}</button>
+    <button type="submit" class="primary go-btn" disabled={busy}>{busy ? t('home.creating') : t('home.createBtn')}</button>
+  </div>
 </form>
-
 </div>
+{#if more}<HomeMore bind:roomName bind:unit bind:botLevels bind:setup {playerCount} {ui} onclose={() => (more = false)} />{/if}
 
 <style>
-  .home-grid { min-width: 0; }
-  @container stage (aspect-ratio > 1) {
-    .home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-    .hero { grid-column: 1; grid-row: 1; }
-    .home-grid > form:first-of-type { grid-column: 1; grid-row: 2; margin: 0; }
-    .home-grid > form:last-of-type { grid-column: 2; grid-row: 1 / 4; margin: 0; }
-    .game-choice img { aspect-ratio: 2.5; }
-  }
-
+  .home { min-width: 0; display: grid; gap: 0 14px; }
+  .home > .card, .join-pane > .card { margin: 10px 0; }
+  .join-pane { min-width: 0; }
+  .hero { margin: 20px 0; }
+  .hero h1 { font-size: var(--step-2); line-height: 1.15; max-width: 17ch; }
+  .tag { font-size: var(--step--1); margin: 12px 0 0; line-height: 1.35; }
   .scan { width: 100%; margin-top: 10px; }
-  .game-picker { border: 0; padding: 0; margin: 20px 0; min-width: 0; }
-  .game-picker legend { font-family: var(--font-display); font-size: var(--step-1); color: var(--accent); margin-bottom: 10px; }
-  .game-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-  .game-choice { padding: 0; overflow: hidden; text-align: left; background: var(--bg-deep); border: 2px solid var(--line); }
+  .code { text-transform: uppercase; letter-spacing: .28em; font-family: var(--font-display); font-weight: 700; font-variant-numeric: lining-nums; font-size: var(--step-1); min-width: 0; }
+  .code::placeholder { letter-spacing: normal; font-size: var(--step-0); font-weight: 420; font-family: var(--font-ui); text-transform: none; }
+  .games { border: 0; padding: 0; margin: 4px 0 8px; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .game-choice { padding: 0; overflow: hidden; text-align: center; background: var(--bg-deep); border: 2px solid var(--line); min-width: 44px; min-height: 44px; }
   .game-choice[aria-pressed='true'] { border-color: var(--brass-soft); box-shadow: 0 0 0 2px var(--brass); }
-  .game-choice img { display: block; width: 100%; aspect-ratio: 1.5; object-fit: cover; }
-  .game-choice span { display: block; padding: 8px 10px; font-family: var(--font-display); }
-  summary { cursor: pointer; padding: 8px 0; }
-  .hero { text-align: center; margin: 14px 0 6px; }
-  .hero h1 { margin: 0; line-height: 1.1; }
-  .hero p { margin: 10px auto 0; font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 500; font-style: normal; font-size: var(--step-1); line-height: 1.3; max-width: 26ch; color: var(--text); }
-  .opts { border: 1px solid var(--line); border-radius: 12px; margin: 16px 0 0; padding: 4px 14px 14px; }
-  .opts legend { font-size: .85rem; color: var(--text-dim); padding: 0 6px; }
-  .small { margin: 6px 0 0; font-size: .85rem; }
-  .warn { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--neg); font-size: .9rem; }
-  .code { text-transform: uppercase; letter-spacing: .28em; font-family: var(--font-display); font-weight: 700; font-variant-numeric: lining-nums; font-size: var(--step-1); }
+  .game-choice img { display: block; width: 100%; aspect-ratio: 1.7; object-fit: cover; }
+  .game-choice span { display: block; padding: 6px 2px; min-height: 32px; font-family: var(--font-display); font-size: var(--step--1); line-height: 1.15; }
+  .seat-options { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .seat-options .line { display: grid; gap: 4px; align-content: start; }
+  .seat-options .lbl { flex-basis: auto; }
+  .line { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+  .lbl { flex: 0 0 5.2em; font-size: var(--step--1); color: var(--text-dim); line-height: 1.2; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips button { min-width: 48px; padding: .5em .7em; }
+  .chips .solo { font-size: var(--step--1); }
+  .finish { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; margin-top: 12px; align-items: center; }
+  .more { position: relative; white-space: nowrap; }
+  .dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+  .go-btn { white-space: nowrap; }
+  .warn { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--neg); font-size: .85rem; }
+
+  /* Landscape (every phone held sideways, tablets): Join on the left, Start on the right. */
+  @container stage (aspect-ratio > 1) {
+    .home { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; }
+  }
+  /* Short landscape stages (phones): everything on one screen, no scrolling. */
+  @container stage (height < 520px) {
+    .hero { display: none; }
+  }
+  @container stage (aspect-ratio > 1) and (height < 520px) {
+    .home > .card, .join-pane > .card { margin: 4px 0; padding: 10px 12px; }
+    h2 { font-size: var(--step-0); margin: 0 0 6px; }
+    .tag { margin-top: 8px; font-size: var(--step--2); }
+    .chips button { min-height: 44px; }
+    .more, .go-btn, .name { min-height: 44px; }
+    .line { margin: 4px 0; gap: 4px; }
+    .seat-options { gap: 0 10px; }
+    .seat-options .line { gap: 2px; }
+    .seat-options.expanded { display: block; }
+    .seat-options.expanded .line { display: flex; gap: 4px; }
+    .seat-options.expanded .lbl { flex-basis: 68px; }
+    .seat-options.expanded .chips { flex-wrap: wrap; min-width: 0; }
+    .seat-options.expanded .line { align-items: flex-start; }
+    .lbl { flex-basis: 68px; font-size: var(--step--2); }
+    .chips { gap: 2px; flex-wrap: nowrap; }
+    .chips button { min-width: 44px; min-height: 44px; padding: 4px; }
+    .finish { gap: 6px; }
+    .finish button { min-height: 44px; padding: 6px 8px; font-size: var(--step--1); }
+    .finish input { min-width: 0; min-height: 44px; padding: 6px 8px; }
+    .finish { margin-top: 8px; }
+    .game-choice img { max-height: 40px; }
+    .game-choice span { padding: 3px 2px; min-height: 26px; font-size: var(--step--2); }
+    .scan { margin-top: 6px; }
+    .warn { margin-top: 6px; padding: 6px 10px; font-size: .75rem; }
+  }
+  /* Upright (desktop portrait, or the keyboard is open): one column. */
+  @container stage (aspect-ratio <= 1) {
+    .home { grid-template-columns: minmax(0, 1fr); }
+    .games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .finish { grid-template-columns: minmax(0, 1fr) auto; }
+    .finish .name { grid-column: 1 / -1; }
+  }
 </style>
