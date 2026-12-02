@@ -1,9 +1,10 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { getContext, type Snippet } from 'svelte';
   import type { RoomView } from '../../shared/protocol';
   import { session } from '../lib/session.svelte';
   import { seatPlacement, type SeatEdge } from '../lib/seat-placement';
   import SeatAvatar from './SeatAvatar.svelte';
+  import TurnClock from './TurnClock.svelte';
 
   interface Props {
     room: RoomView;
@@ -23,6 +24,8 @@
   }
   let { room, plaque, centre, children, left, top, right, yours, actions, tools, hand, finished = false, expandedHand = false, straightHand = false }: Props = $props();
   const youId = $derived(session.you?.playerId ?? null);
+  /** PlayTable offers its "Last hand" button here, so it sits beside the status instead of on top of a seat. */
+  const lastHand = getContext<{ button: Snippet | null } | undefined>('tt-last-hand');
   const placements = $derived(seatPlacement(room.players.map(p => p.id), youId));
 </script>
 
@@ -31,7 +34,7 @@
 {/snippet}
 <div class="table" class:finished class:straight={straightHand} class:expanded={expandedHand} class:topOccupied={placements.some(p => p.edge === 'top')}>
   <div class="rail" aria-hidden="true"><span>{room.name}</span></div>
-  <div class="plaque">{@render plaque?.()}</div>
+  <div class="plaque">{@render plaque?.()}<TurnClock />{#if lastHand?.button}{@render lastHand.button()}{/if}</div>
   <div class="edge top">{#if top}{@render top()}{:else}{@render seats('top')}{/if}</div>
   <div class="edge left">{#if left}{@render left()}{:else}{@render seats('left')}{/if}</div>
   <div class="centre">{@render centre?.()}{@render children?.()}</div>
@@ -67,7 +70,9 @@
   .actions :global(.row) { justify-content: center; flex-wrap: nowrap; }
   .actions :global(.acts button) { border-radius: 999px; }
   .actions :global(.row button) { flex: 0 1 auto; min-width: 44px; border-radius: 999px; }
-  .plaque { display: flex; align-items: center; justify-content: center; }
+  .plaque { display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .plaque :global(.status) { flex: 0 1 auto; min-width: 0; }
+  .straight.topOccupied .plaque { flex-direction: column; align-items: stretch; }
   /* the felt is dark in both themes, so anything written on it uses the light-on-felt colours */
   .centre { --text: var(--cream); --text-dim: var(--cream-dim); --accent: var(--brass-soft); color: var(--cream); }
   /* the pill is dark in both themes, so its text must be light in both */

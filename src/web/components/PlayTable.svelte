@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { setContext } from 'svelte';
   import Callout from './Callout.svelte';
   import { PHRASES } from '../../shared/protocol';
   import { callouts } from '../lib/banners.svelte';
@@ -47,12 +48,13 @@
   $effect(() => {
     if (play && over && lastDone?.handNo !== play.handNo) lastDone = { handNo: play.handNo, view: play.view, stake: play.stake };
   });
+  setContext('tt-last-hand', { get button() { return canShowLast ? lastBtn : null; } });
   const canShowLast = $derived(lastDone !== null && play !== null && !over && lastDone.handNo !== play.handNo);
 
 </script>
 
+{#snippet lastBtn()}<button type="button" class="ghost last" aria-expanded={showLast} onclick={() => (showLast = !showLast)}>{t('play.lastHand')}</button>{/snippet}
 <div class="pt" class:summary={over && callouts.result !== null && !callouts.result.details}>
-  {#if canShowLast}<button type="button" class="ghost last" aria-expanded={showLast} onclick={() => (showLast = !showLast)}>{t('play.lastHand')}</button>{/if}
   {#if play?.unscored}<p class="error" role="alert">{t('play.unscored')}</p>{/if}
 
   {#if showLast && canShowLast && lastDone && gameUi}
@@ -112,7 +114,7 @@
   .phrases { flex: none; display: flex; justify-content: center; gap: 4px; min-width: 0; }
   .phrases button { min-width: 44px; min-height: 44px; padding: 3px 8px; font-size: .75rem; border-radius: 999px; }
   .pt { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1 1 auto; max-height: 100%; }
-  .last { position: absolute; right: 52px; top: 0; min-height: 44px; padding: 2px 10px; font-size: .75rem; border-radius: 999px; z-index: 5; }
+  .last { flex: none; min-height: 44px; padding: 2px 10px; font-size: .75rem; border-radius: 999px; }
   .lastview { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; gap: 6px; background: var(--bg, #0b2f25); border-radius: 12px; }
   .lasthead { display: flex; justify-content: space-between; align-items: center; }
   .deal { flex: none; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(80px, .5fr) minmax(100px, 1fr); gap: 6px 8px; align-items: end; }

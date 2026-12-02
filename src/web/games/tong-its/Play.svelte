@@ -188,17 +188,16 @@
       <button type="button" class="ghost" onclick={() => (pileOpen = false)}>{t('room.closeMenu')}</button>
     </div>
   {/if}
-  {#if pot}
-    <div class="potbox" class:hot={contender !== null} role="img" aria-label={`${t('tong.play.potIs', { n: pot.value, unit: pot.unit, chips: pot.chips })}. ${contender ? t('tong.streak', { name: nameOf(contender) }) : t('tong.noContender')}`}>
-      <span class="potlid" aria-hidden="true"></span>
-      <span class="potwindow"><strong><AnimatedNumber value={pot.value} initial={pot.value - (room.setup as TongItsSetup).potAnte * view.players.length * stake} signed={false} /></strong> <small>{pot.unit}</small></span>
-      <span class="streak"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 15v5m-4 1h8" fill="none" stroke="currentColor" stroke-width="2" /></svg>{contender ? 1 : 0}</span>
-    </div>
-    <span class="potdeals" role="img" aria-label={t('tong.play.potDeals', { n: potDealsSince(room.rounds) + 1 })}><span aria-hidden="true">★ ×{potDealsSince(room.rounds) + 1}</span></span>
-  {/if}
   <Table {room} finished={view.done} straightHand>
   {#snippet plaque()}
-  <div class="status" class:mine={myTurn} aria-live="polite">
+  <div class="status" class:yourturn={myTurn} aria-live="polite">
+    {#if pot}
+      <span class="potbox" class:hot={contender !== null} role="img" aria-label={`${t('tong.play.potIs', { n: pot.value, unit: pot.unit, chips: pot.chips })}. ${contender ? t('tong.streak', { name: nameOf(contender) }) : t('tong.noContender')}. ${t('tong.play.potDeals', { n: potDealsSince(room.rounds) + 1 })}`}>
+        <span class="potwindow"><strong><AnimatedNumber value={pot.value} initial={pot.value - (room.setup as TongItsSetup).potAnte * view.players.length * stake} signed={false} /></strong> <small>{pot.unit}</small></span>
+        <span class="streak" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 15v5m-4 1h8" fill="none" stroke="currentColor" stroke-width="2" /></svg>{contender ? 1 : 0}</span>
+        <span class="potdeals" aria-hidden="true">★×{potDealsSince(room.rounds) + 1}</span>
+      </span>
+    {/if}
     {#if view.done && points !== null}<span class="points over">{t('tong.play.pointBadge', { n: points })}</span>{/if}
     <span class="msg">{#if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}{' · '}{/if}{/if}{status}</span>
     <HowToPlay small title={t('play.howTo')} items={RULES.map((k) => t(k))} />
@@ -312,6 +311,7 @@
   .status { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); background: var(--bg); font-size: .8rem; }
   .msg { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .status strong { color: var(--accent); }
+  .status.yourturn { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 14%, var(--bg)); }
   .hand { flex: 1; min-height: 0; height: 100%; }
   .rail-controls, .row { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .rail-controls { justify-content: flex-end; }
@@ -328,7 +328,8 @@
   .owner-area { min-height: 0; min-width: 0; }
   .left-owner { grid-column: 1; grid-row: 1; }
   .right-owner { grid-column: 3; grid-row: 1; }
-  .owner-area.own { grid-column: 1 / -1; grid-row: 2; background: #001c1633; border-radius: 8px; }
+  .owner-area.own { grid-column: 1 / -1; grid-row: 2; border-radius: 8px; }
+  .owner-area.own:has(:global(.meld)) { background: #001c1633; }
   .piles { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: center; gap: 12px; }
   .pile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .pile > .small { font-size: .65rem; }
@@ -343,15 +344,13 @@
   .unavailable :global(.card) { filter: brightness(.65); }
   .dtop.on { transform: translateY(-4px); }
   .dcount { position: absolute; bottom: 0; right: 0; z-index: 4; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; color: var(--cream); background: var(--felt-900); border: 1px solid var(--brass); font-size: .75rem; }
-  .potbox { position: absolute; z-index: 4; top: 48px; left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: 1fr auto; align-items: center; width: 114px; padding: 8px 6px 4px; border: 2px solid #a97842; border-radius: 7px; background: repeating-linear-gradient(3deg, #79502f 0 3px, #684124 3px 6px); box-shadow: 0 3px 3px #0008; color: #ffe8a4; }
-  .potlid { position: absolute; left: -3px; right: -3px; top: -6px; height: 10px; border: 1px solid #c69556; border-radius: 4px; background: #80552e; }
-  .potlid::after { content: ''; display: block; width: 40%; height: 3px; margin: 2px auto; background: #21170d; border-radius: 50%; }
+  .potbox { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px; border: 2px solid #a97842; border-radius: 7px; background: repeating-linear-gradient(3deg, #79502f 0 3px, #684124 3px 6px); box-shadow: 0 2px 2px #0008; color: #ffe8a4; font-size: .72rem; line-height: 1.2; }
   .potwindow { background: #24180f; border: 1px solid #c69556; text-align: center; border-radius: 3px; }
   .potwindow :global(.num) { color: inherit; }
-  .potwindow small { font-size: .65rem; }
+  .potwindow small { font-size: .6rem; }
   .streak { display: inline-flex; align-items: center; gap: 2px; padding-left: 4px; }
-  .potbox.hot { border-color: #ff9a78; background: #772f24; box-shadow: 0 0 14px #f3654e88; }
-  .potdeals { position: absolute; z-index: 2; right: 12px; top: 104px; color: #efce7a; font-weight: 800; }
+  .potbox.hot { border-color: #ff9a78; background: #772f24; box-shadow: 0 0 10px #f3654e88; }
+  .potdeals { font-weight: 800; color: #efce7a; }
   .pilelist { position: absolute; z-index: 25; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(540px, 90%); height: 95%; display: flex; flex-direction: column; padding: 12px; border-radius: 12px; border: 1px solid var(--brass); background: var(--felt-900); color: var(--cream); box-shadow: 0 8px 24px #0008; }
   .pilecards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; gap: 0 6px; margin: 4px 0; flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); padding-bottom: calc(var(--result-size) * 1.4536); }
   .pilelist > button { min-height: 44px; }
@@ -377,12 +376,7 @@
     .owner-area.own { grid-column: 2; grid-row: 1; }
     .piles { grid-column: 3; gap: 2px; }
     .right-owner { grid-column: 4; }
-    .potbox { top: 44px; left: 50%; width: 72px; padding: 2px 3px; font-size: .65rem; }
-    .potbox .streak { font-size: .6rem; }
-    .potdeals { top: 48px; right: 12px; font-size: .65rem; }
-    .potlid { height: 5px; top: -3px; }
     .dpile { width: calc(var(--ps) + 44px); }
-    .potwindow small { font-size: .55rem; }
 
     .rail-controls { gap: 3px; }
     .row button { font-size: .7rem; padding: 4px 6px; }
