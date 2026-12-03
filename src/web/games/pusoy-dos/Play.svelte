@@ -2,6 +2,7 @@
   import Table from '../../components/Table.svelte';
   import type { PdMove, PdView } from '../../../games/pusoy-dos/engine';
   import { classify, playProblem } from '../../../games/pusoy-dos/engine';
+  import { withSuitOrder } from '../../../games/pusoy-dos/hand';
   import { t } from '../../lib/i18n.svelte';
   import CardFan from '../../components/CardFan.svelte';
   import HowToPlay from '../../components/HowToPlay.svelte';
@@ -26,7 +27,7 @@
   const chosen = $derived(view.hand.filter((c) => picked.includes(c)));
   const problem = $derived(chosen.length === 0 ? null : playProblem(view, chosen));
   const canPlay = $derived(mine && chosen.length > 0 && problem === null);
-  const leadKind = $derived(view.lead ? classify(view.lead.cards)?.kind : null);
+  const leadKind = $derived(view.lead ? withSuitOrder(view.suits, () => classify(view.lead!.cards))?.kind : null);
 
   function toggle(c: number) {
     if (!mine) return;

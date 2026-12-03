@@ -16,7 +16,7 @@ import type { BotLevel, PlayEngine } from '../../core/play';
 import { makeRng, rngFrom, shuffle, type Rng } from '../../core/rng';
 import type { Card } from '../cards';
 import { rankOf } from '../cards';
-import { cardPower, organize, rankPower, sortHand, type PlayKind } from './hand';
+import { cardPower, organize, rankPower, sortHand, withSuitOrder, type PlayKind, type SuitOrder } from './hand';
 import type { PusoyDosInput, PusoyDosSetup } from './index';
 import { isInt } from '../../core/check';
 
@@ -112,7 +112,7 @@ export function legalPlays(hand: readonly Card[], lead: Combo | null, mustInclud
 export type PdMove = { t: 'play'; cards: number[] } | { t: 'pass' };
 
 export interface PdState {
-  rules: { scoring: PusoyDosSetup['scoring']; deuce: PusoyDosSetup['deuce'] };
+  rules: { scoring: PusoyDosSetup['scoring']; deuce: PusoyDosSetup['deuce']; suits?: SuitOrder };
   players: string[];
   hands: Record<string, Card[]>;
   turn: string | null;
@@ -140,6 +140,8 @@ export interface PdView {
   mustInclude: Card | null;
   done: boolean;
   scoring: PusoyDosSetup['scoring'];
+  /** Which suit beats which at this table. */
+  suits: SuitOrder;
   /** Only once the hand is over. */
   hands?: Record<string, Card[]>;
 }
@@ -157,7 +159,7 @@ function start(setup: PusoyDosSetup, players: readonly string[], seed: number | 
   const lowest = all.reduce((a, b) => (cardPower(b) < cardPower(a) ? b : a));
   const first = players.find((id) => (hands[id] as Card[]).includes(lowest)) as string;
   return {
-    rules: { scoring: setup.scoring, deuce: setup.deuce },
+    rules: { scoring: setup.scoring, deuce: setup.deuce, suits: setup.suitOrder ?? 'ph' },
     players: [...players],
     hands,
     turn: first,
@@ -267,6 +269,7 @@ function viewFor(state: PdState, pid: string | null): PdView {
     mustInclude: state.mustInclude,
     done: state.done,
     scoring: state.rules.scoring,
+    suits: state.rules.suits ?? 'ph',
   };
   if (state.done) view.hands = state.hands;
   return view;
@@ -404,11 +407,13 @@ function hardChoice(view: PdView, pool: LegalPlay[], legal: LegalPlay[], canPass
  * Mirrors `validate`, but from a player's own view.
  */
 export function playProblem(view: PdView, cards: readonly Card[]): 'notPlay' | 'cannotBeat' | 'mustInclude' | null {
-  const combo = classify(cards);
-  if (!combo) return 'notPlay';
-  if (view.lead === null) return view.mustInclude !== null && !cards.includes(view.mustInclude) ? 'mustInclude' : null;
-  const target = classify(view.lead.cards) as Combo;
-  return combo.size !== target.size || combo.rank <= target.rank ? 'cannotBeat' : null;
+  return withSuitOrder(view.suits, () => {
+    const combo = classify(cards);
+    if (!combo) return 'notPlay';
+    if (view.lead === null) return view.mustInclude !== null && !cards.includes(view.mustInclude) ? 'mustInclude' : null;
+    const target = classify(view.lead.cards) as Combo;
+    return combo.size !== target.size || combo.rank <= target.rank ? 'cannotBeat' : null;
+  });
 }
 
 function timeoutMove(view: PdView): PdMove {
@@ -417,13 +422,17 @@ function timeoutMove(view: PdView): PdMove {
   return { t: 'play', cards: [first] };
 }
 
+/** Run a call under the suit order of the hand it is about (everything here is synchronous). */
+const inState = <A extends unknown[], R>(f: (s: PdState, ...a: A) => R) => (s: PdState, ...a: A): R => withSuitOrder(s.rules.suits, () => f(s, ...a));
+const inView = <A extends unknown[], R>(f: (v: PdView, ...a: A) => R) => (v: PdView, ...a: A): R => withSuitOrder(v.suits, () => f(v, ...a));
+
 export const pusoyDosEngine: PlayEngine<PusoyDosSetup, PdState, PdMove, PdView> = {
-  start,
+  start: (setup, players, seed) => withSuitOrder(setup.suitOrder, () => start(setup, players, seed)),
   toAct: (s) => s.turn,
-  validate,
-  apply,
-  viewFor,
-  result,
-  bot: pdBot,
-  timeoutMove,
+  validate: inState(validate),
+  apply: inState(apply),
+  viewFor: inState(viewFor),
+  result: inState(result),
+  bot: inView(pdBot),
+  timeoutMove: inView(timeoutMove),
 };

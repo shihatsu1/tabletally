@@ -3,7 +3,7 @@
   import Table from '../../components/Table.svelte';
   import type { RoomView } from '../../../shared/protocol';
   import { orientation, toStage } from '../../lib/orientation.svelte';
-  import { arrangementProblem, eval3, eval5, type Arrangement, type PsMove, type PsView } from '../../../games/pusoy/engine';
+  import { arrangementProblem, eval3, eval5, middleCoversFront, type Arrangement, type PsMove, type PsView } from '../../../games/pusoy/engine';
   import { pairFor } from '../../../games/pusoy';
   import { fmt } from '../../lib/format';
   import { t } from '../../lib/i18n.svelte';
@@ -80,7 +80,14 @@
     const e = row === 'front' ? eval3(a.front as number[]) : eval5(a[row] as number[]);
     return t(`pusoy.play.hand.${KINDS[e.cat]}`);
   };
-  const labelsOf = (a: Record<Row, readonly number[]>): string[] => ROWS.map((r) => `${t(`pusoy.play.row.${r}`)} · ${kindOf(a, r)}`);
+  /** Once you start moving cards, each row says whether it stands in a legal place: ✓ or ✗ (the row below must be at least as strong). */
+  const markOf = (a: Record<Row, readonly number[]>, row: Row): string => {
+    if (!touched || a.back.length !== 5 || a.middle.length !== 5 || a.front.length !== 3) return '';
+    const [b, m, f] = [eval5(a.back as number[]), eval5(a.middle as number[]), eval3(a.front as number[])];
+    const fine = row === 'back' ? b.key >= m.key : row === 'middle' ? b.key >= m.key && middleCoversFront(m, f) : middleCoversFront(m, f);
+    return fine ? '✓ ' : '✗ ';
+  };
+  const labelsOf = (a: Record<Row, readonly number[]>): string[] => ROWS.map((r) => `${markOf(a, r)}${t(`pusoy.play.row.${r}`)} · ${kindOf(a, r)}`);
 
   function animateRearrangement(update: () => void) {
     const before = new Map([...document.querySelectorAll<HTMLElement>('.ps [data-held-card]')].map(el => [el.dataset.heldCard, toStage(el.getBoundingClientRect(), orientation.rotated, orientation.viewportWidth)]));

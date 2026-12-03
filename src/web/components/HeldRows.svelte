@@ -48,7 +48,7 @@
           <PlayingCard card={c} size={layout.cw} selected={selected === c} onclick={onpick ? () => onpick(c) : undefined} />
         </span>
       {/each}
-      {#if labels[ri]}<span class="lab" style="left: {W - Math.min(70, W * .2)}px; top: {y + 2}px">{labels[ri]}</span>{/if}
+      {#if labels[ri]}<span class="lab" class:foul={labels[ri]?.startsWith('✗')} class:fine={labels[ri]?.startsWith('✓')} style="left: {W - Math.min(70, W * .2)}px; top: {y + 2}px">{labels[ri]}</span>{/if}
     {/each}
   {/if}
 </div>
@@ -56,6 +56,8 @@
 <style>
   /* isolation keeps the cards' z-index inside this box, so pop-ups and menus stay above the hand */
   .held { isolation: isolate; position: relative; width: 100%; height: 100%; min-height: 0; border-radius: 12px; }
+  .lab.foul { color: #ffb79e; font-weight: 700; }
+  .lab.fine { color: var(--pos, #6fd49a); }
   .held.bad { outline: 2px solid color-mix(in srgb, #ff9a78 75%, transparent); outline-offset: 3px; }
   .slot { position: absolute; transition: left .14s ease, top .14s ease; }
   .lab { position: absolute; z-index: 100; width: min(70px, 20%); overflow-wrap: anywhere; padding: 2px; border-radius: 4px; background: var(--felt-900); font-size: .74rem; line-height: 1.25; color: var(--accent); }

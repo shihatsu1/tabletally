@@ -14,6 +14,7 @@ How TableTally plays and scores Pusoy Dos. The app deals, checks every play and 
 
 - Ranks low to high: 3 4 5 6 7 8 9 10 J Q K A 2.
 - Suits low to high: clubs, spades, hearts, diamonds (the Philippine order [S3, S4]; international Big Two differs [S1]).
+- **Host option (the user's decision, 2026-12-03):** the table can use the international order instead (diamonds, clubs, hearts, spades), which a commercial Philippine-region app was seen to use. The Philippine order stays the default; the first card to lead (the lowest card dealt) follows the chosen order.
 - Plays: a single, a pair, a triple, or five cards. Five-card hands rank straight < flush < full house < four of a kind plus one card < straight flush.
 - A play must be the same size as the one on the table and higher. Equal ranks are decided by suit; a pair by its higher card.
 - Straights are five ranks in a row without wrapping, and J-Q-K-A-2 counts. **House choice:** flushes compare card by card from the highest, full houses by the triple, four of a kind by the four.

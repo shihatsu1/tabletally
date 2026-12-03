@@ -91,3 +91,31 @@ describe('review fixes: ordering of five-card plays', () => {
     expect(rankPower(two[0]!.cards[2]!)).toBeLessThan(rankPower(two[1]!.cards[2]!)); // 4s full of 9s before 5s full of 8s
   });
 });
+
+describe('suit order', async () => {
+  const { withSuitOrder } = await import('../src/games/pusoy-dos/hand');
+  const { pusoyDosEngine: E } = await import('../src/games/pusoy-dos/engine');
+  const { pusoyDos } = await import('../src/games/pusoy-dos');
+  it('the Philippine order is the default and the international order swaps it', () => {
+    expect(cardPower(c('3C'))).toBeLessThan(cardPower(c('3S')));
+    expect(cardPower(c('3D'))).toBeGreaterThan(cardPower(c('3H')));
+    withSuitOrder('intl', () => {
+      expect(cardPower(c('3D'))).toBeLessThan(cardPower(c('3C')));
+      expect(cardPower(c('3C'))).toBeLessThan(cardPower(c('3H')));
+      expect(cardPower(c('3H'))).toBeLessThan(cardPower(c('3S')));
+    });
+    expect(cardPower(c('3C'))).toBeLessThan(cardPower(c('3S'))); // restored after the call
+  });
+  it('a table with the international order opens with the 3 of diamonds, and the order never leaks', () => {
+    const setup = { ...pusoyDos.defaultSetup(4), suitOrder: 'intl' as const };
+    expect(pusoyDos.validateSetup(setup, 4)).toEqual([]);
+    expect(pusoyDos.validateSetup({ ...setup, suitOrder: 'x' }, 4)).toContain('unknown suit order');
+    const s = E.start(setup, ['A', 'B', 'C', 'D'], 7);
+    const v = E.viewFor(s, 'A');
+    expect(v.suits).toBe('intl');
+    const lead = (v.mustInclude ?? v.hand[0]) as number;
+    const all = ['A', 'B', 'C', 'D'].flatMap((id) => E.viewFor(s, id).hand);
+    expect(lead).toBe(all.filter((x) => x % 13 === 2).sort((a, b) => withSuitOrder('intl', () => cardPower(a) - cardPower(b)))[0]);
+    expect(cardPower(c('3C'))).toBeLessThan(cardPower(c('3S')));
+  });
+});

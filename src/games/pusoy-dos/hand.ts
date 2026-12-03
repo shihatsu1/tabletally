@@ -28,9 +28,24 @@ export const MAX_HAND = 17;
 
 /** 3 = 3 ... K = 13, A = 14, 2 = 15. */
 export const rankPower = (c: Card): number => ((rankOf(c) + 10) % 13) + 3;
-/** Philippine suit strength: clubs 0, spades 1, hearts 2, diamonds 3. Card suits are S H D C. */
-const SUIT_POWER = [1, 2, 3, 0];
-export const suitPower = (c: Card): number => SUIT_POWER[suitOf(c)] as number;
+/**
+ * Suit strength, by the card suit order S H D C. `ph` is the Philippine order (clubs < spades < hearts < diamonds, the
+ * default); `intl` is the international Big Two order (diamonds < clubs < hearts < spades). The table's choice is set
+ * around each engine call by `withSuitOrder`, which runs synchronously, so tables never see each other's choice.
+ */
+export type SuitOrder = 'ph' | 'intl';
+export const SUIT_ORDERS: Readonly<Record<SuitOrder, readonly number[]>> = { ph: [1, 2, 3, 0], intl: [3, 2, 0, 1] };
+let suitPowers: readonly number[] = SUIT_ORDERS.ph;
+export function withSuitOrder<T>(order: SuitOrder | undefined, run: () => T): T {
+  const before = suitPowers;
+  suitPowers = SUIT_ORDERS[order === 'intl' ? 'intl' : 'ph'];
+  try {
+    return run();
+  } finally {
+    suitPowers = before;
+  }
+}
+export const suitPower = (c: Card): number => suitPowers[suitOf(c)] as number;
 /** One number per card, bigger beats smaller. */
 export const cardPower = (c: Card): number => rankPower(c) * 4 + suitPower(c);
 

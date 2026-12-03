@@ -65,3 +65,15 @@ describe('points breakdown adds up to the recorded result', () => {
     expect(explained(state, input, { ...delta, A: 1 }).explain).toBeUndefined();
   });
 });
+
+describe('Pusoy points system choice', () => {
+  it('both pickable systems validate and score as documented (scoop 2 vs 6 per opponent)', () => {
+    const rows = { front: [['A'], ['B']], middle: [['A'], ['B']], back: [['A'], ['B']] };
+    const fixed = { ...pusoySetup(), system: 'fixed' as const, majorityBonus: 0, scoopBonus: 0 };
+    const oneSix = { ...pusoySetup(), system: '1-6' as const, majorityBonus: 0, scoopBonus: 3 };
+    expect(pusoy.validateSetup(fixed, 2)).toEqual([]);
+    expect(pusoy.validateSetup(oneSix, 2)).toEqual([]);
+    expect(pusoy.score(fixed, ['A', 'B'], { stake: 1, rows }).A).toBe(2);
+    expect(pusoy.score(oneSix, ['A', 'B'], { stake: 1, rows }).A).toBe(6);
+  });
+});
