@@ -46,7 +46,8 @@ async function createTable(gameId, playerCount, bots) {
   return { code: body.code, token: t };
 }
 async function phone(browser, size, { tok, scheme = 'dark', lang = 'en', reduced = 'no-preference' }) {
-  const ctx = await browser.newContext({ viewport: size, colorScheme: scheme, reducedMotion: reduced, deviceScaleFactor: 2 });
+  // An upright phone is a touch screen: the app turns its stage sideways there, so test that path (not a desktop window).
+  const ctx = await browser.newContext({ viewport: size, colorScheme: scheme, reducedMotion: reduced, deviceScaleFactor: 2, hasTouch: size.height > size.width });
   await ctx.addInitScript(([t, l]) => {
     localStorage.setItem('tt.token', t);
     localStorage.setItem('tt.lang', l);
