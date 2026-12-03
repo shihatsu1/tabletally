@@ -50,7 +50,7 @@
   });
   const slots = [0, 1, 2, 3, 4];
   const RULES = ['poker.rule.deal', 'poker.rule.act', 'poker.rule.win', 'poker.rule.chips'];
-  // At the end the cards of every other player still in the hand are turned face up (yours stay in your hand below).
+  // At the end the cards that were turned up show: the winners and the last to bet or raise (yours stay in your hand below).
   const shown = $derived(view.done && view.reveal ? view.reveal : []);
   const wonBy = (id: string): number => (view.wins ?? []).filter((w) => w.id === id).reduce((a, w) => a + w.amount, 0);
 </script>
@@ -76,6 +76,9 @@
         {#if view.board[i] !== undefined}<PlayingCard card={view.board[i] as number} size={board} />{:else}<span class="empty" style="width: {board}px; height: {Math.round(board * 1.4)}px"></span>{/if}
       {/each}
     </div>
+    {#if view.done && (view.mucked?.length ?? 0) > 0}
+      <p class="dim small mucked">{t('poker.mucked', { names: (view.mucked ?? []).map(nameOf).join(', ') })}</p>
+    {/if}
     {#if shown.length > 0}
       <div class="reveal" class:two={shown.length > 3} role="list" aria-label={t('poker.allHands')}>
         {#each shown as r (r.id)}

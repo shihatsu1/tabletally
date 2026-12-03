@@ -138,7 +138,46 @@ describe('a hand of hold\'em', () => {
     expect(s.street).toBe('over');
     expect(s.board).toHaveLength(5);
     expect(s.endStacks).toEqual({ A: 102, B: 98 }); // the pot is the two 2-chip bets
-    expect(E.viewFor(s, 'B').reveal!.map((r) => r.id).sort()).toEqual(['A', 'B']);
+    // A check-around has no bettor, so only the winner has to show; the loser mucks.
+    expect(E.viewFor(s, 'B').reveal!.map((r) => r.id)).toEqual(['A']);
+    expect(E.viewFor(s, 'B').mucked).toEqual(['B']);
+  });
+  it('a showdown shows the winner and the last player to bet or raise, even when that player loses', () => {
+    let s = hand(['A', 'B', 'C'], {
+      button: 0,
+      holes: { A: [C('S', 1), C('H', 1)], B: [C('S', 7), C('H', 8)], C: [C('S', 4), C('H', 6)] },
+      board: [C('D', 2), C('C', 5), C('D', 9), C('S', 12), C('H', 3)],
+    });
+    // pre-flop everyone calls; on the flop B bets and A and C call; later streets are checked
+    s = act(s, E.toAct(s)!, { t: 'call' });
+    s = act(s, E.toAct(s)!, { t: 'call' });
+    s = act(s, E.toAct(s)!, { t: 'check' });
+    expect(s.street).toBe('flop');
+    s = act(s, E.toAct(s)!, { t: 'raise', to: 10 });
+    const bettor = s.aggressor!;
+    while (s.street === 'flop') s = act(s, E.toAct(s)!, { t: 'call' });
+    while (s.street !== 'over') s = act(s, E.toAct(s)!, { t: 'check' });
+    const shown = E.viewFor(s, null).reveal!.map((r) => r.id);
+    const winners = s.wins.map((w) => w.id);
+    expect(shown).toEqual(expect.arrayContaining([bettor, ...winners]));
+    for (const id of E.viewFor(s, null).mucked!) expect(shown).not.toContain(id);
+    expect(new Set([...shown, ...E.viewFor(s, null).mucked!])).toEqual(new Set(['A', 'B', 'C']));
+  });
+  it('when everyone else folds, the last player left still shows and nobody mucks', () => {
+    let s = hand(['A', 'B'], { button: 0, holes: { A: [C('S', 1), C('H', 1)], B: [C('S', 7), C('H', 8)] }, board: [C('D', 2), C('C', 5), C('D', 9), C('S', 12), C('H', 3)] });
+    s = act(s, 'A', { t: 'raise', to: 10 });
+    s = act(s, 'B', { t: 'fold' });
+    expect(E.viewFor(s, 'B').reveal!.map((r) => r.id)).toEqual(['A']);
+    expect(E.viewFor(s, 'B').mucked).toEqual([]);
+  });
+  it('a saved hand from before the rule still shows everyone', () => {
+    let s = hand(['A', 'B'], { button: 0, holes: { A: [C('S', 1), C('H', 1)], B: [C('S', 7), C('H', 8)] }, board: [C('D', 2), C('C', 5), C('D', 9), C('S', 12), C('H', 3)] });
+    s = act(s, 'A', { t: 'call' });
+    s = act(s, 'B', { t: 'check' });
+    for (let i = 0; i < 3; i++) { s = act(s, 'B', { t: 'check' }); s = act(s, 'A', { t: 'check' }); }
+    const old = { ...s } as PkState;
+    delete old.shown;
+    expect(E.viewFor(old, null).reveal!.map((r) => r.id).sort()).toEqual(['A', 'B']);
   });
   it('all-in against several stacks pays main and side pots to the right winners', () => {
     // A (100) has the best hand, B (200) the second best, C (400) the worst; all go all in preflop

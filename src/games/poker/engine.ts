@@ -98,6 +98,10 @@ export interface PkState {
   wins: PkWin[];
   /** Players who showed cards at the end, with the strength of their hand. */
   showdown: { id: string; cat: number }[];
+  /** The last player to bet or raise this hand. At a showdown they must show their cards even if they lose. */
+  aggressor?: string | null;
+  /** Who turned their cards up at a showdown: the winners of contested pots and the last aggressor. The rest muck. */
+  shown?: string[];
 }
 
 export type PkMove = { t: 'fold' } | { t: 'check' } | { t: 'call' } | { t: 'raise'; to: number };
@@ -127,11 +131,14 @@ export interface PkView {
   blinds: { sb: number; bb: number };
   done: boolean;
   /**
-   * At the end: the two cards of every player who did not fold, in seat order (folded hands stay hidden).
-   * `cat` is the best hand with the board (null when fewer than three board cards were dealt); `showed` marks
-   * the players who went to the showdown, so their hands decided the pot.
+   * At the end, the cards that were turned up, in seat order. At a showdown only the winners and the last player to
+   * bet or raise show; everyone else mucks (see `mucked`) and folded hands stay hidden. If everyone else folded, the
+   * remaining player shows. `cat` is the best hand with the board (null when fewer than three board cards were
+   * dealt); `showed` marks the players who went to the showdown.
    */
   reveal?: { id: string; hole: Card[]; cat: number | null; showed: boolean }[];
+  /** Players who reached a showdown but did not have to show (they lost and were not the last to bet or raise). */
+  mucked?: string[];
   wins?: PkWin[];
 }
 
@@ -260,6 +267,7 @@ function apply(state: PkState, pid: string, move: PkMove): PkState {
       if (full) s.minRaise = raiseSize;
       s.currentBet = Math.max(s.currentBet, seat.bet);
       s.lastAct[pid] = s.currentBet;
+      s.aggressor = pid;
       const i = s.players.indexOf(pid);
       if (full) {
         // A full raise reopens the betting for everyone else still in the hand.
@@ -333,6 +341,7 @@ function finish(s: PkState): PkState {
     s.showdown = contenders.map((id) => ({ id, cat: (strength[id] as Strength).cat }));
   }
   const total = Object.fromEntries(s.players.map((id) => [id, (s.seats[id] as PkSeat).total]));
+  const turnedUp = new Set<string>();
   for (const pot of buildPots(total, folded)) {
     let winners = pot.eligible;
     if (winners.length === 0) winners = contenders; // cannot happen: someone always remains eligible for each pot
@@ -340,6 +349,7 @@ function finish(s: PkState): PkState {
       const best = Math.max(...winners.map((id) => (strength[id] as Strength).key));
       winners = winners.filter((id) => (strength[id] as Strength).key === best);
     }
+    if (pot.eligible.length > 1 && contenders.length > 1) for (const id of winners) turnedUp.add(id);
     const share = Math.floor(pot.amount / winners.length);
     let odd = pot.amount - share * winners.length;
     for (const id of winners) winnings[id] = (winnings[id] as number) + share;
@@ -349,6 +359,9 @@ function finish(s: PkState): PkState {
       if (winners.includes(id)) { winnings[id] = (winnings[id] as number) + 1; odd--; }
     }
   }
+  // Showdown: winners show, plus the last player to bet or raise; the others may muck. Uncontested: the last player shows.
+  if (contenders.length > 1 && s.aggressor && contenders.includes(s.aggressor)) turnedUp.add(s.aggressor);
+  s.shown = contenders.length > 1 ? [...turnedUp] : [...contenders];
   s.endStacks = Object.fromEntries(s.players.map((id) => [id, (s.seats[id] as PkSeat).stack + (winnings[id] as number)]));
   // What each winner gained: their end stack less what they started with (so a returned uncalled bet is not a "win").
   s.wins = s.players
@@ -382,10 +395,12 @@ function viewFor(s: PkState, pid: string | null): PkView {
     done: over,
   };
   if (over) {
-    // Once the hand is over, everyone still in it turns their cards up, even a winner everyone folded to.
-    // Folded hands are never shown.
+    // Once the hand is over the winner turns their cards up, even if everyone folded to them. Folded and mucked hands
+    // are never shown.
+    // At a showdown only the winners and the last to bet or raise show; saved hands from before this rule show everyone.
+    const turnedUp = s.shown ?? live(s);
     view.reveal = s.players
-      .filter((id) => !(s.seats[id] as PkSeat).folded)
+      .filter((id) => !(s.seats[id] as PkSeat).folded && turnedUp.includes(id))
       .map((id) => {
         const seat = s.seats[id] as PkSeat;
         const shown = s.showdown.find((x) => x.id === id);
@@ -393,6 +408,7 @@ function viewFor(s: PkState, pid: string | null): PkView {
         return { id, hole: [...seat.hole], cat, showed: shown !== undefined };
       });
     view.wins = s.wins;
+    view.mucked = s.players.filter((id) => !(s.seats[id] as PkSeat).folded && !turnedUp.includes(id));
   }
   return view;
 }

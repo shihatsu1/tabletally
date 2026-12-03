@@ -15,7 +15,7 @@ How TableTally plays and scores Poker. The chips are **play chips**: a score, co
 - **House choice:** a raise must be at least the size of the last full raise (or the big blind). An all-in smaller than a full raise must be called, but does not let players who already acted raise again.
 - Side pots are built from what each player put in. A bet nobody can call goes back to its owner. Ties split the pot, and an odd chip goes to the first winner left of the button.
 - Hands are the best five of seven cards; A-2-3-4-5 is the lowest straight; suits never break ties.
-- Only players who reach a showdown show their cards. If everyone else folds, the winner does not show.
+- **Showdown (the user's decision, 2026-12-03, as the online apps play it):** only the winners and the last player to bet or raise turn their cards up; every other player who reached the showdown mucks (their cards stay hidden). Folded hands are never shown. If everyone else folds, the last player left is shown.
 
 ## Scoring
 
