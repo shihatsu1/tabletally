@@ -125,6 +125,7 @@
 
 <style>
   .callout-layer { position: absolute; inset: 0 0 74px; pointer-events: none; z-index: 20; display: grid; place-items: center; color: #fff1cf; }
+  @container stage (height <= 460px) { .callout-layer { inset: 0 0 104px; } }
   .fight, .medal, .result { display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 90%; text-align: center; }
   .fight { background: #092e25f5; border: 2px solid #e3c77f; border-radius: 20px; padding: 8px 24px; box-shadow: 0 0 24px #e3c77f66; }
   .fight-title { font-family: var(--font-display); font-size: clamp(24px, 6cqh, 48px); font-style: italic; transform: skew(-8deg); animation: zoom .4s ease-out both; color: #ffdc83; }

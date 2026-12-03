@@ -69,14 +69,19 @@
   {/if}
 
   <Callout {room} />
-  {#if over && callouts.result}
-    <span class="result-total" class:loss={callouts.result.amount < 0} aria-live="polite">{callouts.result.amount > 0 ? '+' : ''}{callouts.result.amount} {callouts.result.unit}</span>
-  {/if}
-  {#if over && session.you?.playerId}
-    <div class="phrases" role="group" aria-label={t('callout.phrases')}>
-      {#each PHRASES[winner === session.you.playerId ? 'win' : 'loss'] as phrase (phrase)}
-        <button type="button" onclick={() => send({ t: 'react', phrase })}>{t(`phrase.${phrase}`)}</button>
-      {/each}
+  {#if over && (callouts.result || session.you?.playerId)}
+    <!-- the total and the quick phrases share one row, so the results keep as much of the screen as possible -->
+    <div class="after">
+      {#if callouts.result}
+        <span class="result-total" class:loss={callouts.result.amount < 0} aria-live="polite">{callouts.result.amount > 0 ? '+' : ''}{callouts.result.amount} {callouts.result.unit}</span>
+      {/if}
+      {#if session.you?.playerId}
+        <div class="phrases" role="group" aria-label={t('callout.phrases')}>
+          {#each PHRASES[winner === session.you.playerId ? 'win' : 'loss'] as phrase (phrase)}
+            <button type="button" onclick={() => send({ t: 'react', phrase })}>{t(`phrase.${phrase}`)}</button>
+          {/each}
+        </div>
+      {/if}
     </div>
   {/if}
 
@@ -107,7 +112,8 @@
 
 <style>
   .summary :global(.finished .centre), .summary :global(.pk .felt), .summary :global(.ps .reveal), .summary :global(.pd .reveal) { visibility: hidden; }
-  .result-total { flex: none; text-align: center; font: 900 clamp(20px, 3cqh, 28px) var(--font-display); line-height: 1.1; color: #ffe0a2; background: #082a22; border-radius: 8px; animation: total-rise .4s ease-out both; }
+  .after { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px 10px; min-width: 0; }
+  .result-total { flex: none; text-align: center; font: 900 clamp(18px, 3cqh, 28px) var(--font-display); line-height: 1.1; padding: 4px 10px; color: #ffe0a2; background: #082a22; border-radius: 8px; animation: total-rise .4s ease-out both; }
   .result-total.loss { color: #d8d9e2; }
   @keyframes total-rise { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .result-total { animation: none; } }
@@ -131,4 +137,12 @@
   .f { display: flex; flex-direction: column; gap: 2px; font-size: .75rem; margin: 0; }
   .f input { min-height: 44px; }
   .wait { margin: 0; text-align: center; }
+  /* short landscape screens: the labels above the turn-time buttons and the stake box stay for screen readers only, so the deal row is one row */
+  @container stage (height <= 460px) {
+    .pt { gap: 4px; }
+    .turns legend, .f > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .f input { min-height: 44px; }
+    .deal { align-items: center; }
+    .deal button { min-height: 44px; padding-block: 6px; }
+  }
 </style>

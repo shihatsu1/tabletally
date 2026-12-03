@@ -206,4 +206,9 @@
     .done .reveal { grid-column: 2; grid-row: 1 / 3; }
     .done .pot strong { font-size: 1rem; }
   }
+  /* the smallest screens: pot and board sit at the top of the felt, clear of the action buttons that overlay its lower edge */
+  @container stage (height <= 360px) {
+    .felt:not(.done) { justify-content: flex-start; gap: 2px; padding-bottom: 62px; }
+    .felt:not(.done) .info .dim { display: none; }
+  }
 </style>

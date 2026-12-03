@@ -2,6 +2,15 @@
 
 All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets are the findings of the 2026-11-14 pre-release audit.
 
+## Layout fixes found on a real iPhone (unreleased, 2026-12-03)
+
+- **Fixed (my regression):** the cards played on the table were invisible in Pusoy Dos, because the dimmed previous-play wrapper collapsed the pile's height.
+- **Hand row** on short screens is 27% of the screen height (Tong-its keeps 36%, because its hand cards must stay at least 30% of the height); the rail no longer prints the table name under the action buttons; the status pill is solid, one line and clamps long text instead of wrapping into a column.
+- **Pusoy:** the long "back must be at least as strong..." warning is now one short line (the full text is a tooltip).
+- **Result screens:** the points total and quick phrases share one row and the Deal row is a single row, so results, reveal rows and cards have about 55 px more height; screen-reader labels stay.
+- **Poker:** on the smallest screens the pot and board sit clear of the action buttons.
+- **New `tools/scenes.mjs`:** plays real situations (a trick with cards on the table, hints, result, reveal, showdown) on touch devices at six sizes, with notch insets, waiting for animations to settle, and flags overlaps, clipped text and invisible played cards. The visual kit now emulates touch for portrait sizes.
+
 ## Points history, card proportions and rule options (unreleased, 2026-12-03)
 
 - **Points breakdown for every round, in every game.** Each game explains how a round scored (the rules in force, then each step with who gained and lost). The room sends it only when its steps add up exactly to the recorded result; History shows it, and a **Points** button in the play header opens it from the hand for everyone, in English and Filipino. Tests prove the steps sum to the score for every scoring system.

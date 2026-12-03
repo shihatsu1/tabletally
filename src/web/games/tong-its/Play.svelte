@@ -188,7 +188,7 @@
       <button type="button" class="ghost" onclick={() => (pileOpen = false)}>{t('room.closeMenu')}</button>
     </div>
   {/if}
-  <Table {room} finished={view.done} straightHand>
+  <Table {room} finished={view.done} straightHand handRow={36}>
   {#snippet plaque()}
   <div class="status" class:yourturn={myTurn} aria-live="polite">
     {#if pot}

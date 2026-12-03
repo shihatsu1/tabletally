@@ -21,8 +21,10 @@
     finished?: boolean;
     expandedHand?: boolean;
     straightHand?: boolean;
+    /** How much of the stage height the hand row gets on short screens, in cqh. Tong-its keeps its cards tall (30% of the height). */
+    handRow?: number;
   }
-  let { room, plaque, centre, children, left, top, right, yours, actions, tools, hand, finished = false, expandedHand = false, straightHand = false }: Props = $props();
+  let { room, plaque, centre, children, left, top, right, yours, actions, tools, hand, finished = false, expandedHand = false, straightHand = false, handRow = 27 }: Props = $props();
   const youId = $derived(session.you?.playerId ?? null);
   /** PlayTable offers its "Last hand" button here, so it sits beside the status instead of on top of a seat. */
   const lastHand = getContext<{ button: Snippet | null } | undefined>('tt-last-hand');
@@ -32,7 +34,7 @@
 {#snippet seats(edge: SeatEdge)}
   {#each placements.filter(p => p.edge === edge) as p (p.id)}<SeatAvatar {room} {youId} playerId={p.id} />{/each}
 {/snippet}
-<div class="table" class:finished class:straight={straightHand} class:expanded={expandedHand} class:topOccupied={placements.some(p => p.edge === 'top')}>
+<div class="table" style="--hand-row: {handRow}cqh" class:finished class:straight={straightHand} class:expanded={expandedHand} class:topOccupied={placements.some(p => p.edge === 'top')}>
   <div class="rail" aria-hidden="true"><span>{room.name}</span></div>
   <div class="plaque">{@render plaque?.()}<TurnClock />{#if lastHand?.button}{@render lastHand.button()}{/if}</div>
   <div class="edge top">{#if top}{@render top()}{:else}{@render seats('top')}{/if}</div>
@@ -54,7 +56,8 @@
   .rail { position: absolute; z-index: -1; inset: 54px 0 calc(29cqh + 8px); border-radius: 26% 26% 17% 17% / 15% 15% 20% 20%; border: 12px solid var(--brass-deep); border-bottom-width: 20px; box-shadow: inset 0 0 0 2px var(--brass), 0 5px 0 var(--felt-950), 0 7px 8px #0006;
     background: linear-gradient(to top, #06241c99 0 28%, transparent 28%), repeating-linear-gradient(12deg, #f1ead805 0 1px, transparent 1px 4px), radial-gradient(ellipse at 50% 25%, var(--felt-600), var(--felt-800)); }
   .rail::before { content: ''; position: absolute; inset: -12px -12px -20px; border: 2px solid var(--brass); border-radius: inherit; pointer-events: none; }
-  .rail span { position: absolute; bottom: -18px; left: 32%; right: 32%; text-align: center; font-family: var(--font-display); font-size: 11px; color: var(--cream); opacity: .65; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-shadow: 0 1px var(--felt-950); }
+  /* the table name is in the header; written on the rail it ran under the action buttons */
+  .rail span { display: none; }
   .plaque { grid-column: 1 / -1; grid-row: 1; min-width: 0; position: relative; z-index: 4; }
   .edge { min-width: 0; display: flex; gap: 5px; z-index: 2; align-items: center; }
   .top { grid-column: 2; grid-row: 2; justify-content: center; }
@@ -78,8 +81,13 @@
   /* the pill is dark in both themes, so its text must be light in both */
   .plaque :global(.status) { border-radius: 999px; max-width: 100%; background: var(--felt-900); color: var(--cream); }
   .plaque :global(.status strong), .plaque :global(.status button) { color: var(--brass-soft); }
+  /* your turn: a solid pill, so the gold text is never read through the rail behind it, and on one line */
+  .plaque :global(.status.mine) { background: color-mix(in srgb, var(--brass) 20%, var(--felt-900)); border-color: var(--brass); }
+  .plaque :global(.status strong) { font-size: .82em; line-height: 1; }
+  .plaque :global(.status) { padding-inline: 6px; gap: 2px; }
   /* on small phones the message wraps to two lines instead of being cut off */
-  .plaque :global(.status .msg) { white-space: normal; overflow: visible; line-height: 1.15; font-size: .76rem; }
+  .plaque :global(.status .msg) { white-space: normal; overflow: hidden; line-height: 1.15; font-size: .76rem; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+  @container stage (height <= 360px) { .plaque :global(.status .msg) { font-size: .66rem; line-height: 1.05; -webkit-line-clamp: 3; line-clamp: 3; } }
   .straight { grid-template-rows: 44px 0 minmax(0, 1fr) auto minmax(100px, 29cqh); }
   .straight { padding-bottom: 4px; }
   .straight .edge :global(.seat) { min-height: 44px; padding-block: 1px; }
@@ -100,9 +108,9 @@
   .finished .centre { grid-column: 1 / -1; grid-row: 3 / 5; padding-inline: 8px; }
   .finished .left, .finished .right { grid-row: 2; flex-direction: row; }
   @container stage (height <= 460px) {
-    .table { grid-template-columns: minmax(105px, 18%) minmax(0, 1fr) minmax(105px, 18%); grid-template-rows: 44px 0 minmax(0, 1fr) auto minmax(110px, 36cqh); gap: 2px 6px; }
-    .straight { grid-template-rows: 44px 0 minmax(0, 1fr) auto minmax(110px, 36cqh); }
-    .rail { bottom: calc(36cqh + 8px); }
+    .table { grid-template-columns: minmax(105px, 18%) minmax(0, 1fr) minmax(105px, 18%); grid-template-rows: 44px 0 minmax(0, 1fr) auto minmax(96px, var(--hand-row)); gap: 2px 6px; }
+    .straight { grid-template-rows: 44px 0 minmax(0, 1fr) auto minmax(96px, var(--hand-row)); }
+    .rail { bottom: calc(var(--hand-row) + 8px); }
     .top { grid-row: 3; align-self: start; position: absolute; top: -4px; left: 28%; right: 28%; }
     .topOccupied .centre { padding-top: 50px; }
     .expanded { grid-template-rows: 44px 0 minmax(0, 1fr) auto 54px; }

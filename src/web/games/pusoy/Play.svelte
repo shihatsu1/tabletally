@@ -153,7 +153,7 @@
         {@render help(false)}
         {#if settled}<p class="dim small">{view.myNatural ? t('pusoy.play.declared', { name: t(`pusoy.n.${view.myNatural}`) }) : t('pusoy.play.setDone')}</p>{/if}
         {#if waiting.length > 0}<p class="dim small">{t('pusoy.play.waiting', { names: waiting.map(nameOf).join(', ') })}</p>{/if}
-        {#if touched && problem === 'order' && !settled}<p class="hint" role="alert">{t('pusoy.play.order')}</p>{/if}
+        {#if touched && problem === 'order' && !settled}<p class="hint" role="alert" title={t('pusoy.play.order')}>{t('pusoy.play.orderShort')}</p>{/if}
       </div>
     {/snippet}
     {#snippet centre()}
@@ -226,7 +226,7 @@
   .nat-btn { width: 100%; }
   .acts { flex: none; display: grid; grid-template-columns: 44px 1fr 1fr; gap: 8px; align-items: center; }
   .acts button { min-height: 44px; padding: 6px 8px; line-height: 1.15; }
-  .hint { margin: 0; color: #ffb79e; font-size: .8rem; text-align: center; }
+  .hint { margin: 0; color: #ffb79e; font-size: .8rem; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .small { margin: 0; font-size: .78rem; text-align: center; }
   .legend { padding-right: 44px; text-align: left; }
   .reveal { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow: hidden; }

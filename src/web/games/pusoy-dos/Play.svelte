@@ -152,9 +152,11 @@
   .pile { position: relative; width: 70%; flex: 1 1 0; min-height: 48px; }
   .pile > :global(.fan) { position: absolute; inset: 0; min-height: 0; }
   .hand { flex: 1 1 0; min-height: 120px; max-height: 340px; }
-  .stack { position: relative; }
-  .prev { position: absolute; inset: 0; transform: translate(-16px, -8px); opacity: .45; filter: grayscale(.6); pointer-events: none; z-index: 0; }
-  .stack .pile { position: relative; z-index: 1; }
+  /* the stack takes the pile's place in the flow; the pile and the dimmed previous play both fill it */
+  .stack { position: relative; width: 70%; flex: 1 1 0; min-height: 48px; }
+  .stack .pile { position: absolute; inset: 0; width: auto; min-height: 0; z-index: 1; }
+  .prev { position: absolute; inset: 0; transform: translate(-16px, 0); opacity: .45; filter: grayscale(.6); pointer-events: none; z-index: 0; }
+  .prev > :global(.fan) { position: absolute; inset: 0; min-height: 0; }
   .hints { justify-content: center; gap: 6px; flex-wrap: wrap; }
   .hint { min-height: 44px; }
   .by { font-size: .8rem; color: var(--text-dim); }
