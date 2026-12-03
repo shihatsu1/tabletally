@@ -9,6 +9,7 @@ All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets ar
 - **Pusoy Dos:** host option for the international suit order (diamonds, clubs, hearts, spades); the Philippine order stays the default. Optional hint chips (the weakest legal play of each kind, one tap to select).
 - **Pusoy:** live check/cross on each row while arranging; the points system can be picked as 1/2 or 1-6.
 - **Card sizes** now follow the screen: a hand card is about 0.22 of the stage height tall (at our card shape 0.151 wide), table cards about 0.65 of that, melds and results about 0.53, never below the old minimums and never wider than the screen allows (`CARD_SHARE`, `stageBasis` in `card-layout.ts`).
+- **Poker:** optional Fold/Check pre-action toggle while waiting (checks if free, otherwise folds when your turn comes). **Pusoy Dos:** the play before the current one stays dimmed behind it until the trick ends. The turn clock shows its number only in the last 10 seconds.
 - **Motion** matched to measured values: deal flight 450 ms, draw 650 ms, discard and play 260 ms, a played card swells to 1.25x half-way.
 
 ## Landscape card table (unreleased, 2026-12-01)

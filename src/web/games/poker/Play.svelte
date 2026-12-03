@@ -24,6 +24,17 @@
   const myTurn = $derived(me !== null && view.toAct === me && !view.done);
   const mySeat = $derived(me ? view.seat[me] : undefined);
 
+  // Pre-action: tick Fold/Check while waiting; on your turn it checks if that is free, otherwise folds.
+  let pre = $state(false);
+  const canPre = $derived(me !== null && !myTurn && !view.done && !!mySeat && !mySeat.folded && !mySeat.allIn);
+  $effect(() => {
+    if (view.done || mySeat?.folded) { pre = false; return; }
+    if (myTurn && pre) {
+      pre = false;
+      onmove(view.toCall === 0 ? { t: 'check' } : { t: 'fold' });
+    }
+  });
+
   let raiseOpen = $state(false);
   let amount = $state(0);
   // A new turn or street starts with the raise panel closed and the slider at the smallest raise.
@@ -107,6 +118,9 @@
   {/snippet}
   {#snippet actions()}
   {#if me !== null}
+    {#if canPre}
+      <div class="row"><button type="button" class="ghost" aria-pressed={pre} onclick={() => (pre = !pre)}>{t('poker.preFoldCheck')}</button></div>
+    {/if}
     {#if myTurn}
       {#if raiseOpen && bounds}
         <div class="raise">

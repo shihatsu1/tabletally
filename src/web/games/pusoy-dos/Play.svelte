@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Table from '../../components/Table.svelte';
   import type { PdMove, PdView } from '../../../games/pusoy-dos/engine';
   import { classify, legalPlays, playProblem } from '../../../games/pusoy-dos/engine';
@@ -18,6 +19,17 @@
   let { view, nameOf, onmove, room }: Props = $props();
 
   let picked = $state<number[]>([]);
+  // The play before the current one stays visible, dimmed, behind it until the trick ends.
+  let prev = $state<number[]>([]);
+  let seenLead: number[] | null = null;
+  $effect(() => {
+    const cur = view.lead?.cards ?? null;
+    untrack(() => {
+      if (cur === null) prev = [];
+      else if (seenLead !== null && seenLead.join() !== cur.join()) prev = seenLead;
+      seenLead = cur;
+    });
+  });
   // Drop any selection that is no longer in the hand (after a play or a new deal).
   $effect(() => {
     const have = new Set(view.hand);
@@ -85,7 +97,10 @@
   <div class="mat" aria-label={t('play.table')}>
     {#if view.lead}
       <span class="by">{nameOf(view.lead.by)} · {t(`play.kind.${leadKind ?? 'single'}`)}</span>
-      <div class="pile"><CardFan cards={view.lead.cards} cardRole="table" maxW={110} label={t('play.table')} /></div>
+      <div class="stack">
+        {#if prev.length > 0}<div class="prev" aria-hidden="true"><CardFan cards={prev} cardRole="table" maxW={110} label={t('play.table')} /></div>{/if}
+        <div class="pile"><CardFan cards={view.lead.cards} cardRole="table" maxW={110} label={t('play.table')} /></div>
+      </div>
       {#if passedNames}<span class="dim small">{t('play.passed')}: {passedNames}</span>{/if}
     {:else}
       <span class="dim">{t('play.nothing')}</span>
@@ -137,6 +152,9 @@
   .pile { position: relative; width: 70%; flex: 1 1 0; min-height: 48px; }
   .pile > :global(.fan) { position: absolute; inset: 0; min-height: 0; }
   .hand { flex: 1 1 0; min-height: 120px; max-height: 340px; }
+  .stack { position: relative; }
+  .prev { position: absolute; inset: 0; transform: translate(-16px, -8px); opacity: .45; filter: grayscale(.6); pointer-events: none; z-index: 0; }
+  .stack .pile { position: relative; z-index: 1; }
   .hints { justify-content: center; gap: 6px; flex-wrap: wrap; }
   .hint { min-height: 44px; }
   .by { font-size: .8rem; color: var(--text-dim); }

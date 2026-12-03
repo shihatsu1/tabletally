@@ -24,7 +24,7 @@
     <circle class="track" cx="32" cy="32" r="29" />
     <circle class="drain" cx="32" cy="32" r="29" pathLength="100" stroke-dasharray="100" stroke-dashoffset={100 * (1 - fraction)} />
   </svg>
-  {#if remaining !== null}<span class="secs" aria-hidden="true">{Math.ceil(remaining / 1000)}</span>{:else if label}<span class="doing">{label}</span>{/if}
+  {#if remaining !== null && remaining <= 10_000}<span class="secs" aria-hidden="true">{Math.ceil(remaining / 1000)}</span>{:else if remaining === null && label}<span class="doing">{label}</span>{/if}
   {#if remaining !== null}<span class="sr-only" role="timer">{t('play.timeLeft', { t: `${Math.ceil(remaining / 1000)}s` })}</span>{/if}
   {#key deadline}{#if deadline !== null}<span class="spark a" aria-hidden="true">✦</span><span class="spark b" aria-hidden="true">✦</span>{/if}{/key}
 </div>
