@@ -1,5 +1,5 @@
 import { MAX_AMOUNT } from '../../core/integer';
-import type { GameModule, Net } from '../../core/game';
+import type { ExplainItem, ExplainLine, Explanation, GameModule, Net } from '../../core/game';
 import { isInt, isRecord } from '../../core/check';
 
 /**
@@ -148,5 +148,26 @@ export const tongIts: GameModule<TongItsSetup, TongItsInput> = {
       net[id] = (net[id] as number) + 0;
     }
     return net as Net;
+  },
+  explain(setup, players, input): Explanation {
+    const winner = input.winner;
+    const losers = players.filter((p) => p !== winner);
+    const rules: ExplainItem[] = [{ key: 'ex.ti.rule', params: { stake: input.stake } }];
+    const lines: ExplainLine[] = [];
+    // Each step is a payment every affected loser makes to the winner; the steps add up to `score`.
+    const step = (item: ExplainItem, payers: readonly string[], chips: number): void => {
+      if (chips <= 0 || payers.length === 0) return;
+      const net: Record<string, number> = { [winner]: payers.length * chips * input.stake };
+      for (const id of payers) net[id] = 0 - chips * input.stake;
+      lines.push({ ...item, params: { ...item.params, chips, stake: input.stake, each: chips * input.stake }, net });
+    };
+    step({ key: `ex.ti.base.${input.ending}` }, losers, baseChips(setup, input.ending));
+    step({ key: 'ex.ti.aces', params: { count: input.aces ?? 0 } }, losers, (input.aces ?? 0) * setup.aceChips);
+    step({ key: 'ex.ti.secrets', params: { count: input.secrets ?? 0 } }, losers, (input.secrets ?? 0) * setup.secretChips);
+    step({ key: 'ex.ti.longRuns', params: { count: input.longRuns ?? 0 } }, losers, (input.longRuns ?? 0) * setup.longRunChips);
+    step({ key: 'ex.ti.sagasa', params: { count: input.sagasa ?? 0 } }, losers, (input.sagasa ?? 0) * setup.sagasaChips);
+    step({ key: 'ex.ti.pot', params: { deals: input.potDeals ?? 0 } }, losers, (input.potDeals ?? 0) * setup.potAnte);
+    step({ key: 'ex.ti.burned' }, losers.filter((id) => input.burned?.includes(id)), setup.burnedChips);
+    return { rules, lines };
   },
 };

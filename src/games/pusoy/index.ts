@@ -1,5 +1,5 @@
 import { MAX_AMOUNT } from '../../core/integer';
-import type { GameModule, Net } from '../../core/game';
+import type { ExplainItem, ExplainLine, Explanation, GameModule, Net } from '../../core/game';
 import { has, isInt, isRecord } from '../../core/check';
 
 /**
@@ -370,5 +370,24 @@ export const pusoy: GameModule<PusoySetup, PusoyInput> = {
         return [id, v + 0]; // a stray -0 becomes 0
       }),
     ) as Net;
+  },
+  explain(setup, players, input): Explanation {
+    const { pairs, fouls } = analyze(setup, players, input);
+    const system = setup.system === 'fixed' ? 'ex.pu.rule.fixed' : setup.system === '1-6' ? 'ex.pu.rule.16' : setup.system === '2-4' ? 'ex.pu.rule.24' : 'ex.pu.rule.custom';
+    const rules: ExplainItem[] = [{ key: system, params: { stake: input.stake, majority: setup.majorityBonus, scoop: setup.scoopBonus } }];
+    if (setup.royalties) rules.push({ key: 'ex.pu.rule.royalties', params: { mode: setup.royaltyMode === 'all' ? 1 : 0 } });
+    if (fouls.length > 0) rules.push({ key: setup.foul === 'flat' ? 'ex.pu.rule.foulFlat' : 'ex.pu.rule.foulScoop', params: { units: setup.foulFlat } });
+    const lines: ExplainLine[] = [];
+    for (const [pair, r] of Object.entries(pairs)) {
+      const [a, b] = pair.split('|') as [string, string];
+      const how = r.how === 'rows' ? 'rows' : r.how === 'foul' ? 'foul' : r.how === 'natural' ? 'natural' : 'bothFouled';
+      const amount = r.units * input.stake;
+      lines.push({
+        key: `ex.pu.pair.${how}`,
+        params: { aId: a, bId: b, front: r.rows[0], middle: r.rows[1], back: r.rows[2], units: r.units, amount },
+        net: { [a]: amount, [b]: 0 - amount },
+      });
+    }
+    return { rules, lines };
   },
 };

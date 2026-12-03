@@ -1,5 +1,5 @@
 import { MAX_AMOUNT, convertZeroSum } from '../../core/integer';
-import type { GameModule, Net } from '../../core/game';
+import type { ExplainLine, Explanation, GameModule, Net } from '../../core/game';
 import { has, isInt, isRecord } from '../../core/check';
 
 /**
@@ -163,5 +163,19 @@ export const poker: GameModule<PokerSetup, PokerInput> = {
     const units = now.map((u, i) => u - (was[i] as number));
     // Object.fromEntries defines own properties, so even an id such as "__proto__" keeps its amount.
     return Object.fromEntries(players.map((id, i) => [id, (units[i] as number) + 0])) as Net;
+  },
+  explain(setup, players, input): Explanation {
+    const a = analyze(players, input);
+    const delta = poker.score(setup, players, input);
+    const rules = [
+      { key: 'ex.pk.rule.ratio', params: { chips: setup.chips, units: setup.moneyUnits } },
+      { key: 'ex.pk.rule.session' },
+    ];
+    const lines: ExplainLine[] = players.map((id) => ({
+      key: 'ex.pk.net',
+      params: { playerId: id, put: a.put[id] as number, out: (input.cashOuts[id] as number) ?? 0, chips: a.netChips[id] as number, amount: delta[id] as number },
+      net: { [id]: delta[id] as number },
+    }));
+    return { rules, lines };
   },
 };

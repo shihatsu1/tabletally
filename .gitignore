@@ -14,3 +14,8 @@ assets/generated/concepts/*.png
 # Playwright output
 test-results/
 playwright-report/
+# Local commercial-game references and extracted frames
+/ScreenRecording_*.mp4
+/IMG_0127.PNG
+/IMG_0128.PNG
+/.reference-review/

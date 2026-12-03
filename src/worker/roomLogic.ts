@@ -1,3 +1,4 @@
+import type { Explanation, GameModule } from '../core/game';
 import { LedgerError, replay, type LedgerEvent } from '../core/ledger';
 import { BOT_LEVELS, type BotLevel } from '../core/play';
 import { mixSeed, type Rng } from '../core/rng';
@@ -364,6 +365,22 @@ export function applyMessage(
   }
 }
 
+/** The points breakdown of one round, kept only if its steps add up to the recorded result for every player. */
+export function explained(s: RoomState, input: unknown, delta: Readonly<Record<string, number>>): { explain?: Explanation } {
+  try {
+    const game = getGame(s.gameId) as GameModule<unknown, unknown> | undefined;
+    const explain = game?.explain;
+    if (!game || !explain) return {};
+    const ids = s.players.map((p) => p.id);
+    const ex = explain.call(game, s.setup, ids, input);
+    const sum: Record<string, number> = Object.fromEntries(ids.map((id) => [id, 0]));
+    for (const line of ex.lines) for (const [id, v] of Object.entries(line.net)) sum[id] = (sum[id] ?? 0) + (v as number);
+    return ids.every((id) => (sum[id] ?? 0) === (delta[id] ?? 0)) ? { explain: ex } : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Everything a phone needs to draw the table. Never includes token hashes. */
 export function buildView(s: RoomState, connected: ReadonlySet<string>): RoomView {
   const ledger = replayState(s, s.events);
@@ -380,7 +397,7 @@ export function buildView(s: RoomState, connected: ReadonlySet<string>): RoomVie
       ...(p.bot ? { bot: p.bot } : {}),
       connected: p.bot ? true : connected.has(p.id),
     })),
-    rounds: ledger.rounds.map((r) => ({ id: r.id, input: r.input, delta: { ...r.delta }, edited: r.edited })),
+    rounds: ledger.rounds.map((r) => ({ id: r.id, input: r.input, delta: { ...r.delta }, edited: r.edited, ...explained(s, r.input, r.delta) })),
     totals: ledger.totals,
     history: ledger.history,
     expiresAt: expiresAt(s),

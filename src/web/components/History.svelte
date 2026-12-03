@@ -2,7 +2,8 @@
   import { tick } from 'svelte';
   import type { RoomView } from '../../shared/protocol';
   import { gameUis } from '../games';
-  import { fmt } from '../lib/format';
+  import type { ExplainItem } from '../../core/game';
+  import { fmt, plain } from '../lib/format';
   import { t } from '../lib/i18n.svelte';
   import { send, session } from '../lib/session.svelte';
 
@@ -16,6 +17,22 @@
   const gameUi = $derived(gameUis[room.gameId]);
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? id;
   const live = $derived(session.status === 'live');
+
+  /** Fill an explanation line in: ids become names, amounts get separators (and a sign where a gain or loss is meant). */
+  function words(item: ExplainItem): string {
+    const signed = item.key.startsWith('ex.pu.pair') || item.key.startsWith('ex.pk.net');
+    const vars: Record<string, string | number> = {};
+    for (const [k, v] of Object.entries(item.params ?? {})) {
+      if (k.endsWith('Id') && typeof v === 'string') vars[k.slice(0, -2)] = nameOf(v);
+      else if (typeof v === 'number' && ['amount', 'each', 'stake', 'units', 'chips', 'total'].includes(k)) vars[k] = signed && ['amount', 'units', 'chips'].includes(k) ? fmt(v) : plain(v);
+      else vars[k] = v;
+    }
+    return t(item.key, vars);
+  }
+  const rowMarks = (item: ExplainItem) =>
+    item.key === 'ex.pu.pair.rows'
+      ? (['front', 'middle', 'back'] as const).map((row) => ({ row, v: Number(item.params?.[row] ?? 0) }))
+      : [];
 
   let open = $state<string | null>(null);
   let confirming = $state(false);
@@ -66,6 +83,30 @@
                   <li><span class="grow">{p.name}</span><span class="num" class:pos={v > 0} class:neg={v < 0}>{fmt(v)}</span></li>
                 {/each}
               </ul>
+
+              <p class="dim sub how">{t('room.pointsHow')}</p>
+              {#if r.explain}
+                <ul class="rules" aria-label={t('room.pointsRules')}>
+                  {#each r.explain.rules as rule, k (k)}<li class="rule">{words(rule)}</li>{/each}
+                </ul>
+                <ol class="steps">
+                  {#each r.explain.lines as line, k (k)}
+                    <li class="step">
+                      <span class="grow">{words(line)}</span>
+                      {#each rowMarks(line) as m (m.row)}
+                        <span class="mark" class:pos={m.v > 0} class:neg={m.v < 0}><span class="dim">{t(`pusoy.play.row.${m.row}`)}</span> <span aria-hidden="true">{m.v > 0 ? '✓' : m.v < 0 ? '✗' : '='}</span><span class="sr">{m.v > 0 ? '+' : m.v < 0 ? '−' : '0'}</span></span>
+                      {/each}
+                      <span class="nets">
+                        {#each Object.entries(line.net).filter(([, v]) => v !== 0) as [id, v] (id)}
+                          <span class="net" class:pos={v > 0} class:neg={v < 0}>{nameOf(id)} {fmt(v)}</span>
+                        {/each}
+                      </span>
+                    </li>
+                  {/each}
+                </ol>
+              {:else}
+                <p class="dim">{t('room.pointsNone')}</p>
+              {/if}
             </div>
           {/if}
         </li>
@@ -101,6 +142,14 @@
   .detail .sub { margin: 0 0 6px; font-size: .85rem; }
   .detail ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
   .detail li { display: flex; gap: 10px; }
+  .how { margin-top: 14px; }
+  .rules { margin: 0 0 8px; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .rule { font-size: .9rem; color: var(--text-dim, inherit); padding-left: 10px; border-left: 3px solid var(--brass); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .step { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--line) 35%, transparent); }
+  .nets { display: flex; flex-wrap: wrap; gap: 2px 10px; flex-basis: 100%; font-variant-numeric: tabular-nums; }
+  .net, .mark { font-size: .85rem; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .confirm-shade { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: #0009; }
   .confirm { max-width: min(360px, calc(100cqw - 32px)); border: 1px solid var(--brass); border-radius: var(--radius); background: var(--bg-raised); color: var(--text); padding: 18px; }
   .confirm h2 { margin-top: 0; }

@@ -129,6 +129,9 @@
       <History {room} canVoid={isHost && !linked && !handRunning} />
       {@render keepCard()}
     {/snippet}
+    {#snippet points()}
+      <History {room} canVoid={false} />
+    {/snippet}
   </PlayScreen>
 {:else}
   <div class="waiting">

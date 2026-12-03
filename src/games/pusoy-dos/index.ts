@@ -1,5 +1,5 @@
 import { MAX_AMOUNT } from '../../core/integer';
-import type { GameModule, Net } from '../../core/game';
+import { payLine, type ExplainItem, type ExplainLine, type Explanation, type GameModule, type Net } from '../../core/game';
 import { has, isInt, isRecord } from '../../core/check';
 
 /**
@@ -248,5 +248,56 @@ export const pusoyDos: GameModule<PusoyDosSetup, PusoyDosInput> = {
       net[id] = (net[id] as number) + 0; // turns a stray -0 into 0
     }
     return net as Net;
+  },
+  explain(setup, players, input): Explanation {
+    const n = players.length;
+    const mult = deuceMultiplier(setup.deuce, input.deuces ?? 0);
+    const unit = input.stake * mult;
+    const rules: ExplainItem[] = [];
+    const lines: ExplainLine[] = [];
+    if ((input.deuces ?? 0) > 0 && mult > 1) rules.push({ key: 'ex.pd.rule.deuce', params: { deuces: input.deuces ?? 0, mult } });
+
+    if (setup.scoring === 'placement') {
+      const order = input.order ?? [];
+      const points = setup.placementPoints;
+      const total = points.reduce((a, b) => a + b, 0);
+      rules.unshift({ key: 'ex.pd.rule.placement', params: { stake: input.stake, points: points.join(' / ') } });
+      players.forEach((id) => {
+        const place = order.indexOf(id);
+        const p = points[place] ?? 0;
+        lines.push({ key: 'ex.pd.placement', params: { playerId: id, place: place + 1, points: p, average: total / n, stake: input.stake }, net: { [id]: input.stake * (n * p - total) } });
+      });
+      return { rules, lines };
+    }
+    const winner = input.winner as string;
+    const losers = players.filter((id) => id !== winner);
+    if (setup.scoring === 'winner-take-all') {
+      rules.unshift({ key: 'ex.pd.rule.wta', params: { stake: input.stake } });
+      for (const id of losers) lines.push(payLine({ key: 'ex.pd.pays', params: { loserId: id, winnerId: winner, amount: unit } }, id, winner, unit));
+      return { rules, lines };
+    }
+    const left = input.cardsLeft ?? {};
+    if (setup.scoringVersion === 2) {
+      rules.unshift({ key: 'ex.pd.rule.cardsLeft', params: { stake: input.stake } });
+      for (const id of losers) {
+        const pts = 1 + (left[id] ?? 0);
+        lines.push(payLine({ key: 'ex.pd.cardsLeft', params: { loserId: id, winnerId: winner, left: left[id] ?? 0, points: pts, amount: unit * pts } }, id, winner, unit * pts));
+      }
+      return { rules, lines };
+    }
+    // Older tables: tiered penalties, collected by the winner only or settled pair by pair.
+    rules.unshift({ key: 'ex.pd.rule.tiers', params: { stake: input.stake } });
+    const s: Record<string, number> = {};
+    let sum = 0;
+    for (const id of players) {
+      s[id] = id === winner ? 0 : penalty(setup.tiers, left[id] ?? 0, setup.startingHand);
+      sum += s[id] as number;
+    }
+    if (setup.settlement === 'pairwise') {
+      for (const id of players) lines.push({ key: 'ex.pd.pairwise', params: { playerId: id, points: s[id] as number, total: sum, unit }, net: { [id]: unit * (sum - n * (s[id] as number)) } });
+    } else {
+      for (const id of losers) lines.push(payLine({ key: 'ex.pd.penalty', params: { loserId: id, winnerId: winner, left: left[id] ?? 0, points: s[id] as number, amount: unit * (s[id] as number) } }, id, winner, unit * (s[id] as number)));
+    }
+    return { rules, lines };
   },
 };

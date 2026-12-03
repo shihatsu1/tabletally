@@ -15,13 +15,18 @@
     isHost: boolean;
     /** Everything that is not the hand itself: history, options, rules, keep-alive. Lives behind the menu. */
     menu: Snippet;
+    /** The points history alone, one tap from the header so anyone can look back at any time. */
+    points?: Snippet;
   }
-  let { room, isHost, menu }: Props = $props();
+  let { room, isHost, menu, points }: Props = $props();
 
   let menuOpen = $state(false);
+  let sheetKind = $state<'menu' | 'points'>('menu');
   let menuBtn = $state<HTMLButtonElement | undefined>();
+  let pointsBtn = $state<HTMLButtonElement | undefined>();
   let closeBtn = $state<HTMLButtonElement | undefined>();
-  async function openMenu() {
+  async function openMenu(kind: 'menu' | 'points' = 'menu') {
+    sheetKind = kind;
     menuOpen = true;
     await tick();
     closeBtn?.focus();
@@ -29,7 +34,7 @@
   async function closeMenu() {
     menuOpen = false;
     await tick(); // let the background become interactive again before moving focus back
-    menuBtn?.focus();
+    (sheetKind === 'points' ? pointsBtn : menuBtn)?.focus();
   }
   let reactOpen = $state(false);
   const youId = $derived(session.you?.playerId ?? null);
@@ -83,7 +88,8 @@
     <h1 class="title"><strong>{room.name}</strong> <small class="dim"><span class="gname">{t(`game.${room.gameId}`)}</span> · <span class="code">{room.code}</span></small></h1>
     <span class="status" class:live role="status" aria-label={t(`room.status.${live ? 'live' : 'reconnecting'}`)}>{#if !live}{t('room.status.reconnecting')}{/if}</span>
     {#if youId}<VoiceButton /><button type="button" class="ghost icon" aria-label={t('react.open')} aria-expanded={reactOpen} onclick={() => (reactOpen = !reactOpen)}><Icon name="smile" /></button>{/if}
-    <button type="button" class="ghost icon" aria-label={t('room.menu')} bind:this={menuBtn} onclick={openMenu}><Icon name="menu" /></button>
+    {#if points}<button type="button" class="ghost pts" bind:this={pointsBtn} onclick={() => openMenu('points')}>{t('room.pointsOpen')}{#if room.rounds.length > 0} <span class="dim">· {room.rounds.length}</span>{/if}</button>{/if}
+    <button type="button" class="ghost icon" aria-label={t('room.menu')} bind:this={menuBtn} onclick={() => openMenu('menu')}><Icon name="menu" /></button>
   </header>
 
   {#if reactOpen && youId}<div class="react"><Reactions /></div>{/if}
@@ -94,12 +100,15 @@
   </div>
 
   {#if menuOpen}
-    <div class="sheet" role="dialog" aria-modal="true" aria-label={t('room.menu')}>
+    <div class="sheet" role="dialog" aria-modal="true" aria-label={t(sheetKind === 'points' ? 'room.pointsTitle' : 'room.menu')}>
       <div class="sheet-head">
-        <strong>{t('room.menu')}</strong>
+        <strong>{t(sheetKind === 'points' ? 'room.pointsTitle' : 'room.menu')}</strong>
         <button type="button" class="ghost" bind:this={closeBtn} onclick={closeMenu}>{t('room.closeMenu')}</button>
       </div>
       <div class="sheet-body">
+        {#if sheetKind === 'points' && points}
+          {@render points()}
+        {:else}
         <section class="card">
           <div class="row">
             <button type="button" class="ghost grow" aria-pressed={voice.on} onclick={() => setVoice(!voice.on)}>{t('voice.setting')}: {t(voice.on ? 'nav.on' : 'nav.off')}</button>
@@ -127,6 +136,7 @@
           {/if}
         </section>
         {@render menu()}
+        {/if}
       </div>
     </div>
   {/if}
@@ -150,6 +160,7 @@
   .status { flex: none; font-size: .75rem; color: #ffb79e; white-space: nowrap; }
   .status::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--coral, #e4572e); margin-right: 4px; vertical-align: middle; }
   .status.live::before { background: var(--pos, #6fd49a); margin-right: 0; }
+  .pts { min-height: 44px; padding: 0 12px; border-radius: 12px; color: var(--accent); white-space: nowrap; }
   .icon { min-height: 44px; min-width: 44px; padding: 0; border-radius: 12px; display: inline-grid; place-items: center; color: var(--accent); }
   /* a pop-over under the header, so opening it never pushes the game down */
   .react { position: absolute; z-index: 8; top: calc(var(--safe-top) + 46px); left: 10px; right: 10px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg, #0b2f25); box-shadow: 0 8px 20px rgba(0,0,0,.45); }

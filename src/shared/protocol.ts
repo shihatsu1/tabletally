@@ -1,3 +1,4 @@
+import type { Explanation } from '../core/game';
 import { BOT_LEVELS, type BotLevel } from '../core/play';
 
 /** Wire format shared by the Worker and the browser. Everything is plain JSON. */
@@ -72,6 +73,8 @@ export interface PublicRound {
   input: unknown;
   delta: Record<string, number>;
   edited: boolean;
+  /** How the points came about (rules in force, then the steps). Absent if a game offers none or it would not add up. */
+  explain?: Explanation;
 }
 
 export interface PublicHistory {
