@@ -55,6 +55,17 @@ export function bestOf(cards: readonly Card[]): Strength {
   return best as Strength;
 }
 
+/** The five cards that make the best hand among 5 to 7 cards (the first of equal hands). */
+export function bestFive(cards: readonly Card[]): Card[] {
+  let best: { key: number; five: Card[] } | null = null;
+  for (const ix of combos(cards.length)) {
+    const five = ix.map((i) => cards[i] as Card);
+    const e = eval5(five);
+    if (best === null || e.key > best.key) best = { key: e.key, five };
+  }
+  return best ? best.five : [];
+}
+
 // ------------------------------------------------------------------ state
 
 export type Street = 'preflop' | 'flop' | 'turn' | 'river' | 'over';
@@ -139,6 +150,8 @@ export interface PkView {
   reveal?: { id: string; hole: Card[]; cat: number | null; showed: boolean }[];
   /** Players who reached a showdown but did not have to show (they lost and were not the last to bet or raise). */
   mucked?: string[];
+  /** At a showdown: the cards (hole and board) that make the winners' best hands, so the screen can outline them. */
+  best?: Card[];
   wins?: PkWin[];
 }
 
@@ -409,6 +422,10 @@ function viewFor(s: PkState, pid: string | null): PkView {
       });
     view.wins = s.wins;
     view.mucked = s.players.filter((id) => !(s.seats[id] as PkSeat).folded && !turnedUp.includes(id));
+    if (s.showdown.length > 1 && s.board.length === 5) {
+      const winners = s.wins.map((w) => w.id).filter((id) => turnedUp.includes(id));
+      view.best = [...new Set(winners.flatMap((id) => bestFive([...(s.seats[id] as PkSeat).hole, ...s.board])))];
+    }
   }
   return view;
 }

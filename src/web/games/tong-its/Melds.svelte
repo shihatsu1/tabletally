@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { TiMeldView } from '../../../games/tong-its/engine';
-  import { cardRow } from '../../lib/card-layout';
+  import { cardRow, stageBasis } from '../../lib/card-layout';
   import { orientation } from '../../lib/orientation.svelte';
   import { t } from '../../lib/i18n.svelte';
   import PlayingCard from '../../components/PlayingCard.svelte';
@@ -12,7 +12,7 @@
   const count = $derived(melds.reduce((n, m) => n + m.size, 0));
   // each meld keeps a visible gap from the next, so two of them never read as one long run
   const MELD_GAP = 14;
-  const row = $derived(cardRow(width - Math.max(0, melds.length - 1) * MELD_GAP, height, count, 110, orientation.height, 'result'));
+  const row = $derived(cardRow(width - Math.max(0, melds.length - 1) * MELD_GAP, height, count, 110, orientation.height, 'result', false, stageBasis(orientation)));
   const size = $derived(row.width);
 </script>
 <div class="owner-melds" bind:clientWidth={width} bind:clientHeight={height}>

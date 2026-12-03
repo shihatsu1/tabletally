@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { cardMinimum, cardRow } from '../src/web/lib/card-layout';
+import { CARD_RATIO, cardMinimum, cardRow, stageBasis } from '../src/web/lib/card-layout';
 import { selectHandCard, sortLooseCards } from '../src/web/lib/hand-selection';
 
 describe('readable card sizing', () => {
-  it.each([[320, 48, 36, 30], [820, 80, 64, 52]])('enforces the stage %i minimums in every state', (height, hand, table, result) => {
+  it.each([[320, 0.151 * 320, 36, 30], [375, 0.151 * 375, 36 + 28 * (55 / 500), 30 + 22 * (55 / 500)], [820, 0.151 * 820, 0.098 * 820, 0.08 * 820]])('enforces the stage %i minimums in every state', (height, hand, table, result) => {
     for (const [role, minimum] of [['hand', hand], ['table', table], ['result', result]] as const) {
-      expect(cardMinimum(height, role)).toBe(minimum);
+      expect(cardMinimum(height, role)).toBeCloseTo(minimum, 1);
       expect(cardRow(440, 8, 13, 20, height, role).width).toBeGreaterThanOrEqual(minimum);
     }
   });
@@ -16,9 +16,23 @@ describe('readable card sizing', () => {
     expect(row.width + (count - 1) * row.step).toBeLessThanOrEqual(540);
   });
   it('keeps tablet hands large and empty/single rows finite', () => {
-    expect(cardRow(900, 220, 13, 200, 820, 'hand').width).toBeGreaterThanOrEqual(80);
+    expect(cardRow(900, 220, 13, 200, 820, 'hand').width).toBeGreaterThanOrEqual(123);
+  });
+  it('sizes a hand card to about 0.22 of the stage height tall on every screen', () => {
+    for (const h of [320, 375, 430, 820]) expect((cardMinimum(h, 'hand') * CARD_RATIO) / h).toBeGreaterThanOrEqual(0.21);
     expect(cardRow(900, 220, 0, 200, 820, 'hand').step).toBe(0);
     expect(cardRow(900, 220, 1, 200, 820, 'hand').step).toBe(0);
+  });
+});
+
+describe('stage basis', () => {
+  it('is the stage height, except in a tall narrow window where it follows the width', () => {
+    expect(stageBasis({ width: 844, height: 390 })).toBe(390);
+    expect(stageBasis({ width: 1180, height: 820 })).toBeCloseTo(802.4, 1);
+    expect(stageBasis({ width: 390, height: 844 })).toBeCloseTo(265.2, 1);
+    // 13 cards still fit across a 390 px wide window
+    const w = cardMinimum(844, 'hand', stageBasis({ width: 390, height: 844 }));
+    expect(w + 12 * 24).toBeLessThanOrEqual(390);
   });
 });
 

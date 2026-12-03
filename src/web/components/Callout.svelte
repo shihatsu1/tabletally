@@ -5,7 +5,7 @@
   import { callouts, pushBanners, resetCallouts } from '../lib/banners.svelte';
   import { session, send } from '../lib/session.svelte';
   import { t } from '../lib/i18n.svelte';
-  import { cardMinimum } from '../lib/card-layout';
+  import { cardMinimum, stageBasis } from '../lib/card-layout';
   import { orientation } from '../lib/orientation.svelte';
   import PlayingCard from './PlayingCard.svelte';
 
@@ -105,10 +105,10 @@
   {/if}
   {#if medal}
     <section class="medal" aria-label={t('banner.tongits')}>
-      {#if lastCard !== null}<div class="last-card"><PlayingCard card={lastCard} size={cardMinimum(orientation.height, 'hand') * 1.5} /></div>{/if}
+      {#if lastCard !== null}<div class="last-card"><PlayingCard card={lastCard} size={cardMinimum(orientation.height, 'hand', stageBasis(orientation)) * 1.5} /></div>{/if}
       <span class="sunburst">★ {initials(medal)} ★</span>
       <strong>{t('banner.tongits')}</strong><span class="name-ribbon">{nameOf(medal)}</span>
-      <div class="winner-melds">{#each medalCards as card (card)}<PlayingCard {card} size={cardMinimum(orientation.height, 'result')} />{/each}</div>
+      <div class="winner-melds">{#each medalCards as card (card)}<PlayingCard {card} size={cardMinimum(orientation.height, 'result', stageBasis(orientation))} />{/each}</div>
     </section>
   {:else if callouts.result && !callouts.result.details}
     <section class="result" role="status">

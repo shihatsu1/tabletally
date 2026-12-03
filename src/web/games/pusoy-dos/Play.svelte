@@ -1,7 +1,8 @@
 <script lang="ts">
   import Table from '../../components/Table.svelte';
   import type { PdMove, PdView } from '../../../games/pusoy-dos/engine';
-  import { classify, playProblem } from '../../../games/pusoy-dos/engine';
+  import { classify, legalPlays, playProblem } from '../../../games/pusoy-dos/engine';
+  import { RANK_LABELS, rankOf } from '../../../games/cards';
   import { withSuitOrder } from '../../../games/pusoy-dos/hand';
   import { t } from '../../lib/i18n.svelte';
   import CardFan from '../../components/CardFan.svelte';
@@ -28,6 +29,25 @@
   const problem = $derived(chosen.length === 0 ? null : playProblem(view, chosen));
   const canPlay = $derived(mine && chosen.length > 0 && problem === null);
   const leadKind = $derived(view.lead ? withSuitOrder(view.suits, () => classify(view.lead!.cards))?.kind : null);
+
+  // Optional hints: the weakest legal play of each kind (up to three), one tap to select its cards.
+  let hintsOn = $state(false);
+  const hints = $derived.by(() => {
+    if (!hintsOn || !mine) return [];
+    return withSuitOrder(view.suits, () => {
+      const lead = view.lead ? classify(view.lead.cards) : null;
+      const seen = new Set<string>();
+      const out: { kind: string; cards: number[] }[] = [];
+      for (const p of [...legalPlays(view.hand, lead, view.mustInclude)].sort((a, b) => a.combo.rank - b.combo.rank)) {
+        if (seen.has(p.combo.kind)) continue;
+        seen.add(p.combo.kind);
+        out.push({ kind: p.combo.kind, cards: p.cards });
+        if (out.length === 3) break;
+      }
+      return out;
+    });
+  });
+  const hintText = (h: { kind: string; cards: number[] }): string => `${t(`play.kind.${h.kind}`)} ${h.cards.map((c) => RANK_LABELS[rankOf(c) - 1]).join(' ')}`;
 
   function toggle(c: number) {
     if (!mine) return;
@@ -88,7 +108,13 @@
   {/snippet}
   {#snippet actions()}
   {#if view.you !== null && !view.done}
+    {#if hintsOn && mine}
+      <div class="row hints" role="group" aria-label={t('play.hints')}>
+        {#each hints as h (h.kind)}<button type="button" class="ghost hint" onclick={() => (picked = [...h.cards])}>{hintText(h)}</button>{:else}<span class="dim small">{t('play.nothing')}</span>{/each}
+      </div>
+    {/if}
     <div class="row">
+      <button type="button" class="ghost" aria-pressed={hintsOn} onclick={() => (hintsOn = !hintsOn)}>{t('play.hints')}</button>
       <button type="button" class="go" disabled={!canPlay} onclick={play}>{t('play.playBtn')}</button>
       <button type="button" class="ghost clear" disabled={picked.length === 0} onclick={() => (picked = [])}>{t('play.clear')}</button>
       <button type="button" class="stop" disabled={!mine || view.lead === null} onclick={pass}>{t('play.passBtn')}</button>
@@ -111,6 +137,8 @@
   .pile { position: relative; width: 70%; flex: 1 1 0; min-height: 48px; }
   .pile > :global(.fan) { position: absolute; inset: 0; min-height: 0; }
   .hand { flex: 1 1 0; min-height: 120px; max-height: 340px; }
+  .hints { justify-content: center; gap: 6px; flex-wrap: wrap; }
+  .hint { min-height: 44px; }
   .by { font-size: .8rem; color: var(--text-dim); }
   .small { font-size: .75rem; }
   .reveal { display: flex; flex-direction: column; gap: 2px; }

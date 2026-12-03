@@ -1,6 +1,6 @@
 <script lang="ts">
   import Table from '../../components/Table.svelte';
-  import { cardMinimum } from '../../lib/card-layout';
+  import { cardMinimum, stageBasis } from '../../lib/card-layout';
   import { orientation } from '../../lib/orientation.svelte';
   import type { PkMove, PkView } from '../../../games/poker/engine';
   import { t } from '../../lib/i18n.svelte';
@@ -18,8 +18,8 @@
   let { view, nameOf, onmove, room }: Props = $props();
 
   const KINDS = ['high', 'pair', 'twoPair', 'trips', 'straight', 'flush', 'fullHouse', 'quads', 'straightFlush'];
-  const board = $derived(cardMinimum(orientation.height, 'table'));
-  const resultSize = $derived(cardMinimum(orientation.height, 'result'));
+  const board = $derived(cardMinimum(orientation.height, 'table', stageBasis(orientation)));
+  const resultSize = $derived(cardMinimum(orientation.height, 'result', stageBasis(orientation)));
   const me = $derived(view.you);
   const myTurn = $derived(me !== null && view.toAct === me && !view.done);
   const mySeat = $derived(me ? view.seat[me] : undefined);
@@ -73,7 +73,7 @@
     </div>
     <div class="board" role="group" aria-label={t('poker.board')}>
       {#each slots as i (i)}
-        {#if view.board[i] !== undefined}<PlayingCard card={view.board[i] as number} size={board} />{:else}<span class="empty" style="width: {board}px; height: {Math.round(board * 1.4)}px"></span>{/if}
+        {#if view.board[i] !== undefined}<PlayingCard card={view.board[i] as number} size={board} hint={view.best?.includes(view.board[i] as number) ?? false} />{:else}<span class="empty" style="width: {board}px; height: {Math.round(board * 1.4)}px"></span>{/if}
       {/each}
     </div>
     {#if view.done && (view.mucked?.length ?? 0) > 0}
@@ -84,7 +84,7 @@
         {#each shown as r (r.id)}
           {@const won = wonBy(r.id)}
           <div class="rv" class:won={won > 0} role="listitem">
-            <span class="cards">{#each r.hole as c (c)}<PlayingCard card={c} size={resultSize} />{/each}</span>
+            <span class="cards">{#each r.hole as c (c)}<PlayingCard card={c} size={resultSize} hint={view.best?.includes(c) ?? false} />{/each}</span>
             <span class="who">
               <span class="nm">{nameOf(r.id)}{#if won > 0}<b>+{won}</b>{/if}</span>
               <span class="kd">{r.cat !== null ? t(`pusoy.play.hand.${KINDS[r.cat]}`) : ''}</span>

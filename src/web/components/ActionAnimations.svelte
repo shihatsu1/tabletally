@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { cardMinimum, CARD_RATIO } from '../lib/card-layout';
+  import { cardMinimum, CARD_RATIO, stageBasis } from '../lib/card-layout';
   import { orientation, toStage } from '../lib/orientation.svelte';
   import type { PlayEnvelope, RoomView } from '../../shared/protocol';
   import { dealMovements, movements, payoutMovements, type Movement } from '../lib/action-animations';
@@ -84,7 +84,7 @@
     else {
       const role = m.to === 'hand' || m.to.startsWith('seat:') ? 'hand' : m.to === 'reveal' || m.to === 'melds' ? 'result' : 'table';
       const width = toStage(target.getBoundingClientRect(), orientation.rotated, orientation.viewportWidth).width;
-      node.style.width = `${target.hasAttribute('data-animation-card') ? width : cardMinimum(orientation.height, role)}px`;
+      node.style.width = `${target.hasAttribute('data-animation-card') ? width : cardMinimum(orientation.height, role, stageBasis(orientation))}px`;
       node.style.height = `${parseFloat(node.style.width) * CARD_RATIO}px`;
     }
     // Cards turned over at a showdown or on the board travel face-down and flip half-way.
@@ -94,7 +94,9 @@
     if (!coin && m.card != null && !flip) { node.classList.add('face'); facePos(node); }
     root.append(node);
     const release = !coin && m.card != null && target instanceof HTMLElement && target.hasAttribute('data-animation-card') ? conceal(target) : () => {};
-    const duration = m.deal ? 700 : draw ? 1050 : coin ? 500 : flip ? 420 : 300;
+    // Timings follow what four commercial apps do (60 fps measurement, 2026-12-03): a dealt card flies about 0.35-0.45 s, a draw about
+    // 0.4-0.65 s with its turn-over, a discard or play about 0.25 s.
+    const duration = m.deal ? 450 : draw ? 650 : coin ? 500 : flip ? 420 : 260;
     const peakOpacity = m.from.startsWith('seat:') && !coin ? .65 : 1;
     if (m.to.startsWith('seat:') && !coin) {
       const rect = toStage(target.getBoundingClientRect(), orientation.rotated, orientation.viewportWidth);
@@ -123,7 +125,8 @@
     ] : [
       { transform: transform(from.x, from.y), opacity: 0 },
       { opacity: peakOpacity, offset: .12 },
-      ...(coin ? [{ transform: transform(mid.x, mid.y - 45), opacity: 1, offset: .5 }] : flip ? [{ transform: transform(mid.x, mid.y, '0, 1'), offset: .5 }] : []),
+      // a played card swells to about 1.25x half-way, then settles onto the table
+      ...(coin ? [{ transform: transform(mid.x, mid.y - 45), opacity: 1, offset: .5 }] : flip ? [{ transform: transform(mid.x, mid.y, '0, 1'), offset: .5 }] : m.to === 'played' ? [{ transform: transform(mid.x, mid.y, '1.25'), opacity: 1, offset: .55 }] : []),
       { transform: transform(to.x, to.y), opacity: peakOpacity },
     ];
     if (!coin && m.to === 'discard') {

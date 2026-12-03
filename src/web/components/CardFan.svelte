@@ -1,6 +1,6 @@
 <script lang="ts">
   import PlayingCard from './PlayingCard.svelte';
-  import { cardRow, CARD_RATIO, type CardRole } from '../lib/card-layout';
+  import { cardRow, CARD_RATIO, type CardRole, stageBasis } from '../lib/card-layout';
   import { orientation } from '../lib/orientation.svelte';
 
   interface Props {
@@ -31,7 +31,7 @@
   const n = $derived(cards.length);
   const layout = $derived.by(() => {
     if (W === 0 || H === 0 || n === 0) return null;
-    const p = cardRow(W, H, n, maxW, orientation.height, cardRole, !!onpick);
+    const p = cardRow(W, H, n, maxW, orientation.height, cardRole, !!onpick, stageBasis(orientation));
     const start = Math.max(0, (W - p.width - (n - 1) * p.step) / 2);
     return cards.map((_, i) => ({ x: start + i * p.step, y: Math.max(onpick ? p.width * LIFT : 0, H - p.width * CARD_RATIO - 2), cw: p.width }));
   });

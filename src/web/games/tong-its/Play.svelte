@@ -6,7 +6,7 @@
   import { getItem, setItem } from '../../lib/storage';
   import Melds from './Melds.svelte';
   import { session } from '../../lib/session.svelte';
-  import { cardMinimum } from '../../lib/card-layout';
+  import { cardMinimum, stageBasis } from '../../lib/card-layout';
   import { selectHandCard, sortLooseCards } from '../../lib/hand-selection';
   import { foreignLayoffs } from '../../lib/table-layout';
   import type { RoomView } from '../../../shared/protocol';
@@ -58,8 +58,8 @@
   const canTakeNow = $derived(myTurn && view.phase === 'draw' && canTake);
   const useWith = $derived(canTakeNow && top !== undefined ? [...new Set(meldsContaining(view.hand, top).flat())].filter((c) => c !== top) : []);
   let pileOpen = $state(false);
-  const pileSize = $derived(cardMinimum(orientation.height, 'table'));
-  const resultSize = $derived(cardMinimum(orientation.height, 'result'));
+  const pileSize = $derived(cardMinimum(orientation.height, 'table', stageBasis(orientation)));
+  const resultSize = $derived(cardMinimum(orientation.height, 'result', stageBasis(orientation)));
   let sortOrder = $state<'rank' | 'suit'>(getItem('tt.tong.sort') === 'suit' ? 'suit' : 'rank');
   function changeSort() {
     sortOrder = sortOrder === 'rank' ? 'suit' : 'rank';

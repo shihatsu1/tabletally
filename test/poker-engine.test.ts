@@ -382,3 +382,22 @@ describe('computer players', () => {
     expect(avg('hard', 'normal', 600)).toBeGreaterThan(0);
   }, 300_000);
 });
+
+describe('winning five cards', () => {
+  it('outlines exactly the cards that make the winner\'s best hand at a showdown', () => {
+    let s = hand(['A', 'B'], { button: 0, holes: { A: [C('S', 1), C('H', 1)], B: [C('S', 7), C('H', 8)] }, board: [C('D', 2), C('C', 5), C('D', 9), C('S', 12), C('H', 3)] });
+    s = act(s, 'A', { t: 'call' });
+    s = act(s, 'B', { t: 'check' });
+    for (let i = 0; i < 3; i++) { s = act(s, 'B', { t: 'check' }); s = act(s, 'A', { t: 'check' }); }
+    const best = E.viewFor(s, null).best!;
+    expect(best).toHaveLength(5);
+    expect(best).toEqual(expect.arrayContaining([C('S', 1), C('H', 1)])); // the pair of aces
+    expect(best).not.toContain(C('S', 7)); // the loser's cards never count
+  });
+  it('shows no outline when everyone folded', () => {
+    let s = hand(['A', 'B'], { button: 0, holes: { A: [C('S', 1), C('H', 1)], B: [C('S', 7), C('H', 8)] }, board: [C('D', 2), C('C', 5), C('D', 9), C('S', 12), C('H', 3)] });
+    s = act(s, 'A', { t: 'raise', to: 10 });
+    s = act(s, 'B', { t: 'fold' });
+    expect(E.viewFor(s, null).best).toBeUndefined();
+  });
+});

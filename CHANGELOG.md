@@ -2,6 +2,15 @@
 
 All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets are the findings of the 2026-11-14 pre-release audit.
 
+## Points history, card proportions and rule options (unreleased, 2026-12-03)
+
+- **Points breakdown for every round, in every game.** Each game explains how a round scored (the rules in force, then each step with who gained and lost). The room sends it only when its steps add up exactly to the recorded result; History shows it, and a **Points** button in the play header opens it from the hand for everyone, in English and Filipino. Tests prove the steps sum to the score for every scoring system.
+- **Poker showdown:** only the winners and the last player to bet or raise turn their cards up; the others muck and are named. If everyone else folds, the last player left is still shown. The five cards that make the winning hand are outlined. Hands saved before this rule still show everyone. (The user's decision.)
+- **Pusoy Dos:** host option for the international suit order (diamonds, clubs, hearts, spades); the Philippine order stays the default. Optional hint chips (the weakest legal play of each kind, one tap to select).
+- **Pusoy:** live check/cross on each row while arranging; the points system can be picked as 1/2 or 1-6.
+- **Card sizes** now follow the screen: a hand card is about 0.22 of the stage height tall (at our card shape 0.151 wide), table cards about 0.65 of that, melds and results about 0.53, never below the old minimums and never wider than the screen allows (`CARD_SHARE`, `stageBasis` in `card-layout.ts`).
+- **Motion** matched to measured values: deal flight 450 ms, draw 650 ms, discard and play 260 ms, a played card swells to 1.25x half-way.
+
 ## Landscape card table (unreleased, 2026-12-01)
 
 - Fixed waiting-room height, top seats, rail plaques, help targets and Pusoy labels; added destination-sized card flights, draw/deal flips, ante/payout coins, fight and winner callouts with Details, and eight translated canned quick phrases sharing the reaction rate limit.
