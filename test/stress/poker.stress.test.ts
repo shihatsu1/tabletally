@@ -244,11 +244,20 @@ describe('Poker stress', () => {
             f.check(end[id] === want, () => `${ctx}: payout for ${id} is ${end[id]}, oracle says ${want} (totals ${JSON.stringify(totals)}, folded ${[...folded]}, board ${s!.board})`);
           }
           if (s.showdown.length > 1) showdowns++;
-          // the reveal shows every player who did not fold (so every showdown player) and never a folded one
+          // Showdown: the winners and the last to bet or raise show, the other contenders muck, folded hands never show.
+          // Uncontested: the one player left is shown.
           const v = E.viewFor(s, null);
           const shown = (v.reveal ?? []).map((x) => x.id).sort();
-          f.check(same(shown, ids.filter((id) => !folded.has(id)).sort()), () => `${ctx}: reveal is not exactly the players who did not fold`);
-          f.check(s.showdown.every((x) => shown.includes(x.id)), () => `${ctx}: a showdown player is missing from the reveal`);
+          const mucked = (v.mucked ?? []).slice().sort();
+          const alive = ids.filter((id) => !folded.has(id)).sort();
+          f.check(same([...shown, ...mucked].sort(), alive), () => `${ctx}: shown and mucked are not exactly the players who did not fold`);
+          f.check(shown.every((id) => !mucked.includes(id)), () => `${ctx}: a player is both shown and mucked`);
+          if (s.showdown.length > 1) {
+            f.check(s.wins.filter((w) => s!.showdown.some((y) => y.id === w.id)).every((w) => shown.includes(w.id)), () => `${ctx}: a winner is missing from the reveal`);
+            f.check(!s.aggressor || !alive.includes(s.aggressor) || shown.includes(s.aggressor), () => `${ctx}: the last bettor or raiser is missing from the reveal`);
+          } else {
+            f.check(same(shown, alive) && mucked.length === 0, () => `${ctx}: an uncontested winner must be shown and nobody mucks`);
+          }
           f.check((v.reveal ?? []).every((x) => x.showed === s!.showdown.some((y) => y.id === x.id)), () => `${ctx}: showed flag is wrong`);
           // the ledger accepts it
           const input = E.result(s);
