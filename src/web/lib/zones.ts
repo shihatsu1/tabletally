@@ -17,7 +17,7 @@ export function computeZones({ width, height, bottomInset = 0, game }: { width: 
   const strip = Math.max(48, Math.min(56, Math.round(.13 * height)));
   const cardHeight = Math.round(height * (game === 'tong-its' ? tongItsHandShare(height) : .22));
   const cardWidth = Math.max(48, Math.round(cardHeight / CARD_RATIO));
-  const lift = Math.round(cardHeight * .14);
+  const lift = Math.round(cardHeight * .1376);
   const bleed = handBleed(game, height);
   const handZone = Math.round(cardHeight * (1 - bleed)) + lift;
   const rim = height <= 340 ? 6 : 8;

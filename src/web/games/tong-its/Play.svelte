@@ -271,7 +271,7 @@
   {/snippet}
   {#snippet tools()}
     <div class="handtools">
-      {#if points !== null && !view.done}<span class="points" aria-live="polite" aria-label={t('tong.play.pointBadge', { n: points })}><small aria-hidden="true">{t('tong.play.handChip')}</small><b aria-hidden="true">{points}</b></span>{/if}
+      {#if points !== null && !view.done}<span class="points" role="img" aria-label={t('tong.play.pointBadge', { n: points })}><small aria-hidden="true">{t('tong.play.handChip')}</small><b aria-hidden="true">{points}</b></span>{/if}
       <button type="button" class="sort" aria-label={t('tong.play.sortActive', { order: t(sortOrder === 'rank' ? 'tong.play.rankOrder' : 'tong.play.suitOrder') })} aria-pressed={sortOrder === 'suit'} onclick={changeSort}>{t('tong.play.sort')}<span class="sort-caption">{t(sortOrder === 'rank' ? 'tong.play.rankCaption' : 'tong.play.suitCaption')}</span></button>
     </div>
   {/snippet}

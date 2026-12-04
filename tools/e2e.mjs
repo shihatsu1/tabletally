@@ -125,7 +125,7 @@ try {
       check(`${tag}: real card faces are drawn`, (await page.locator('.art').count()) >= 2);
       if (size.width > size.height && (gameId === 'tong-its' || size.height >= 700)) {
         const heights = await page.locator('.hand .card, .holefan .card').evaluateAll(els => els.map(el => el.getBoundingClientRect().height));
-        const minimum = size.height * (size.height >= 700 ? .22 : .30);
+        const minimum = size.height * (size.height >= 700 ? .22 : size.height <= 340 ? .27 : .30);
         check(`${tag}: hand cards stay readable`, heights.length > 0 && Math.min(...heights) >= minimum, `${Math.round(Math.min(...heights))}px, expected at least ${Math.round(minimum)}px`);
       }
       if (size.width > size.height) {

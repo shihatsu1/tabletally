@@ -88,7 +88,7 @@
     --bleed: 0;             /* how much of the hand may run off the bottom edge (never more than .22) */
     --rim: 8px;
     --ch: calc(var(--share) * 100cqh);
-    --lift: calc(var(--ch) * .14);
+    --lift: calc(var(--ch) * .1376);
     --hand: calc(var(--ch) * (1 - var(--bleed)) + var(--lift));
     isolation: isolate; position: relative; flex: 1; min-width: 0; min-height: 0; display: grid; gap: 4px;
     grid-template-columns: minmax(0, 1fr);
@@ -129,6 +129,8 @@
   .actions :global(.row button) { flex: 0 1 auto; min-width: 44px; min-height: 44px; border-radius: 999px; }
   .actions.decision { justify-content: stretch; }
   .actions.decision > :global(*) { flex: 1; }
+  /* the strip sits on the page, which is cream in light mode: plain buttons carry their own felt fill so their cream text is always readable */
+  .strip :global(button:not(.go):not(.stop):not(.primary):not(:disabled)) { background: var(--felt-700); color: var(--cream); border: 1px solid var(--brass); }
   /* disabled actions are opaque and dashed, never see-through over the felt, and keep readable text (>= 8:1) */
   .actions :global(button:disabled), .tools :global(button:disabled) { opacity: 1; background: var(--felt-900); color: var(--cream-dim); border: 2px dashed color-mix(in srgb, var(--cream-dim) 55%, transparent); box-shadow: none; }
   .tools { flex: none; display: flex; align-items: center; gap: 6px; }
@@ -137,6 +139,17 @@
 
   /* zone 5: my hand. The box is the card height plus the selection lift; a bleeding hand runs past the zone's bottom edge. */
   .held { grid-area: held; position: relative; min-width: 0; min-height: 0; overflow: visible; }
-  .heldbox { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--ch) + var(--lift)); display: flex; flex-direction: column; }
+  /* the fan sizes a card from its box: card height = (box - 4) / 1.1376, so the box is card + lift + 6 (a hair over, so rounding never lands under the card minimum), centred on the zone */
+  .heldbox { position: absolute; left: 0; right: 0; top: -3px; height: calc(var(--ch) + var(--lift) + 6px); display: flex; flex-direction: column; }
   .held:empty, .heldbox:empty { display: none; }
+  /* a narrow, unrotated stage (an upright desktop window): the strip becomes two rows, my status and tools above, the actions below */
+  @container stage (width < 560px) {
+    .table { --strip: calc(2 * clamp(48px, 13cqh, 56px) + 4px); }
+    .table.finished { --strip: clamp(48px, 13cqh, 56px); }
+    .strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'mine tools' 'actions actions'; gap: 4px 6px; align-items: center; }
+    .finished .strip { display: flex; }
+    .mine { grid-area: mine; width: auto; }
+    .tools { grid-area: tools; }
+    .actions { grid-area: actions; }
+  }
 </style>
