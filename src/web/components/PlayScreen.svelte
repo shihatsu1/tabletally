@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { onMount, setContext, tick, type Snippet } from 'svelte';
-  import { createBannerSlot } from '../lib/banner.svelte';
+  import { onMount, setContext, tick, untrack, type Snippet } from 'svelte';
+  import { createBannerSlot, showNotice, clearNotice } from '../lib/banner.svelte';
   import TurnClock from './TurnClock.svelte';
   import type { RoomView } from '../../shared/protocol';
   import { fx, reducedMotion, setSound } from '../lib/effects.svelte';
-  import { t } from '../lib/i18n.svelte';
+  import { t, ui, setLargeText } from '../lib/i18n.svelte';
   import { send, session } from '../lib/session.svelte';
   import VoiceButton from './VoiceButton.svelte';
   import { voice, setVoice } from '../lib/voice.svelte';
@@ -51,6 +51,7 @@
     const behind = [...document.querySelectorAll('main > nav, main > footer')];
     behind.forEach((el) => el.setAttribute('inert', ''));
     return () => {
+      clearNotice(banner);
       document.body.style.overflow = prev;
       behind.forEach((el) => el.removeAttribute('inert'));
     };
@@ -76,12 +77,48 @@
     const err = session.error;
     if (!err || err === lastError) return;
     lastError = err;
+    showNotice(banner, errorText, 'error', 3500);
     if (err.code === 'offline' || reducedMotion()) return;
     for (const el of document.querySelectorAll('.pd .hand, .ps .hand, .ti .hand, .pk .hole')) {
       el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(0)' }], { duration: 280, easing: 'ease-out' });
     }
   });
   const errorText = $derived(session.error ? (t(`error.${session.error.code}`) !== `error.${session.error.code}` ? t(`error.${session.error.code}`) : session.error.message) : '');
+  let seenHistory = untrack(() => room.history.length);
+  let seenHand = session.play?.handNo;
+  let seenRevision = session.play?.revision;
+  let seenToAct = session.play?.toAct;
+  let seenRoom = untrack(() => room);
+  $effect(() => {
+    const revision = session.play?.revision;
+    const toAct = session.play?.toAct;
+    const currentRoom = room;
+    const changedPlay = revision !== seenRevision || toAct !== seenToAct;
+    const updatedRoom = currentRoom !== seenRoom;
+    untrack(() => {
+      if (banner.notice && !banner.notice.action &&
+          ((changedPlay && banner.notice.kind === 'info') || (updatedRoom && banner.notice.kind === 'error'))) clearNotice(banner);
+    });
+    seenRoom = currentRoom;
+    seenRevision = revision;
+    seenToAct = toAct;
+  });
+  $effect(() => {
+    const history = room.history;
+    const hand = session.play?.handNo;
+    if (history.length > seenHistory) {
+      const entries = history.slice(seenHistory);
+      if (entries.at(-1)?.action === 'undo') {
+        if (menuOpen) void closeMenu();
+        showNotice(banner, t('room.handVoided'), 'info', 10000, {
+          label: t('room.restoreShort'),
+          onclick: () => { clearNotice(banner); send({ t: 'restore' }); },
+        });
+      } else if (entries.some(entry => entry.action === 'restore' || entry.action === 'add') && banner.notice?.action) clearNotice(banner);
+    }
+    if (seenHand !== undefined && hand !== undefined && hand !== seenHand && banner.notice?.action) clearNotice(banner);
+    seenHistory = history.length; seenHand = hand;
+  });
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && menuOpen && closeMenu()} />
@@ -92,6 +129,7 @@
     <h1 class="title"><strong>{room.name}</strong> <small class="dim"><span class="gname"><span class="full">{t(`game.${room.gameId}`)}</span><span class="short">{t(`game.${room.gameId}.short`)}</span></span> · <span class="code">{room.code}</span></small></h1>
     <div class="banner">
       {#if !live}<span class="status" role="status">{t('room.status.reconnecting')}</span>
+      {:else if banner.notice}<TurnClock /><span class="notice" role={banner.notice.kind === 'error' ? 'alert' : 'status'}>{banner.notice.text}</span>{#if banner.notice.action && isHost}<button type="button" class="ghost notice-action" onclick={banner.notice.action.onclick}>{banner.notice.action.label}</button>{/if}
       {:else if banner.handover}{@render banner.handover()}
       {:else if banner.plaque}<TurnClock />{@render banner.plaque()}{/if}
     </div>
@@ -102,7 +140,6 @@
   </header>
 
   {#if reactOpen && youId}<div class="react"><Reactions /></div>{/if}
-  {#if errorText}<p class="error err" role="alert">{errorText}</p>{/if}
 
   <!-- While the connection is down nothing can be played, so no move is ever silently lost. -->
   <div class="play" inert={!live} class:offline={!live}><PlayTable {room} {isHost} /></div>
@@ -115,6 +152,7 @@
         <button type="button" class="ghost" bind:this={closeBtn} onclick={closeMenu}>{t('room.closeMenu')}</button>
       </div>
       <div class="sheet-body">
+        {#if errorText}<p class="error" role="alert">{errorText}</p>{/if}
         {#if sheetKind === 'points' && points}
           {@render points()}
         {:else}
@@ -122,6 +160,7 @@
           <div class="row">
             <button type="button" class="ghost grow" aria-pressed={voice.on} onclick={() => setVoice(!voice.on)}>{t('voice.setting')}: {t(voice.on ? 'nav.on' : 'nav.off')}</button>
             <button type="button" class="ghost grow" aria-pressed={fx.sound} onclick={() => setSound(!fx.sound)}>{t('nav.sound')}: {t(fx.sound ? 'nav.on' : 'nav.off')}</button>
+            <button type="button" class="ghost grow" aria-pressed={ui.largeText} onclick={() => setLargeText(!ui.largeText)}>{t('nav.largeText')}: {t(ui.largeText ? 'nav.on' : 'nav.off')}</button>
             <a class="btn ghost" href="#/">{t('room.home')}</a>
           </div>
         </section>
@@ -182,8 +221,9 @@
   .icon { min-height: 44px; min-width: 44px; padding: 0; border-radius: 12px; display: inline-grid; place-items: center; color: var(--accent); }
   /* a pop-over under the header, so opening it never pushes the game down */
   .react { position: absolute; z-index: 8; top: calc(var(--safe-top) + 46px); left: 10px; right: 10px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg, #0b2f25); box-shadow: 0 8px 20px rgba(0,0,0,.45); }
-  /* shown over the gap under the seats instead of pushing the whole game down 30 px when a move is refused */
-  .err { position: relative; z-index: 3; margin: 0 0 calc(-1.04rem - 8px); font-size: .8rem; line-height: 1.3; background: var(--bg, #0b2f25); }
+  .notice { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cream); }
+  .notice-action { flex: none; min-height: 44px; }
+  .sheet-body > .error { grid-column: 1 / -1; margin: 0; }
   .play.offline { opacity: .55; filter: grayscale(.4); }
   .play { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: hidden; padding-top: 0; /* room for the 24 px "Last hand" pill above the table */ }
   .sheet { position: absolute; inset: 0; width: 100%; margin: auto; z-index: 30; display: flex; flex-direction: column; background: var(--bg, #0b2f25); padding: calc(var(--safe-top) + 6px) 10px 10px; }
@@ -195,6 +235,17 @@
   @container stage (aspect-ratio > 1) { .sheet-body { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .prow { align-items: center; margin: 4px 0; }
   .rename { margin-top: 8px; }
+  :global(.stage[data-large]) .base { overflow-y: auto; }
+  :global(.stage[data-large]) header { height: auto; min-height: 44px; flex-wrap: wrap; }
+  :global(.stage[data-large]) .title { flex: 1 0 100%; min-width: 0; white-space: normal; overflow: visible; }
+  :global(.stage[data-large]) .title strong, :global(.stage[data-large]) .gname { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  :global(.stage[data-large]) .title small { flex-wrap: wrap; }
+  :global(.stage[data-large]) .banner { flex: 1 1 100%; justify-content: flex-start; flex-wrap: wrap; container-type: normal; }
+  :global(.stage[data-large]) .banner :global(.status), :global(.stage[data-large]) .notice { max-height: none; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+  :global(.stage[data-large]) .banner :global(.status .msg) { white-space: normal; overflow: visible; }
+  :global(.stage[data-large]) .play { overflow: visible; flex: none; min-height: 100%; }
+  :global(.stage[data-large]) .sheet-head { flex: none; gap: 8px; }
+  @container (width < 280px) { .banner :global(.phase-hint) { display: none; } }
   /* wide stages give the title room for the full game name (after the base rule, or it never wins) */
   @container stage (width >= 700px) { .title { flex: 0 1 300px; } }
 </style>

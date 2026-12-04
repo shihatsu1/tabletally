@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import type { RoomView } from '../../shared/protocol';
   import { t } from '../lib/i18n.svelte';
+  import { voice } from '../lib/voice.svelte';
   import { send, session } from '../lib/session.svelte';
   import VoiceClip from './VoiceClip.svelte';
   import Icon from './Icon.svelte';
@@ -37,7 +38,7 @@
         {#if p}
           <span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
           <span class="details"><span class="name">{p.name}</span>{#if p.id === youId}<span class="tag">{t('room.you')}</span>{/if}<span class="sub">{p.bot ? t('bot.tag', { level: t(`level.${p.bot}`) }) : t(p.connected ? 'room.status.live' : 'room.offline')}</span></span>
-          <div class="seat-controls"><VoiceClip playerId={p.id} name={p.name} />{#if canRename(p)}<button type="button" class="pen" aria-label={t('room.renameFor', { name: p.name })} onclick={() => { editing = p.id; draft = p.name; }}><Icon name="pen" /></button>{/if}</div>
+          {#if canRename(p) || voice.latest[p.id]}<div class="seat-controls"><VoiceClip playerId={p.id} name={p.name} />{#if canRename(p)}<button type="button" class="pen" aria-label={t('room.renameFor', { name: p.name })} onclick={() => { editing = p.id; draft = p.name; }}><Icon name="pen" /></button>{/if}</div>{/if}
           {#each session.reactions.filter((r) => r.from === p.id) as r (r.id)}<span class="react" aria-hidden="true">{r.phrase ? t(`phrase.${r.phrase}`) : r.emoji}</span>{/each}
         {:else}<span>{t('room.freeSeat')}</span>{/if}
       </div>

@@ -114,8 +114,15 @@
     .live.tagged .live-text { display: none; }
   }
   .seat.mine .live.tagged .live-text { display: inline; }
-  .seat.mine .state-tag { display: none; }
-  @container (width > 230px) { .seat.mine .state-tag { display: inline; } }
+  .seat.mine .live { flex-wrap: wrap; gap: 1px 4px; }
+  .seat.mine .live-text, .seat.mine .state-tag { display: inline; overflow: visible; text-overflow: clip; }
+  :global(.stage[data-large]) .seat { min-height: calc(44px * 1.5); grid-template-columns: 34px minmax(0, 1fr); grid-template-areas: 'avatar top' 'live live' 'total total'; row-gap: 4px; }
+  :global(.stage[data-large]) .avatar { display: grid; }
+  :global(.stage[data-large]) .top, :global(.stage[data-large]) .live { flex-wrap: wrap; align-self: auto; }
+  :global(.stage[data-large]) .name { flex: 1 0 100%; }
+  :global(.stage[data-large]) .total { text-align: left; }
+  :global(.stage[data-large]) .total .cap { display: block; }
+  :global(.stage[data-large]) .live.tagged .live-text { display: inline; }
   /* below the seat: seats sit at the top edge of a landscape table, so anything above them is cut off */
   .delta { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); white-space: nowrap; padding: 0 8px; border-radius: 999px; background: rgba(5, 30, 23, .92); font-weight: 800; font-size: 1rem; animation: rise 3.5s ease-out forwards; pointer-events: none; z-index: 3; }
   .delta.ante { color: #d8d9e2; animation-duration: .75s; }

@@ -214,6 +214,7 @@ const en: Record<string, string> = {
   'rules.deuce.pow2': 'A final play with 2s multiplies the payment by 2, 4, 8 or 16 for one to four 2s.',
   'rules.deuce.double-once': 'A final play containing any 2 doubles the payment.',
   'rules.vary': 'Tables play this differently, so the host chose these options.',
+  'nav.largeText': 'Large text',
   'nav.sound': 'Sound',
   'banner.wins': '{name} wins!',
   'banner.deuces': '2s \u00d7{n}!',
@@ -392,6 +393,7 @@ const en: Record<string, string> = {
   'poker.rule.chips': 'Chips are play chips only. Nothing is wagered.',
   'play.yourTurn': 'Your turn',
   'play.turnOf': '{name} is thinking…',
+  'play.thinkingSuffix': 'is thinking…',
   'play.leadFirst': 'You lead and must include the lowest card.',
   'play.playBtn': 'Play',
   'play.passBtn': 'Pass',
@@ -537,6 +539,19 @@ const en: Record<string, string> = {
   'room.void': 'Void last hand',
   'room.voidConfirm': 'The last hand is taken off the scores for everyone. You can bring it back until the next hand is recorded.',
   'room.voidYes': 'Void it',
+  'reason.notTurn': 'Not your turn',
+  'reason.pickCards': 'Pick cards first',
+  'reason.nothingPicked': 'Nothing picked yet',
+  'reason.mustLead': 'You must lead',
+  'reason.cannotDraw': "You can't call Draw now",
+  'reason.pickOne': 'Pick one card first',
+  'reason.layMeld': 'Lay down your meld first',
+  'reason.pickMeld': 'Pick one meld to add to',
+  'reason.cannotRaise': "You can't raise now",
+  'reason.cannotPre': "You can't set Fold/Check now",
+  'reason.placeCards': 'Place all 13 cards',
+  'room.handVoided': 'Hand voided',
+  'room.restoreShort': 'Restore',
   'room.restore': 'Bring back the voided hand',
   'lobby.full': 'Every seat at this table is taken.',
   'lobby.started': 'This table has already started, so no one new can sit down.',
@@ -778,6 +793,7 @@ const tl: Record<string, string> = {
   'opt.penalties.help': 'Bawat talo ay nagbabayad ng 1 puntos. Kapag bukas, dagdag na 1 puntos bawat natirang baraha.',
   'opt.scoring.cards-left': 'Natirang baraha',
   'opt.scoring.placement': 'Laro hanggang isa na lang',
+  'nav.largeText': 'Malaking teksto',
   'nav.sound': 'Tunog',
   'game.tong-its': 'Tong-its',
   'game.pusoy': 'Pusoy (13 baraha)',
@@ -835,6 +851,7 @@ const tl: Record<string, string> = {
   'poker.rule.chips': 'Pang-laro lang ang chips. Walang pustahan.',
   'play.yourTurn': 'Turno mo',
   'play.turnOf': 'Nag-iisip si {name}…',
+  'play.thinkingSuffix': 'ay nag-iisip…',
   'play.leadFirst': 'Ikaw ang mauuna at kailangang kasama ang pinakamababang baraha.',
   'play.playBtn': 'Laruin',
   'play.passBtn': 'Pass',
@@ -976,6 +993,19 @@ const tl: Record<string, string> = {
   'room.void': 'Burahin ang huling kamay',
   'room.voidConfirm': 'Aalisin sa iskor ng lahat ang huling kamay. Maibabalik mo pa ito hangga\'t wala pang bagong kamay na naitatala.',
   'room.voidYes': 'Burahin',
+  'reason.notTurn': 'Hindi mo pa turno',
+  'reason.pickCards': 'Pumili muna ng baraha',
+  'reason.nothingPicked': 'Wala pang napipili',
+  'reason.mustLead': 'Ikaw ang dapat mauna',
+  'reason.cannotDraw': 'Hindi ka pa puwedeng mag-Draw',
+  'reason.pickOne': 'Pumili muna ng isang baraha',
+  'reason.layMeld': 'Ilatag muna ang meld mo',
+  'reason.pickMeld': 'Pumili ng isang meld na dadagdagan',
+  'reason.cannotRaise': 'Hindi ka puwedeng mag-raise ngayon',
+  'reason.cannotPre': 'Hindi mo puwedeng itakda ang Fold/Check ngayon',
+  'reason.placeCards': 'Ilagay ang lahat ng 13 baraha',
+  'room.handVoided': 'Binura ang kamay',
+  'room.restoreShort': 'Ibalik',
   'room.restore': 'Ibalik ang binurang kamay',
   'lobby.full': 'Puno na ang lahat ng upuan sa mesang ito.',
   'lobby.started': 'Nagsimula na ang mesang ito, kaya wala nang bagong makakaupo.',
@@ -1200,7 +1230,12 @@ function initialLang(): Lang {
   return 'en';
 }
 
-export const ui = $state<{ lang: Lang }>({ lang: initialLang() });
+export const ui = $state<{ lang: Lang; largeText: boolean }>({ lang: initialLang(), largeText: getItem('tt.large') === '1' });
+
+export function setLargeText(on: boolean, persist = true): void {
+  ui.largeText = on;
+  if (persist) setItem('tt.large', on ? '1' : '0');
+}
 
 export function setLang(lang: Lang): void {
   ui.lang = lang;

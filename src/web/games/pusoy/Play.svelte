@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reasoned } from '../../lib/reason';
   import { tick } from 'svelte';
   import Table from '../../components/Table.svelte';
   import type { RoomView } from '../../../shared/protocol';
@@ -230,7 +231,7 @@
         <div class="acts">
           {#each view.eligible as key (key)}<button type="button" class="nat-btn" onclick={() => onmove({ t: 'natural', key })}>{t('pusoy.play.declare', { name: t(`pusoy.n.${key}`), n: view.naturalValues[key] ?? 0 })}</button>{/each}
           <button type="button" onclick={swapRows}>⇅ {t('pusoy.play.swapRows')}</button>
-          <button type="button" class="primary" disabled={problem !== null} onclick={confirm}>{t('pusoy.play.confirm')}</button>
+          <button type="button" class="primary" {...reasoned(problem === null ? null : t(problem === 'order' ? 'pusoy.play.order' : 'reason.placeCards'))} onclick={confirm}>{t('pusoy.play.confirm')}</button>
         </div>
       {/if}
     {/snippet}
@@ -276,6 +277,10 @@
   .mk.l { color: var(--neg); }
   .mk > span[aria-hidden] { font-weight: 800; margin-right: 3px; }
   /* the fan fills whatever height is left in the box, so the cards always stay inside it */
+  :global(.stage[data-large]) .reveal { overflow: visible; grid-template-rows: auto; }
+  :global(.stage[data-large]) .ps { max-height: none; }
+  :global(.stage[data-large]) .player { min-height: max-content; }
+  :global(.stage[data-large]) .rows3 { flex: none; }
   /* two players, upright phone: front, middle and back stack as three wide rows with bigger cards */
   @container stage (aspect-ratio <= 1) {
     .reveal.stack .rows3 { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 3px; }
@@ -297,9 +302,11 @@
   @container stage (height > 460px) {
     .reveal { padding: 10px 8px 6px; }
     .player { display: flex; flex-direction: column; min-height: 0; }
-    .rows3 { gap: 8px; }
-    .cell { flex-direction: column; align-items: stretch; }
+    /* tall stages: three equal rows that share the height; each row's card box takes what its label leaves (a card box with height:auto collapses to nothing) */
+    .rows3 { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); justify-content: stretch; gap: 8px; }
+    .cell { flex-direction: column; align-items: stretch; justify-content: flex-end; min-height: 0; }
     .mk { width: auto; }
-    .mini { height: auto; min-height: 0; }
+    /* a row's cards are at most 100 px wide (145 px tall): the card box is that tall, so the hand name sits right above its cards */
+    .mini { flex: 0 1 150px; height: 150px; min-height: 40px; }
   }
 </style>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reasoned } from '../../lib/reason';
   import { untrack, tick } from 'svelte';
   import AnimatedNumber from '../../components/AnimatedNumber.svelte';
   import Table from '../../components/Table.svelte';
@@ -218,7 +219,7 @@
         <span class="potdeals" aria-hidden="true">★×{potDealsSince(room.rounds) + 1}</span>
       </span>
     {/if}
-    <span class="msg">{#if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}{' · '}{/if}{/if}{status}</span>
+    <span class="msg">{#if !view.done && !myTurn && view.phase !== 'fight'}<strong>{nameOf(view.toAct ?? view.turn)}</strong> <span class="phase-hint">{t('play.thinkingSuffix')}</span>{:else if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}<span class="phase-hint"> · {status}</span>{/if}{:else}{status}{/if}</span>
     <HowToPlay small title={t('play.howTo')} items={RULES.map((k) => t(k))} />
   </div>
   {/snippet}
@@ -309,22 +310,22 @@
     {#if !view.done && loose.length > 0}<button type="button" class="again" onclick={() => { loose = []; picked = []; }}>{t('tong.play.regroup')}</button>{/if}
     {#if myTurn && view.phase === 'draw' && choosing}
       <div class="row">
-        <button type="button" class="primary" disabled={!takeOk} onclick={() => takeMeld && takeAndMeld(takeMeld)}>{t('tong.play.meld')}</button>
+        <button type="button" class="primary" {...reasoned(takeOk ? null : t('reason.pickCards'))} onclick={() => { if (!takeOk || !takeMeld) return; takeAndMeld(takeMeld); }}>{t('tong.play.meld')}</button>
         <button type="button" class="ghost" onclick={() => { choosing = false; picked = []; }}>{t('tong.play.cancel')}</button>
       </div>
     {:else if myTurn && view.phase === 'draw'}
       <div class="row">
-        <button type="button" class="ghost" disabled={!canFight} aria-label={t('tong.play.callDraw')} onclick={() => send({ t: 'fight' })}>{t('tong.play.drawFight')}</button>
+        <button type="button" class="ghost" {...reasoned(canFight ? null : t('reason.cannotDraw'))} aria-label={t('tong.play.callDraw')} onclick={() => { if (!canFight) return; send({ t: 'fight' }); }}>{t('tong.play.drawFight')}</button>
         {#if canTakeNow}<button type="button" onclick={tapDiscard} aria-label={t('tong.play.takeDiscard')}>{t('tong.play.take')}</button>{/if}
       </div>
     {:else if myTurn && view.phase === 'play'}
       <div class="row">
-        <button type="button" class="ghost" disabled={!canFight} aria-label={t('tong.play.callDraw')} onclick={() => send({ t: 'fight' })}>{t('tong.play.drawFight')}</button>
+        <button type="button" class="ghost" {...reasoned(canFight ? null : t('reason.cannotDraw'))} aria-label={t('tong.play.callDraw')} onclick={() => { if (!canFight) return; send({ t: 'fight' }); }}>{t('tong.play.drawFight')}</button>
         {#if meldOk}<button type="button" class="primary" onclick={() => send({ t: 'meld', cards: chosen })}>{t('tong.play.meld')}</button>{/if}
         {#if kind === 'set' && chosen.length === 4 && meldOk}<button type="button" aria-label={t('tong.play.meldSecret')} onclick={() => send({ t: 'meld', cards: chosen, hidden: true })}>{t('tong.play.secretBtn')}</button>{/if}
         <!-- laying off is optional: a card that fits a meld can still be discarded -->
-        {#if targets.length > 0}<button type="button" disabled={targets.length !== 1} onclick={() => targets[0] && layoff(targets[0].id)}>{t('tong.play.layOffBtn')}</button>{/if}
-        <button type="button" disabled={one === null || view.mustMeld !== null} onclick={() => one !== null && send({ t: 'discard', card: one })}>{t('tong.play.discardBtn')}</button>
+        {#if targets.length > 0}<button type="button" {...reasoned(targets.length === 1 ? null : t('reason.pickMeld'))} onclick={() => { if (targets.length !== 1) return; layoff(targets[0]!.id); }}>{t('tong.play.layOffBtn')}</button>{/if}
+        <button type="button" {...reasoned(view.mustMeld !== null ? t('reason.layMeld') : one === null ? t('reason.pickOne') : null)} onclick={() => { if (one === null || view.mustMeld !== null) return; send({ t: 'discard', card: one }); }}>{t('tong.play.discardBtn')}</button>
       </div>
     {/if}
     </div>
@@ -353,7 +354,7 @@
   .row button { min-height: 44px; padding: 5px 10px; font-size: .78rem; }
   .again { min-height: 44px; padding: 4px 8px; font-size: .72rem; }
   .handtools { display: flex; flex-direction: row; align-items: center; gap: 6px; }
-  .points { display: grid; place-items: center; align-content: center; min-width: 56px; height: 44px; padding: 0 8px; text-align: center; border: 2px solid var(--brass); border-radius: 22px; background: var(--felt-900); color: var(--cream); line-height: 1; }
+  .points { display: grid; place-items: center; align-content: center; min-width: 56px; min-height: 44px; padding: 0 8px; text-align: center; border: 2px solid var(--brass); border-radius: 22px; background: var(--felt-900); color: var(--cream); line-height: 1; }
   .points { row-gap: 1px; }
   .points small { font-size: .6875rem; font-weight: 600; color: var(--cream-dim); }
   .points b { font: 800 1.05rem/1 var(--font-display); color: var(--brass-soft); }

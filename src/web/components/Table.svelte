@@ -4,7 +4,7 @@
   import { session } from '../lib/session.svelte';
   import { seatPlacement } from '../lib/seat-placement';
   import SeatAvatar from './SeatAvatar.svelte';
-  import type { BannerSlot } from '../lib/banner.svelte';
+  import { showNotice, type BannerSlot } from '../lib/banner.svelte';
 
   /**
    * The five-zone table (docs/design/layout.md). Zones are stacked, each owns its box and nothing crosses a boundary:
@@ -51,6 +51,13 @@
     banner.plaque = mine;
     return () => { if (banner.plaque === mine) banner.plaque = null; };
   });
+  function explain(event: MouseEvent | KeyboardEvent) {
+    if (event instanceof KeyboardEvent && event.key !== 'Enter' && event.key !== ' ') return;
+    const button = (event.target as Element).closest<HTMLButtonElement>('button[aria-disabled="true"]');
+    if (!button || !event.currentTarget || !(event.currentTarget as Element).contains(button)) return;
+    if (event instanceof KeyboardEvent) event.preventDefault();
+    if (button.dataset.reason) showNotice(banner, button.dataset.reason, 'info', 2500);
+  }
 </script>
 
 <div class="table" data-game={room.gameId} class:finished class:bare class:arrange={expandedHand} style="--opponents: {opponents.length}">
@@ -62,7 +69,8 @@
     <div class="centre">{@render centre?.()}{@render children?.()}{#if expandedHand}{@render hand?.()}{/if}</div>
   </div>
 
-  <div class="strip">
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="strip" onclick={explain} onkeydown={explain}>
     {#if youId}<div class="mine" class:compact={decision}><SeatAvatar {room} {youId} playerId={youId} /></div>{/if}
     {#if finished}
       <div class="after">{#if afterSnippet}{@render afterSnippet()}{/if}</div>
@@ -83,8 +91,9 @@
     --text: var(--cream); --text-dim: var(--cream-dim); --accent: var(--brass-soft); --pos: var(--mint); --neg: #ff967a; --warn: #ffc861;
     --bg: var(--felt-800); --bg-raised: var(--felt-700); --bg-deep: var(--felt-900); --line: color-mix(in srgb, var(--brass) 50%, transparent);
     /* zone sizes: proportions of the stage height with floors and ceilings (docs/design/layout.md) */
-    --opp: clamp(46px, 15cqh, 60px);
-    --strip: clamp(48px, 13cqh, 56px);
+    --zs: 1;
+    --opp: calc(clamp(46px, 15cqh, 60px) * var(--zs));
+    --strip: calc(clamp(48px, 13cqh, 56px) * var(--zs));
     --share: .22;           /* hand card height as a share of the stage height */
     --bleed: 0;             /* how much of the hand may run off the bottom edge (never more than .22) */
     --rim: 8px;
@@ -94,17 +103,17 @@
     isolation: isolate; position: relative; flex: 1; min-width: 0; min-height: 0; display: grid; gap: 4px;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'opps' 'felt' 'strip' 'held';
-    grid-template-rows: var(--opp) minmax(0, 1fr) var(--strip) var(--hand);
+    grid-template-rows: minmax(var(--opp), auto) minmax(0, 1fr) minmax(var(--strip), auto) var(--hand);
   }
   /* Tong-its keeps its tall hand on phones; the bottom 22% may run off the edge (the index corner is at the top) */
   .table[data-game='tong-its'] { --share: .30; --bleed: .22; }
   @container stage (height >= 700px) { .table[data-game='tong-its'] { --share: .22; --bleed: 0; } }
   @container stage (height <= 340px) {
-    .table { --opp: 46px; --rim: 6px; }
+    .table { --opp: calc(46px * var(--zs)); --rim: 6px; }
     .table[data-game='tong-its'] { --share: .27; --bleed: .22; }
   }
-  .table.finished { grid-template-areas: 'opps' 'felt' 'strip'; grid-template-rows: var(--opp) minmax(0, 1fr) var(--strip); }
-  .table.bare, .table.arrange { grid-template-areas: 'felt' 'strip'; grid-template-rows: minmax(0, 1fr) var(--strip); }
+  .table.finished { grid-template-areas: 'opps' 'felt' 'strip'; grid-template-rows: minmax(var(--opp), auto) minmax(0, 1fr) minmax(var(--strip), auto); }
+  .table.bare, .table.arrange { grid-template-areas: 'felt' 'strip'; grid-template-rows: minmax(0, 1fr) minmax(var(--strip), auto); }
 
   /* zone 2: one row of seat tiles, clockwise from the player after me */
   /* above the felt: a tile's rising +/- delta and its reaction bubble hang below the tile and must paint over the felt, not under it */
@@ -126,7 +135,7 @@
 
   /* zone 4: my status | actions | tools */
   .strip { grid-area: strip; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 0; z-index: 3; }
-  .mine { flex: 0 0 clamp(160px, 28cqw, 200px); min-width: 0; display: flex; align-self: stretch; container-type: inline-size; }
+  .mine { flex: 0 0 clamp(172px, 30cqw, 212px); min-width: 0; display: flex; align-self: stretch; container-type: inline-size; }
   .mine.compact { flex: 0 0 84px; }
   .mine :global(.seat) { flex: 1; }
   .actions { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; align-items: center; }
@@ -137,7 +146,7 @@
   /* the strip sits on the page, which is cream in light mode: plain buttons carry their own felt fill so their cream text is always readable */
   .strip :global(button:not(.go):not(.stop):not(.primary):not(:disabled)) { background: var(--felt-700); color: var(--cream); border: 1px solid var(--brass); }
   /* disabled actions are opaque and dashed, never see-through over the felt, and keep readable text (>= 8:1) */
-  .actions :global(button:disabled), .tools :global(button:disabled) { opacity: 1; background: var(--felt-900); color: var(--cream-dim); border: 2px dashed color-mix(in srgb, var(--cream-dim) 55%, transparent); box-shadow: none; }
+  .actions :global(button:disabled), .tools :global(button:disabled), .strip :global(button[aria-disabled='true']) { opacity: 1; background: var(--felt-900); color: var(--cream-dim); border: 2px dashed color-mix(in srgb, var(--cream-dim) 55%, transparent); box-shadow: none; cursor: not-allowed; }
   .tools { flex: none; display: flex; align-items: center; gap: 6px; }
   .tools:empty { display: none; }
   .after { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px 10px; }
@@ -148,10 +157,23 @@
   /* the fan sizes a card from its box: card height = (box - 4) / 1.1376, so the box is card + lift + 6 (a hair over, so rounding never lands under the card minimum), centred on the zone */
   .heldbox { position: absolute; left: 0; right: 0; top: -3px; height: calc(var(--ch) + var(--lift) + 6px); display: flex; flex-direction: column; }
   .held:empty, .heldbox:empty { display: none; }
+  :global(.stage[data-large]) .table { --zs: 1.5; grid-template-rows: minmax(var(--opp), auto) minmax(100px, 1fr) minmax(var(--strip), auto) var(--hand); }
+  :global(.stage[data-large]) .table.finished { grid-template-rows: minmax(var(--opp), auto) minmax(100px, 1fr) minmax(var(--strip), auto); }
+  :global(.stage[data-large]) .table.bare, :global(.stage[data-large]) .table.arrange { grid-template-rows: minmax(100px, 1fr) minmax(var(--strip), auto); }
+  :global(.stage[data-large]) .opps { flex-wrap: wrap; }
+  :global(.stage[data-large]) .cell { flex: 1 1 140px; min-height: calc(46px * var(--zs)); }
+  :global(.stage[data-large]) .strip { flex-wrap: wrap; min-height: var(--strip); }
+  :global(.stage[data-large]) .mine, :global(.stage[data-large]) .mine.compact { flex: 1 1 180px; }
+  :global(.stage[data-large]) .actions :global(.row), :global(.stage[data-large]) .tools, :global(.stage[data-large]) .after { flex-wrap: wrap; }
+  :global(.stage[data-large]) .table.finished .felt { container-type: inline-size; }
+  :global(.stage[data-large]) .table.finished .centre { position: static; min-height: 100px; justify-content: flex-start; }
+  :global(.stage[data-large]) .table.finished { grid-template-rows: minmax(var(--opp), auto) auto minmax(var(--strip), auto); }
+  :global(.stage[data-large]) .table.finished.bare { grid-template-rows: auto minmax(var(--strip), auto); }
+  .table[data-game='tong-its'] .actions :global(button) { padding-inline: 8px; font-size: .75rem; }
   /* a narrow, unrotated stage (an upright desktop window): the strip becomes two rows, my status and tools above, the actions below */
   @container stage (width < 560px) and (aspect-ratio <= 1) {
-    .table { --strip: calc(2 * clamp(48px, 13cqh, 56px) + 4px); }
-    .table.finished { --strip: clamp(48px, 13cqh, 56px); }
+    .table { --strip: calc(2 * clamp(48px, 13cqh, 56px) * var(--zs) + 4px); }
+    .table.finished { --strip: calc(clamp(48px, 13cqh, 56px) * var(--zs)); }
     .strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'mine tools' 'actions actions'; gap: 4px 6px; align-items: center; }
     .finished .strip { display: flex; }
     .mine { grid-area: mine; width: auto; }

@@ -1,8 +1,16 @@
+# Round B (local)
+
+- Add a persisted Large text setting, scrolling play layout and crowded-scene coverage variants. Resize-text and reflow conformance remain unverified without browser testing.
+- Make room for Poker status and narrow banners; fit short Home screens, separate the waiting-room disclaimer, remove empty seat controls and accept compact totals in layout checks.
+
 # Changelog
 
 All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets are the findings of the 2026-11-14 pre-release audit.
 
 ## Layout zones (unreleased, 2026-12-04)
+
+- Show refused moves and reasons for unavailable actions in a single timed header notice, keeping the turn clock visible.
+- Show a temporary restore notice in the header after a hand is voided, with a host-only restore action; show server errors inside open sheets and clear stale notices on state changes. Scene fixtures do not persist large-text settings.
 
 A layout overhaul for phones, from the 2026-12-04 audit (every game, screen, state and size). Game rules, scoring, the animations (every `.ti .stock`, `.pd .mat`, `.pk .board`, `.ps .reveal` and `data-animation-*` hook is kept) and the Manila-night look are unchanged.
 

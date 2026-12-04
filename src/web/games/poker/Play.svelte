@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reasoned } from '../../lib/reason';
   import Table from '../../components/Table.svelte';
   import { cardMinimum, stageBasis } from '../../lib/card-layout';
   import { orientation } from '../../lib/orientation.svelte';
@@ -70,7 +71,7 @@
   <Table {room} finished={view.done} decision={raiseOpen && myTurn}>
   {#snippet plaque()}
   <div class="status" class:mine={myTurn} aria-live="polite">
-    <span class="msg">{#if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}{' · '}{/if}{/if}{status}</span>
+    <span class="msg">{#if !view.done && !myTurn && view.toAct}<strong>{nameOf(view.toAct)}</strong> <span class="phase-hint">{t('play.thinkingSuffix')}</span>{:else if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}<span class="phase-hint"> · {status}</span>{/if}{:else}{status}{/if}</span>
     <HowToPlay small title={t('play.howTo')} items={RULES.map((k) => t(k))} />
   </div>
   {/snippet}
@@ -117,8 +118,8 @@
   {/snippet}
   {#snippet actions()}
   {#if me !== null}
-    {#if canPre}
-      <div class="row"><button type="button" class="ghost" aria-pressed={pre} onclick={() => (pre = !pre)}>{t('poker.preFoldCheck')}</button></div>
+    {#if !myTurn && !view.done}
+      <div class="row"><button type="button" class="ghost" {...reasoned(canPre ? null : t('reason.cannotPre'))} aria-pressed={pre} onclick={() => { if (!canPre) return; pre = !pre; }}>{t('poker.preFoldCheck')}</button></div>
     {/if}
     {#if myTurn}
       {#if raiseOpen && bounds}
@@ -143,7 +144,7 @@
           {:else}
             <button type="button" class="go" onclick={() => onmove({ t: 'call' })}>{t('poker.call', { n: view.toCall })}</button>
           {/if}
-          <button type="button" disabled={bounds === null} onclick={() => (raiseOpen = true)}>{view.toCall === 0 ? t('poker.bet') : t('poker.raise')}</button>
+          <button type="button" {...reasoned(bounds === null ? t('reason.cannotRaise') : null)} onclick={() => { if (bounds === null) return; raiseOpen = true; }}>{view.toCall === 0 ? t('poker.bet') : t('poker.raise')}</button>
         </div>
       {/if}
     {/if}
@@ -180,6 +181,7 @@
   .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
   .nm, .kd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nm { font-size: .75rem; }
+  :global(.stage[data-large]) .pk { max-height: none; }
   .nm b { margin-left: .35em; color: var(--brass-soft); }
   .kd { font-size: .68rem; opacity: .8; }
   .hole { display: flex; flex-direction: column; gap: 2px; align-items: center; }

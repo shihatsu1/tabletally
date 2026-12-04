@@ -197,7 +197,7 @@ What differs from the draft above, and why:
 - **Plain strip buttons carry a felt fill**, because on a light page the strip sits on cream and cream text would vanish.
 - **The Last hand button moved into the header** (next to Points), not onto the felt.
 - **Quick reactions and phrase bubbles** keep floating above the tile for 2.5 s (transient, over the felt's top edge, never over cards); the draft's "replace the sub-line" idea was dropped to keep the animation.
-- **Not built (listed, not hidden)**: disabled actions stay `disabled` (not focusable with a reason in the banner); the banner refused-move channel; "Large tiles"; undo toast for void-last-hand; focus ring clipping for a bleeding hand.
+- **Not built (listed, not hidden)**: "Large tiles"; focus ring clipping for a bleeding hand.
 
 Added after the Codex implementation review (same day): the Tong-its pot box animation target is `.potbox` (it lives in the header banner); opponent seats stay in the DOM, hidden, while Pusoy hides the row, so flights and payout coins still land; collapsed Tong-its melds keep a hidden `data-animation-meld` target at the +N chip; during a Poker raise my tile stays as a compact tile; Pusoy Dos hints are a one-row decision mode that closes when a chip is chosen; scrub-select uses pointer capture on the fan and only `pointerup` selects; Sheet returns stray focus; the hand layer sits below the strip except while a scrub preview shows; the Pusoy reveal has a Skip button.
 
@@ -208,3 +208,10 @@ Round 2: waiting-room seats, controls and the horizontal invite use separate nor
 - Fight announcements flash for every player over the strip text; waiting players still see who answers.
 - During a fight, only the answering player's tools hide; waiting players keep Hand and Sort.
 - Waiting-room seats sit inside a padded felt-and-brass panel, with rising reaction bubbles.
+
+Round A: The header banner shows one timed notice, including refused moves and reasons for unavailable strip actions, while retaining the turn clock. Voiding a hand shows a temporary header notice to the table with a host-only restore action; the host confirmation remains. Server errors also appear inside an open menu or Points sheet.
+
+
+Round B (local): Large text is persisted per device and available in the navigation and play menu. It enlarges UI type by 150%, allows the play area to scroll, and lets opponents and controls wrap; card artwork retains its size. This is intended as the app-provided resize-text route for WCAG 1.4.4, but 200% browser text zoom and WCAG 1.4.10 reflow have not been verified and cannot be claimed from this change alone. Some content, including long names and card artwork, may still require separate accessibility treatment. The crowded coverage scenes accept `large=1`; visual verification remains required. The waiting disclaimer has its own grid track, short Home layouts are compressed, own Poker status has more room, and compact totals are accepted by the detector.
+
+Round C (local): Large text scales UI type to 150%, wraps header content, player names, result labels and controls, preserves avatars and score captions, and allows the play screen and sheet bodies to scroll. Coverage schedules both languages at 568x320 and 932x430 for every crowded scene player count, waiting rooms and Home. Browser rendering and WCAG 1.4.4/1.4.10 conformance remain unverified.

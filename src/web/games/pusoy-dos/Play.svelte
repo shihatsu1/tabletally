@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { reasoned } from '../../lib/reason';
   import { untrack } from 'svelte';
   import Table from '../../components/Table.svelte';
   import type { PdMove, PdView } from '../../../games/pusoy-dos/engine';
@@ -40,6 +41,8 @@
   const chosen = $derived(view.hand.filter((c) => picked.includes(c)));
   const problem = $derived(chosen.length === 0 ? null : playProblem(view, chosen));
   const canPlay = $derived(mine && chosen.length > 0 && problem === null);
+  const playReason = $derived(!mine ? t('reason.notTurn') : chosen.length === 0 ? t('reason.pickCards') : problem ? t(problem === 'cannotBeat' ? 'play.cannotBeat' : problem === 'mustInclude' ? 'play.leadFirst' : 'play.notPlay') : null);
+  const passReason = $derived(!mine ? t('reason.notTurn') : view.lead === null ? t('reason.mustLead') : null);
   const leadKind = $derived(view.lead ? withSuitOrder(view.suits, () => classify(view.lead!.cards))?.kind : null);
 
   // Optional hints: the weakest legal play of each kind (up to three), one tap to select its cards.
@@ -88,7 +91,7 @@
   <Table {room} finished={view.done} decision={hintsOn && mine}>
   {#snippet plaque()}
   <div class="status" class:mine aria-live="polite">
-    <span class="msg">{#if mine && !problem}<strong>{t('play.yourTurn')}</strong>{#if status}{' · '}{/if}{/if}{status}</span>
+    <span class="msg">{#if !view.done && !mine && view.turn}<strong>{nameOf(view.turn)}</strong> <span class="phase-hint">{t('play.thinkingSuffix')}</span>{:else if mine && !problem}<strong>{t('play.yourTurn')}</strong>{#if status}<span class="phase-hint"> · {status}</span>{/if}{:else}{status}{/if}</span>
     <HowToPlay small title={t('play.howTo')} items={RULES.map((k) => t(k))} />
   </div>
   {/snippet}
@@ -131,9 +134,9 @@
     {:else}
       <div class="row">
         <button type="button" class="ghost" aria-pressed={hintsOn} onclick={() => (hintsOn = !hintsOn)}>{t('play.hints')}</button>
-        <button type="button" class="go" disabled={!canPlay} onclick={play}>{t('play.playBtn')}</button>
-        <button type="button" class="ghost clear" disabled={picked.length === 0} onclick={() => (picked = [])}>{t('play.clear')}</button>
-        <button type="button" class="stop" disabled={!mine || view.lead === null} onclick={pass}>{t('play.passBtn')}</button>
+        <button type="button" class="go" {...reasoned(playReason)} onclick={play}>{t('play.playBtn')}</button>
+        <button type="button" class="ghost clear" {...reasoned(picked.length === 0 ? t('reason.nothingPicked') : null)} onclick={() => { if (picked.length === 0) return; picked = []; }}>{t('play.clear')}</button>
+        <button type="button" class="stop" {...reasoned(passReason)} onclick={() => { if (passReason) return; pass(); }}>{t('play.passBtn')}</button>
       </div>
     {/if}
   {/if}
@@ -174,6 +177,8 @@
   .status { min-height: 44px; padding: 0 8px; background: var(--bg); }
   .mat { flex: 1; min-height: 0; max-height: 100%; }
   .reveal { min-height: 0; overflow: hidden; }
+  :global(.stage[data-large]) .reveal { overflow: visible; }
+  :global(.stage[data-large]) .pd { max-height: none; }
   .pd :global(.finished .centre > .mat) { display: none; }
   .reveal { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .rv { min-width: 0; flex-direction: column; align-items: stretch; }

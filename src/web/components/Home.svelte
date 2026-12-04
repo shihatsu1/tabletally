@@ -185,6 +185,12 @@
     .scan { margin-top: 6px; }
     .warn { margin-top: 6px; padding: 6px 10px; font-size: .75rem; }
   }
+  @container stage (aspect-ratio > 1) and (height <= 340px) {
+    .tag { display: none; }
+    .home > .card, .join-pane > .card { padding: 6px 8px; }
+    .name-field { display: flex; align-items: center; gap: 4px; }
+    .name-field input { flex: 1; width: 0; }
+  }
   /* Upright (desktop portrait, or the keyboard is open): one column. */
   @container stage (aspect-ratio <= 1) {
     .home { grid-template-columns: minmax(0, 1fr); }

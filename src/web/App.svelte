@@ -8,7 +8,7 @@
   import Icon from './components/Icon.svelte';
   import Room from './components/Room.svelte';
   import { fx, setSound } from './lib/effects.svelte';
-  import { setLang, t, ui } from './lib/i18n.svelte';
+  import { setLang, setLargeText, t, ui } from './lib/i18n.svelte';
 
   let SceneRoute = $state<typeof import('./dev/SceneRoute.svelte').default | null>(null);
   if (import.meta.env.DEV) {
@@ -38,13 +38,14 @@
   });
 </script>
 
-<div class="stage" class:rotated={orientation.rotated}>
+<div class="stage" class:rotated={orientation.rotated} data-large={ui.largeText ? "true" : undefined}>
 <audio bind:this={voiceAudio} preload="auto"></audio>
 <main>
   <nav class="row">
     <a class="grow brand" href="#/">TableTally</a>
     <button type="button" class="ghost tog" aria-pressed={fx.sound} aria-label={`${t('nav.sound')}: ${t(fx.sound ? 'nav.on' : 'nav.off')}`} onclick={() => setSound(!fx.sound)}><Icon name={fx.sound ? 'sound' : 'sound-off'} /><span class="txt">{t('nav.sound')}: {t(fx.sound ? 'nav.on' : 'nav.off')}</span></button>
     <button type="button" class="ghost tog" aria-pressed={voice.on} aria-label={`${t('voice.setting')}: ${t(voice.on ? 'nav.on' : 'nav.off')}`} onclick={() => setVoice(!voice.on)}><Icon name="mic" /><span class="txt">{t('voice.setting')}: {t(voice.on ? 'nav.on' : 'nav.off')}</span></button>
+    <button type="button" class="ghost tog" aria-pressed={ui.largeText} aria-label={`${t('nav.largeText')}: ${t(ui.largeText ? 'nav.on' : 'nav.off')}`} onclick={() => setLargeText(!ui.largeText)}><span aria-hidden="true">Aa</span><span class="txt">{t('nav.largeText')}: {t(ui.largeText ? 'nav.on' : 'nav.off')}</span></button>
   </nav>
 
   {#if import.meta.env.DEV && hash.startsWith('#/dev/scene')}
@@ -66,7 +67,7 @@
     padding: var(--safe-top) max(12px, var(--safe-right)) var(--safe-bottom) max(12px, var(--safe-left)); }
   .stage.rotated { inset: auto; top: 0; left: 0; width: 100dvh; height: 100dvw; transform-origin: top left; transform: translateX(100vw) rotate(90deg);
     --safe-top: env(safe-area-inset-right); --safe-right: env(safe-area-inset-bottom); --safe-bottom: env(safe-area-inset-left); --safe-left: env(safe-area-inset-top); }
-  @container stage (aspect-ratio <= 1) { main { max-width: 520px; } }
+
 
   main { max-width: 1180px; margin: 0 auto; padding: 10px 0 40px; }
   nav { margin-top: 6px; }
@@ -78,16 +79,21 @@
   .tog[aria-pressed='false'] :global(svg) { opacity: .7; }
   footer { font-size: var(--step--2); margin: 28px auto 0; text-align: center; max-width: 42ch; line-height: 1.5; }
   .short-disclaimer { display: none; }
+  .stage[data-large] { font-size: 150%; --zs: 1.5; }
+  .stage[data-large] :global(:is(.name, .sub, .live small, .who, .mk, .cap, .pn, .nm, .kd, button)) { white-space: normal; text-overflow: clip; overflow: visible; overflow-wrap: break-word; }
+  :global(html:has(.stage[data-large])) { font-size: 150%; }
+  :global(html:has(.stage[data-large]) body) { font-size: .666667rem; }
+  @container stage (aspect-ratio <= 1) { main { max-width: 520px; } }
+  @container stage (width < 700px) { .tog { width: 44px; min-width: 44px; padding: 0; justify-content: center; } .tog .txt { display: none; } }
   /* Short stages (a phone held sideways): icon-only toggles, slimmer bar and footer. */
-  @container stage (height < 460px) {
-    main:has(:global(.waiting)) { height: calc(100cqh - var(--safe-top) - var(--safe-bottom)); display: grid; grid-template-rows: 44px minmax(0, 1fr) auto; }
-    main:has(:global(.waiting)) footer { margin: 0; }
+  @container stage (aspect-ratio > 1) {
+    main:has(:global(.waiting)) { height: calc(100cqh - var(--safe-top) - var(--safe-bottom)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; padding-bottom: 0; }
+    main:has(:global(.waiting)) footer { margin: 0; position: relative; z-index: 1; }
   }
   @container stage (height < 520px) {
     main { padding: 2px 0; }
     nav { margin-top: 0; flex-wrap: nowrap; }
-    .tog { width: 44px; height: 44px; flex: none; padding: 0; justify-content: center; }
-    .tog .txt { display: none; }
+
     .full-disclaimer { display: none; }
     .short-disclaimer { display: inline; }
     footer { margin: 4px auto 0; max-width: none; font-size: .7rem; line-height: 1.25; }

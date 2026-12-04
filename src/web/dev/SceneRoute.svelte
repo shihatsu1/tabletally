@@ -1,7 +1,7 @@
 <script lang="ts">
   import Home from '../components/Home.svelte';
   import Room from '../components/Room.svelte';
-  import { setLang } from '../lib/i18n.svelte';
+  import { setLang, setLargeText } from '../lib/i18n.svelte';
   import { session } from '../lib/session.svelte';
   import { reach, sceneList } from './scenes';
 
@@ -10,6 +10,7 @@
   const globals = window as Window & { __ttScenes?: typeof sceneList; __ttReady?: boolean; __ttUnreachable?: boolean; __ttViewer?: { id: string; name: string; total: number; players: { id: string; name: string }[] }; __ttHasHand?: boolean };
   globals.__ttScenes = sceneList;
   globals.__ttReady = false;
+  setLargeText(params.get('large') === '1', false);
   setLang(params.get('lang') === 'fil' ? 'tl' : 'en');
   document.documentElement.dataset.theme = params.get('theme') === 'light' ? 'light' : 'dark';
   // what a phone that is not seated sees (open / full / started), and the home page itself (no room needed)

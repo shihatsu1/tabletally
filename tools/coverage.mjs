@@ -110,6 +110,9 @@ for (const scene of picked) for (const n of scene.players) {
     if (scene.naOrReason) { cellsOf.set(`${scene.id}|${n}|${size}`, `N/A:${scene.naOrReason}`); continue; }
     jobs.push(() => runCell({ scene, n, size, after: DOM_STEPS[scene.id], atMs: AT_MS[scene.id] }));
   }
+  if (variants && !scene.naOrReason && (crowded.has(scene.id) || ['waiting-full-before-deal', 'lobby-waiting', 'home', 'home-more'].includes(scene.id))) {
+    for (const size of ['568x320', '932x430']) for (const lang of ['en', 'fil']) jobs.push(() => runCell({ scene, n, size, query: `&large=1&lang=${lang}`, tag: `large-${lang}`, after: DOM_STEPS[scene.id], atMs: AT_MS[scene.id] }));
+  }
   if (variants && !scene.naOrReason && crowded.has(scene.id) && n === Math.max(...scene.players)) {
     for (const size of ['568x320', '932x430']) {
       for (const [theme, lang] of [['dark', 'en'], ['light', 'en'], ['dark', 'fil'], ['light', 'fil']]) jobs.push(() => runCell({ scene, n, size, query: `&theme=${theme}&lang=${lang}`, tag: `${theme}-${lang}` }));

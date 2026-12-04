@@ -46,6 +46,8 @@
   .scrim { position: fixed; inset: 0; z-index: 50; background: #0008; }
   .sheet { position: fixed; z-index: 51; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 24px)); max-height: calc(100% - 24px); display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--bg, #0b2f25); box-shadow: 0 12px 30px #000a; color: var(--text); }
   .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--font-display); font-size: var(--step-0); }
-  .head button { min-height: 44px; }
+  .head { flex: none; min-width: 0; }
+  .head strong { overflow-wrap: anywhere; }
+  .head button { min-height: 44px; flex: none; }
   .body { min-height: 0; overflow-y: auto; display: grid; gap: 10px; }
 </style>
