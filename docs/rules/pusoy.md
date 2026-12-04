@@ -41,7 +41,7 @@ Example, 3 players, stake 1. A vs B: A wins top and bottom, B the middle. A vs C
 
 ### Royalties (on by default)
 
-Bonus units for strong rows, paid by every other player by default (or only by players whose row you beat). They are added to the row result. The default is the **classic** table: three of a kind on top 3, full house in the middle 2, four of a kind in the middle 4, straight flush in the middle 5, royal flush in the middle 5, four of a kind at the bottom 4, straight flush at the bottom 5, royal flush at the bottom 5. Two other tables are offered (Wikipedia, PlayTime) and every amount can be edited. **These defaults follow Philippine card-app guides and are not checked against an official rulebook.**
+Bonus units for strong rows are paid only by opponents beaten in that row by default since 2026-12-04: a row winner should not pay the royalty on that row, and a tie does not pay either. The all-opponents mode remains an option and existing tables retain their saved setting. They are added to the row result. The default is the **classic** table: three of a kind on top 3, full house in the middle 2, four of a kind in the middle 4, straight flush in the middle 5, royal flush in the middle 5, four of a kind at the bottom 4, straight flush at the bottom 5, royal flush at the bottom 5. Two other tables are offered (Wikipedia, PlayTime) and every amount can be edited. **These defaults follow Philippine card-app guides and are not checked against an official rulebook.**
 
 ### Naturals (on by default)
 

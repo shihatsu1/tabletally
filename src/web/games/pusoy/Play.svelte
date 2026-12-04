@@ -226,11 +226,15 @@
         {/if}
       {/if}
     {/snippet}
+    {#snippet tools()}
+      {#if !revealing && !settled && view.you !== null && layout.length === 13}
+        <button type="button" class="swap-tool" aria-label={t('pusoy.play.swapRows')} title={t('pusoy.play.swapRows')} onclick={swapRows}>⇅ <span>{t('pusoy.play.swapRows')}</span></button>
+      {/if}
+    {/snippet}
     {#snippet actions()}
       {#if !revealing && !settled && view.you !== null && layout.length === 13}
         <div class="acts">
           {#each view.eligible as key (key)}<button type="button" class="nat-btn" onclick={() => onmove({ t: 'natural', key })}>{t('pusoy.play.declare', { name: t(`pusoy.n.${key}`), n: view.naturalValues[key] ?? 0 })}</button>{/each}
-          <button type="button" onclick={swapRows}>⇅ {t('pusoy.play.swapRows')}</button>
           <button type="button" class="primary" {...reasoned(problem === null ? null : t(problem === 'order' ? 'pusoy.play.order' : 'reason.placeCards'))} onclick={confirm}>{t('pusoy.play.confirm')}</button>
         </div>
       {/if}
@@ -239,6 +243,8 @@
 </div>
 
 <style>
+  .swap-tool { min-height: 44px; border-radius: 999px; }
+  @container stage (width < 700px) { .swap-tool { min-width: 44px; padding-inline: 10px; } .swap-tool span { display: none; } }
   .ps { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; max-height: 100%; }
   .help-slot { flex: none; display: grid; place-items: center; }
   .help-slot.corner { position: absolute; right: 0; top: -4px; z-index: 6; }
@@ -296,6 +302,8 @@
   .reveal { display: grid; grid-template-columns: repeat(var(--players), minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
   @container stage (height <= 460px) { .player { padding: 3px; } .vs { display: none; } }
   .reveal.stack { grid-template-rows: minmax(0, 1fr); }
+  :global(.stage[data-large]) .reveal, :global(.stage[data-large]) .reveal.stack { grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); grid-template-rows: auto; flex: none; }
+  :global(.stage[data-large]) .player { min-height: max-content; }
   /* the line can sit above the felt, so it carries its own dark backing */
   .legend { margin: 0; padding: 0 12px; min-height: 44px; display: grid; place-items: center; border-radius: 999px; background: var(--felt-900); color: var(--cream); font-size: .85rem; }
   /* tall stages (tablets): the row name goes above its cards, and the cards take the height that is free */

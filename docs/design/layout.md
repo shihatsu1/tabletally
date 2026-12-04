@@ -1,3 +1,9 @@
+# Table-first play layout (2026-12-04)
+
+Normal landscape play uses the felt as the base layer below the header. Seats overlap its upper rim; my status is at bottom left, the hand is at the bottom between the side controls, actions overlap the lower rim, and tools sit at the right edge. Seat names truncate and scores retain their captions. The turn banner remains in the header. The felt centre reserves its upper 15%, side 9%, and the hand height plus 40 px below for overlays. Pusoy arrange instead reserves the side 12% and lower 18% for its controls. Poker places its ordinary actions at the right edge; raise decisions use the central action area. Tong-its places the two opponents' melds at the sides and the player's melds lower left, with piles in the middle. Card minimums and Tong-its bleed remain in card-layout.ts and zones.ts. Results, large text, and narrow upright windows retain their flow layout. These dimensions describe normal play; they do not prove that every game centre fits at every size.
+
+The historical draft and as-built notes below describe the previous stacked layout and are retained for context.
+
 # Layout system (Phase 2 draft, not implemented yet)
 
 Status: **approved 2026-12-04** (the user accepted every recommendation in the decisions list at the end: Tong-its option A, seats leave the rim, compact tile, results lose the bottom Deal row, abbreviated big totals, 24 px strips kept as a standing exception with scrub-select and keyboard arrows, void-last-hand keeps its confirm dialog, Large tiles recorded as a known gap and not built). Phase 3 implemented on branch `layout-zones` (see "As built" at the end). Mockups: `~/Movies/TableTally audit 2026-12-04/phase2/boards/` (BEFORE = real app, AFTER = mockup built from the real tokens, fonts and card sprite; `mockup-source/index.html` regenerates them). Audit evidence: `docs/audit/layout-2026-12-04.md`.

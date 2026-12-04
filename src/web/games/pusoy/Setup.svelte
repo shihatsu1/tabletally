@@ -12,4 +12,4 @@
   {#each ['fixed', '1-6'] as k (k)}<button type="button" class="ghost" aria-pressed={pick === k} onclick={() => onchange({ ...setup, ...PICKS[k as 'fixed' | '1-6'] })}>{t(`opt.pusoySystem.${k}`)}</button>{/each}
   <small class="dim">{t(`opt.pusoySystem.${pick ?? 'fixed'}.help`)}</small>
 </fieldset>
-<p class="dim">{t('pusoy.royalties.on')}</p>
+<p class="dim">{t('pusoy.royalties.on')} — {t(`pusoy.mode.${setup.royaltyMode}`)}</p>

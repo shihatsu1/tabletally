@@ -42,6 +42,8 @@ export interface TongItsInput {
   stake: number;
   /** Losers who had no meld exposed. */
   burned?: string[];
+  /** Losers who folded a challenged Draw: they pay the ordinary win amount, not the challenge premium. */
+  folded?: string[];
   aces?: number;
   secrets?: number;
   longRuns?: number;
@@ -72,6 +74,12 @@ export function baseChips(setup: TongItsSetup, ending: Ending): number {
   if (ending === 'normal') return setup.winChips;
   const [chips, mode] = ending === 'tongits' ? [setup.tongitsChips, setup.tongitsMode] : [setup.challengeChips, setup.challengeMode];
   return mode === 'replace' ? chips : setup.winChips + chips;
+}
+
+/** A loser who folded a challenged Draw pays only the ordinary win amount; one who fought and lost pays the premium. */
+function loserBase(setup: TongItsSetup, input: TongItsInput, id: string): number {
+  const folded = input.ending === 'challenge' && input.folded?.includes(id) === true;
+  return baseChips(setup, folded ? 'normal' : input.ending);
 }
 
 export const tongIts: GameModule<TongItsSetup, TongItsInput> = {
@@ -110,6 +118,10 @@ export const tongIts: GameModule<TongItsSetup, TongItsInput> = {
     if (!['normal', 'tongits', 'challenge'].includes(input.ending as string)) problems.push('pick how the hand ended');
 
     const burned = input.burned;
+    const foldedIds = input.folded;
+    if (foldedIds !== undefined && (!Array.isArray(foldedIds) || new Set(foldedIds).size !== foldedIds.length || !foldedIds.every((id) => typeof id === 'string' && players.includes(id) && id !== winner))) {
+      problems.push('folded players must be other players, each listed once');
+    }
     if (burned !== undefined) {
       if (!Array.isArray(burned) || new Set(burned).size !== burned.length || !burned.every((id) => typeof id === 'string' && players.includes(id) && id !== winner)) {
         problems.push('burned players must be other players, each listed once');
@@ -133,12 +145,12 @@ export const tongIts: GameModule<TongItsSetup, TongItsInput> = {
       (input.longRuns ?? 0) * setup.longRunChips +
       (input.sagasa ?? 0) * setup.sagasaChips;
     const pot = (input.potDeals ?? 0) * setup.potAnte;
-    const base = baseChips(setup, input.ending) + bonus + pot;
+    const extras = bonus + pot;
 
     const net: Record<string, number> = {};
     let won = 0;
     for (const id of losers) {
-      const chips = base + (input.burned?.includes(id) ? setup.burnedChips : 0);
+      const chips = loserBase(setup, input, id) + extras + (input.burned?.includes(id) ? setup.burnedChips : 0);
       net[id] = 0 - chips * input.stake;
       won += chips * input.stake;
     }
@@ -161,7 +173,10 @@ export const tongIts: GameModule<TongItsSetup, TongItsInput> = {
       for (const id of payers) net[id] = 0 - chips * input.stake;
       lines.push({ ...item, params: { ...item.params, chips, stake: input.stake, each: chips * input.stake }, net });
     };
-    step({ key: `ex.ti.base.${input.ending}` }, losers, baseChips(setup, input.ending));
+    const folders = input.ending === 'challenge' ? losers.filter((id) => input.folded?.includes(id)) : [];
+    const fighters = losers.filter((id) => !folders.includes(id));
+    step({ key: `ex.ti.base.${input.ending}` }, fighters, baseChips(setup, input.ending));
+    step({ key: 'ex.ti.base.folded' }, folders, baseChips(setup, 'normal'));
     step({ key: 'ex.ti.aces', params: { count: input.aces ?? 0 } }, losers, (input.aces ?? 0) * setup.aceChips);
     step({ key: 'ex.ti.secrets', params: { count: input.secrets ?? 0 } }, losers, (input.secrets ?? 0) * setup.secretChips);
     step({ key: 'ex.ti.longRuns', params: { count: input.longRuns ?? 0 } }, losers, (input.longRuns ?? 0) * setup.longRunChips);

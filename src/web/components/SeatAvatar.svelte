@@ -12,7 +12,7 @@
   import TurnRing from './TurnRing.svelte';
   import { potContender } from '../games/tong-its/pot';
 
-  let { room, youId, playerId }: { room: RoomView; youId: string | null; playerId: string } = $props();
+  let { room, youId, playerId, tableBadge = false }: { room: RoomView; youId: string | null; playerId: string; tableBadge?: boolean } = $props();
   const p = $derived(room.players.find(player => player.id === playerId)!);
 
   const gameUi = $derived(gameUis[room.gameId]);
@@ -56,7 +56,7 @@
 </script>
 
 
-    <div class="seat" data-animation-seat={p.id} class:turn={pending.has(p.id)} class:mine={p.id === youId} class:out={info?.out} role="group"
+    <div class="seat" data-animation-seat={p.id} class:poker={room.gameId === 'poker'} class:badge={tableBadge} class:turn={pending.has(p.id)} class:mine={p.id === youId} class:out={info?.out} role="group"
       aria-label={`${p.name}${p.id === youId ? `, ${t('room.you')}` : ''}: ${fmt(total)} ${room.unit}${info?.cards !== undefined ? `, ${t('play.cardsLeft', { n: info.cards })}` : ''}${info?.text ? `, ${info.text}` : ''}${room.gameId === 'tong-its' && crown === p.id ? `, ${t('tong.streak', { name: p.name })}` : ''}`}>
       <span class="avatar" class:dimmed={pending.has(p.id)} ><span aria-hidden="true">{initials}</span>{#if pending.has(p.id)}<TurnRing label={doing} />{/if}</span>
       <span class="top">
@@ -137,4 +137,28 @@
   @keyframes rise { 0% { opacity: 0; transform: translate(-50%, 8px); } 10% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -10px); } }
   @keyframes bubble { 0% { transform: translate(-50%, -4px) scale(.5); opacity: 0; } 12% { transform: translate(-50%, 2px) scale(1.1); opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(-50%, 10px); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .seat.turn, .delta, .react { animation: none; } }
+  @container stage (width >= 560px) or (aspect-ratio > 1) {
+    /* a corner badge: avatar on the left, name, status and score beside it (about 44 px tall, so the felt keeps its height) */
+    :global(.stage:not([data-large])) .seat.badge { display: grid; grid-template-columns: 42px minmax(0, 1fr); grid-template-areas: 'av top' 'av live' 'av total'; column-gap: 8px; row-gap: 0; align-items: center; padding: 0; border: 0; border-radius: 0; background: transparent; min-height: 0; text-align: left; box-shadow: none; }
+    :global(.stage:not([data-large])) .badge .avatar { grid-area: av; display: grid; width: 42px; height: 42px; flex: none; }
+    :global(.stage:not([data-large])) .seat.badge.turn { border-color: transparent; box-shadow: none; background: transparent; animation: none; outline: 0; }
+    :global(.stage:not([data-large])) .badge.turn .avatar { box-shadow: 0 0 0 2px var(--brass-soft); }
+    :global(.stage:not([data-large])) .badge .top { grid-area: top; min-width: 0; justify-content: flex-start; align-self: auto; }
+    :global(.stage:not([data-large])) .badge .name { font-size: .72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    :global(.stage:not([data-large])) .badge .dot { display: none; }
+    :global(.stage:not([data-large])) .badge .live { grid-area: live; align-self: center; justify-content: flex-start; max-width: 100%; min-height: 0; }
+    :global(.stage:not([data-large])) .badge .live:not(.tagged) .live-text { display: none; }
+    :global(.stage:not([data-large])) .badge .sub { position: static; background: none; border: 0; padding: 0; font-size: .68rem; color: var(--cream-dim); }
+    :global(.stage:not([data-large])) .badge .total { grid-area: total; display: flex; gap: 3px; font-size: .75rem; justify-content: flex-start; }
+    :global(.stage:not([data-large])) .badge .total .cap { display: inline; margin: 0; }
+    :global(.stage:not([data-large])) .seat.badge.poker:not(.mine) { grid-template-areas: 'av top' 'live live' 'total total'; }
+    :global(.stage:not([data-large])) .badge.poker:not(.mine) .live-text { display: inline; flex: none; overflow: visible; text-overflow: clip; }
+    :global(.stage:not([data-large])) .badge.poker:not(.mine) .total { white-space: nowrap; }
+    :global(.stage:not([data-large])) .badge.poker:not(.mine) .state-tag { display: none; }
+    /* my own badge is only the avatar, a YOU tag and my score: the hand sits right beside it */
+    :global(.stage:not([data-large])) .seat.badge.mine { grid-template-columns: 42px; grid-template-areas: 'av' 'total'; text-align: center; position: relative; }
+    :global(.stage:not([data-large])) .badge.mine .top { position: absolute; top: -6px; left: 24px; width: auto; }
+    :global(.stage:not([data-large])) .badge.mine .name, :global(.stage:not([data-large])) .badge.mine .live { display: none; }
+    :global(.stage:not([data-large])) .badge.mine .total { justify-content: center; font-size: .7rem; }
+  }
 </style>

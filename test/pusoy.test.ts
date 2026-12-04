@@ -84,6 +84,13 @@ describe('royalties', () => {
     expect(run(s, ['A', 'B'], { stake: 1, rows: r, royalties: { A: { front: 'trips' } } })).toEqual({ A: 3 - 1, B: -(3 - 1) });
   });
 
+  it('a middle row winner does not pay the losing full house royalty', () => {
+    const r = rows([['A', 'B']], [['B'], ['A']], [['A', 'B']]);
+    const input: PusoyInput = { stake: 1, rows: r, royalties: { A: { middle: 'fullHouse' }, B: { middle: 'quads' } } };
+    expect(run(sys('1-6', { royalties: true, royaltyMode: 'on-win' }), ['A', 'B'], input)).toEqual({ A: -5, B: 5 });
+    expect(run(sys('1-6', { royalties: true, royaltyMode: 'all' }), ['A', 'B'], input)).toEqual({ A: -3, B: 3 });
+  });
+
   it('presets give the documented values', () => {
     expect(ROYALTY_PRESETS.classic['front.trips']).toBe(3);
     expect(ROYALTY_PRESETS.classic['middle.fullHouse']).toBe(2);
@@ -133,7 +140,7 @@ describe('naturals', () => {
 
   it('the table defaults are fixed, royalties on, and the Philippine naturals (dragon 13, three kinds worth 3)', () => {
     const d = defaultSetup();
-    expect(d).toMatchObject({ system: 'fixed', majorityBonus: 0, scoopBonus: 0, foul: 'scoop', royalties: true, royaltyPreset: 'classic', naturals: true });
+    expect(d).toMatchObject({ system: 'fixed', majorityBonus: 0, scoopBonus: 0, foul: 'scoop', royalties: true, royaltyPreset: 'classic', royaltyMode: 'on-win', naturals: true });
     expect(d.natural).toMatchObject({ dragon: 13, sixPairs: 3, threeStraights: 3, threeFlushes: 3, pureDragon: 0 });
     // a dragon sweeps the table: 13 from each of the 3 opponents
     expect(run(d, ['A', 'B', 'C', 'D'], { stake: 1, rows: rows([['B', 'C', 'D']], [['B', 'C', 'D']], [['B', 'C', 'D']]), naturals: { A: 'dragon' } })).toEqual({ A: 39, B: -13, C: -13, D: -13 });

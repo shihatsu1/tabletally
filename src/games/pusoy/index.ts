@@ -103,7 +103,7 @@ export function defaultSetup(): PusoySetup {
   return {
     system: 'fixed', majorityBonus: 0, scoopBonus: 0,
     foul: 'scoop', foulFlat: 3,
-    royalties: true, royaltyPreset: 'classic', royaltyMode: 'all', royalty: { ...ROYALTY_PRESETS.classic },
+    royalties: true, royaltyPreset: 'classic', royaltyMode: 'on-win', royalty: { ...ROYALTY_PRESETS.classic },
     naturals: true, natural: { ...NATURAL_DEFAULTS },
   };
 }

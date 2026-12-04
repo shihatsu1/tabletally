@@ -6,11 +6,9 @@
   import SeatAvatar from './SeatAvatar.svelte';
   import { showNotice, type BannerSlot } from '../lib/banner.svelte';
 
-  /**
-   * The five-zone table (docs/design/layout.md). Zones are stacked, each owns its box and nothing crosses a boundary:
-   *   opponents row | felt (the rim is the felt's own border) | action strip (my status, actions, tools) | hand.
-   * The header lives in PlayScreen; the turn banner is registered into it. The game-specific class names the animations
-   * bind to (.ti .stock, .pd .mat, .pk .board, .ps .reveal, [data-animation-*]) stay on the games' own elements.
+  /** Shared table: landscape play overlays seats, controls and hand on the felt;
+   * results, large text and narrow upright stages retain the flow layout.
+   * Animation targets remain on each game's own elements.
    */
   interface Props {
     room: RoomView;
@@ -62,7 +60,7 @@
 
 <div class="table" data-game={room.gameId} class:finished class:bare class:arrange={expandedHand} style="--opponents: {opponents.length}">
     <div class="opps" class:ghost={bare || expandedHand} class:one={opponents.length === 1} class:two={opponents.length === 2} aria-label={bare || expandedHand ? undefined : room.name} aria-hidden={bare || expandedHand ? "true" : undefined} inert={bare || expandedHand}>
-      {#each opponents as p (p.id)}<div class="cell"><SeatAvatar {room} {youId} playerId={p.id} /></div>{/each}
+      {#each opponents as p, i (p.id)}<div class="cell" data-edge={p.edge} style="--seat-x: {opponents.length === 1 ? 50 : i * 100 / (opponents.length - 1)}%"><SeatAvatar {room} {youId} playerId={p.id} tableBadge={!finished} /></div>{/each}
     </div>
 
   <div class="felt">
@@ -71,7 +69,7 @@
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="strip" onclick={explain} onkeydown={explain}>
-    {#if youId}<div class="mine" class:compact={decision}><SeatAvatar {room} {youId} playerId={youId} /></div>{/if}
+    {#if youId}<div class="mine" class:compact={decision}><SeatAvatar {room} {youId} playerId={youId} tableBadge={!finished} /></div>{/if}
     {#if finished}
       <div class="after">{#if afterSnippet}{@render afterSnippet()}{/if}</div>
     {:else}
@@ -155,9 +153,9 @@
   .held { grid-area: held; position: relative; z-index: 1; min-width: 0; min-height: 0; overflow: visible; }
   .held:has(:global(.scrub-preview)) { z-index: 6; }
   /* the fan sizes a card from its box: card height = (box - 4) / 1.1376, so the box is card + lift + 6 (a hair over, so rounding never lands under the card minimum), centred on the zone */
-  .heldbox { position: absolute; left: 0; right: 0; top: -3px; height: calc(var(--ch) + var(--lift) + 6px); display: flex; flex-direction: column; }
+  .heldbox { position: absolute; left: 0; right: 0; min-width: 0; top: -3px; height: calc(var(--ch) + var(--lift) + 6px); display: flex; flex-direction: column; }
   .held:empty, .heldbox:empty { display: none; }
-  :global(.stage[data-large]) .table { --zs: 1.5; grid-template-rows: minmax(var(--opp), auto) minmax(100px, 1fr) minmax(var(--strip), auto) var(--hand); }
+  :global(.stage[data-large]) .table { --zs: 1.5; flex: none; min-height: max-content; grid-template-rows: minmax(var(--opp), auto) minmax(100px, 1fr) minmax(var(--strip), auto) var(--hand); }
   :global(.stage[data-large]) .table.finished { grid-template-rows: minmax(var(--opp), auto) minmax(100px, 1fr) minmax(var(--strip), auto); }
   :global(.stage[data-large]) .table.bare, :global(.stage[data-large]) .table.arrange { grid-template-rows: minmax(100px, 1fr) minmax(var(--strip), auto); }
   :global(.stage[data-large]) .opps { flex-wrap: wrap; }
@@ -170,6 +168,11 @@
   :global(.stage[data-large]) .table.finished { grid-template-rows: minmax(var(--opp), auto) auto minmax(var(--strip), auto); }
   :global(.stage[data-large]) .table.finished.bare { grid-template-rows: auto minmax(var(--strip), auto); }
   .table[data-game='tong-its'] .actions :global(button) { padding-inline: 8px; font-size: .75rem; }
+  /* narrow phones: a 13-card hand needs the whole width beside my badge, so the tools column rides above the hand instead of beside it */
+  @container stage (width < 640px) {
+    :global(.stage:not([data-large])) .table:not(.finished):not([data-game='poker']) .held { right: 12%; }
+    :global(.stage:not([data-large])) .table:not(.finished):not([data-game='poker']):not(.arrange) .tools { bottom: calc(var(--hand) + 6px); }
+  }
   /* a narrow, unrotated stage (an upright desktop window): the strip becomes two rows, my status and tools above, the actions below */
   @container stage (width < 560px) and (aspect-ratio <= 1) {
     .table { --strip: calc(2 * clamp(48px, 13cqh, 56px) * var(--zs) + 4px); }
@@ -179,5 +182,27 @@
     .mine { grid-area: mine; width: auto; }
     .tools { grid-area: tools; }
     .actions { grid-area: actions; }
+  }
+  /* Normal landscape play: the felt is the base layer and controls sit over its edge. */
+  @container stage (width >= 560px) or (aspect-ratio > 1) {
+    :global(.stage:not([data-large])) .table:not(.finished) { display: block; }
+    :global(.stage:not([data-large])) .table:not(.finished) .felt { position: absolute; inset: 0 5% 5%; }
+    :global(.stage:not([data-large])) .table:not(.finished) .centre { inset: max(15%, 46px) 9% calc(var(--hand) + 40px); padding: 0; }
+    :global(.stage:not([data-large])) .table.arrange:not(.finished) .centre { inset: 3% 12% 18%; }
+    :global(.stage:not([data-large])) .table:not(.finished) .opps:not(.ghost) { position: absolute; inset: 0 0 auto; height: 50px; display: block; }
+    :global(.stage:not([data-large])) .table:not(.finished) .cell { position: absolute; left: var(--seat-x); top: 0; transform: translateX(calc(var(--seat-x) * -1)); width: min(clamp(122px, 19cqw, 152px), calc(100% / var(--opponents) - 2px)); display: block; }
+    :global(.stage:not([data-large])) .table:not(.finished) .strip { position: absolute; inset: 0; display: block; pointer-events: none; }
+    :global(.stage:not([data-large])) .table:not(.finished) .strip > * { pointer-events: auto; }
+    :global(.stage:not([data-large])) .table:not(.finished) .mine { position: absolute; left: 0; bottom: 0; width: 56px; display: block; }
+    :global(.stage:not([data-large])) .table:not(.finished) .actions { position: absolute; left: 15%; right: 15%; bottom: calc(var(--hand) - 5px); }
+    :global(.stage:not([data-large])) .table.arrange:not(.finished) .actions { bottom: 4%; }
+    :global(.stage:not([data-large])) .table.arrange:not(.finished) .actions { right: 30%; }
+    :global(.stage:not([data-large])) .table:not(.finished) .tools { position: absolute; right: 0; bottom: 0; display: flex; flex-direction: column; }
+    :global(.stage:not([data-large])) .table:not(.finished) .tools :global(.handtools) { flex-direction: column; }
+    :global(.stage:not([data-large])) .table:not(.finished) .held { position: absolute; left: 12%; right: max(12%, 84px); bottom: 0; height: var(--hand); }
+    :global(.stage:not([data-large])) .table[data-game='pusoy-dos']:not(.finished) .held { right: 20%; }
+    :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .actions:not(.decision) { left: auto; right: 0; bottom: 0; }
+    :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .actions:not(.decision) :global(.row) { flex-direction: column; align-items: stretch; gap: 2px; }
+    :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .held { right: 20%; }
   }
 </style>

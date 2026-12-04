@@ -474,6 +474,9 @@ function result(s: TiState): Record<string, unknown> | null {
   const input: Partial<TongItsInput> & { winner: string; ending: Ending } = { winner, ending };
   const burned = s.players.filter((id) => id !== winner && !safeFromBurn(s, id));
   if (burned.length > 0) input.burned = burned;
+  // Only a challenged Draw has a premium; a loser who folded it pays the ordinary amount instead.
+  const folders = (s.end.folded ?? []).filter((id) => id !== winner);
+  if (ending === 'challenge' && folders.length > 0) input.folded = folders;
   const aces = [...(s.hands[winner] as Card[]), ...mine.flatMap((m) => m.cards)].filter((c) => rankOf(c) === 1).length;
   let secrets = mine.filter((m) => m.hidden).length;
   let longRuns = mine.filter((m) => m.kind === 'run' && m.cards.length >= 5).length;

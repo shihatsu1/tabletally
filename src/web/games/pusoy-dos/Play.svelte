@@ -124,6 +124,11 @@
     <div class="hand"><CardFan cards={view.hand} spread={0} selected={picked} onpick={toggle} maxW={200} label={t('play.yourHand')} /></div>
   {/if}
   {/snippet}
+  {#snippet tools()}
+    {#if view.you !== null && !view.done && !(hintsOn && mine)}
+      <button type="button" class="ghost hint-tool" aria-pressed={hintsOn} onclick={() => (hintsOn = !hintsOn)}>{t('play.hints')}</button>
+    {/if}
+  {/snippet}
   {#snippet actions()}
   {#if view.you !== null && !view.done}
     {#if hintsOn && mine}
@@ -133,7 +138,6 @@
       </div>
     {:else}
       <div class="row">
-        <button type="button" class="ghost" aria-pressed={hintsOn} onclick={() => (hintsOn = !hintsOn)}>{t('play.hints')}</button>
         <button type="button" class="go" {...reasoned(playReason)} onclick={play}>{t('play.playBtn')}</button>
         <button type="button" class="ghost clear" {...reasoned(picked.length === 0 ? t('reason.nothingPicked') : null)} onclick={() => { if (picked.length === 0) return; picked = []; }}>{t('play.clear')}</button>
         <button type="button" class="stop" {...reasoned(passReason)} onclick={() => { if (passReason) return; pass(); }}>{t('play.passBtn')}</button>
@@ -145,6 +149,7 @@
 </div>
 
 <style>
+  .hint-tool { min-width: 44px; min-height: 44px; border-radius: 999px; }
   .status { display: flex; align-items: center; gap: 6px; }
   .status .msg { flex: 1; min-width: 0; }
   .pd { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1 1 auto; max-height: 100%; }
@@ -173,7 +178,7 @@
   .row { display: flex; gap: 8px; margin-top: auto; } /* buttons rest at the bottom edge */
   .row button { flex: 1; }
   .row .clear { flex: 0.7; }
-  .hand { min-height: 0; max-height: none; height: 100%; }
+  .hand { min-width: 0; min-height: 0; max-height: none; height: 100%; }
   .status { min-height: 44px; padding: 0 8px; background: var(--bg); }
   .mat { flex: 1; min-height: 0; max-height: 100%; }
   .reveal { min-height: 0; overflow: hidden; }

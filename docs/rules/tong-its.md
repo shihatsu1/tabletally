@@ -54,7 +54,7 @@ The winner collects from each loser, in chips times the stake (points per chip, 
 
 Every amount is a host option before the first hand. The app offers one preset, **online app style**, because the maintainer's group plays the app's way, with 1 chip per ace added at their request (2026-11-14). The Pagat column is kept because tables created before then may use it; they still score the same. Its amounts come from a third-party review of the Tongits Go app (a real-money app, so the page is not linked); they are not checked against the app's own help. That app also takes 5% of every payout as a house cut; TableTally has no house and does not.
 
-**House choice:** a challenged Draw pays the "won a challenged Draw" amount whoever wins it; no source says what a losing challenger pays.
+**House choice (2026-12-04):** in a challenged Draw, every loser who fought (the caller, or a challenger who lost) pays the "won a challenged Draw" amount; a loser who folded pays only the ordinary win amount. Extras (aces, secrets, Sagasa, pot, burned) are unchanged. Before this a folder paid the same as the loser who fought, which made no sense.
 
 ### The pot
 

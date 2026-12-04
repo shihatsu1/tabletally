@@ -1,3 +1,7 @@
+# Changes
+
+- New Pusoy tables default to royalties paid only by opponents beaten in that row; existing table settings are preserved.
+
 # Round B (local)
 
 - Add a persisted Large text setting, scrolling play layout and crowded-scene coverage variants. Resize-text and reflow conformance remain unverified without browser testing.
@@ -6,6 +10,10 @@
 # Changelog
 
 All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets are the findings of the 2026-11-14 pre-release audit.
+
+## Table-first layout (unreleased, 2026-12-05)
+
+The play screen of all four games is now table-first: the felt fills the screen, opponents are corner badges (avatar left, name, status and score beside it), my own badge is the avatar, a YOU tag and my score, the action buttons sit on the table rim, and the hand is flush to the bottom edge. The in-hand screen is dark in both colour schemes. Below 640 px wide the tools column rides above the hand so a 13-card hand keeps its width. Large text mode, result screens and narrow upright windows keep the earlier flow layout. A loser who folds a challenged Tong-its Draw now pays the ordinary win amount, not the challenge premium. Pusoy royalties default to row losers only for new tables.
 
 ## Layout zones (unreleased, 2026-12-04)
 

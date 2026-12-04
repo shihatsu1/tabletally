@@ -427,4 +427,11 @@
   @container stage (height > 460px) {
     .reveal { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); flex: 1 1 0; gap: 8px; padding: 22px 14px 6px; }
   }
+  @container stage (width >= 560px) or (aspect-ratio > 1) {
+    :global(.stage:not([data-large])) .ti:not(.finished) .mat { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, .6fr); }
+    :global(.stage:not([data-large])) .ti:not(.finished) .left-owner { grid-column: 1; grid-row: 1; }
+    :global(.stage:not([data-large])) .ti:not(.finished) .right-owner { grid-column: 3; grid-row: 1; }
+    :global(.stage:not([data-large])) .ti:not(.finished) .owner-area.own { grid-column: 1; grid-row: 2; }
+    :global(.stage:not([data-large])) .ti:not(.finished) .piles { grid-column: 2; grid-row: 1 / 3; }
+  }
 </style>

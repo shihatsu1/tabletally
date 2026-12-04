@@ -6,9 +6,9 @@ const sizes = [[568, 320, 0], [667, 375, 0], [740, 340, 0], [844, 390, 21], [932
 
 describe('zone budgets', () => {
   it('fits the smallest Tong-its stage with the stated budget', () => {
-    expect(computeZones({ width: 568, height: 320, game: 'tong-its' }).table).toMatchObject({ inner: 71, need: 70, fits: true });
+    expect(computeZones({ width: 568, height: 320, game: 'tong-its' }).table).toMatchObject({ zone: 258, inner: 246, need: 70, fits: true });
   });
-  it('fits the notched 844x390 Tong-its stage only because its hand may bleed off the bottom (inner 77 against a need of 76)', () => {
+  it('retains the Tong-its bleed on a notched phone', () => {
     const result = computeZones({ width: 844, height: 390, bottomInset: 21, game: 'tong-its' });
     expect(result.hand.bleed).toBe(.22);
     expect(result.table.fits).toBe(true);

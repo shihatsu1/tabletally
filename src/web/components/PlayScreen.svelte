@@ -191,8 +191,11 @@
 </div>
 
 <style>
-  .backdrop { position: absolute; inset: 0; z-index: 20; background: var(--bg, #0b2f25); }
-  .screen { position: absolute; z-index: 21; inset: 0; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column;
+  .backdrop { position: absolute; inset: 0; z-index: 20; background: var(--felt-900, #082a21); }
+  /* The in-hand screen is always the dark felt table, whatever the page scheme: avatars and the hand sit on it, not on the cream page. */
+  .screen { --text: var(--cream); --text-dim: var(--cream-dim); --accent: var(--brass-soft); --pos: var(--mint); --neg: #ff967a; --warn: #ffc861;
+    --bg: var(--felt-900); --bg-raised: var(--felt-700); --bg-deep: var(--felt-950); --line: color-mix(in srgb, var(--brass) 50%, transparent); color: var(--cream); color-scheme: dark;
+    position: absolute; z-index: 21; inset: 0; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column;
     padding: calc(var(--safe-top) + 2px) max(8px, var(--safe-right)) calc(var(--safe-bottom) + 4px) max(8px, var(--safe-left)); }
   .base { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
   header { position: relative; display: flex; align-items: center; gap: 6px; height: 44px; min-height: 44px; flex: none; }
@@ -243,7 +246,7 @@
   :global(.stage[data-large]) .banner { flex: 1 1 100%; justify-content: flex-start; flex-wrap: wrap; container-type: normal; }
   :global(.stage[data-large]) .banner :global(.status), :global(.stage[data-large]) .notice { max-height: none; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
   :global(.stage[data-large]) .banner :global(.status .msg) { white-space: normal; overflow: visible; }
-  :global(.stage[data-large]) .play { overflow: visible; flex: none; min-height: 100%; }
+  :global(.stage[data-large]) .play { overflow: visible; flex: none; min-height: 0; justify-content: flex-start; }
   :global(.stage[data-large]) .sheet-head { flex: none; gap: 8px; }
   @container (width < 280px) { .banner :global(.phase-hint) { display: none; } }
   /* wide stages give the title room for the full game name (after the base rule, or it never wins) */

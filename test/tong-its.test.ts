@@ -49,6 +49,12 @@ describe('Online app style, the only preset (multipliers are added)', () => {
     expect(run(go(), { winner: 'A', ending: 'tongits', stake: 1 })).toEqual({ A: 4, B: -2, C: -2 });
   });
 
+  it('a loser who folded a challenged Draw pays only the ordinary win, the one who fought pays the premium', () => {
+    // B (challenger) wins; A called and lost (pays 3); C folded (pays 1)
+    expect(run(go(), { winner: 'B', ending: 'challenge', stake: 1, folded: ['C'] })).toEqual({ A: -3, B: 4, C: -1 });
+    expect(run(go(), { winner: 'B', ending: 'challenge', stake: 1, folded: ['C'], burned: ['C'], secrets: 1 })).toEqual({ A: -5, B: 9, C: -4 });
+  });
+
   it('a won challenge is 1 + 2 = 3 each; secret melds add 2 each; sagasa adds 1; burned adds 1', () => {
     expect(baseChips(go(), 'challenge')).toBe(3);
     expect(run(go(), { winner: 'C', ending: 'challenge', stake: 1, secrets: 1, sagasa: 1, burned: ['A'] })).toEqual({ A: -7, B: -6, C: 13 });

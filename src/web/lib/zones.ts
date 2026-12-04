@@ -1,6 +1,6 @@
 /**
- * Zone arithmetic does not model the narrow unrotated two-row strip, top safe-area padding,
- * or result and arrange variants. A fits result does not establish that those layouts fit.
+ * Normal landscape play overlays the seats, controls and hand on the felt. This arithmetic
+ * excludes narrow unrotated, large-text, result and arrange layouts and top safe-area padding.
  */
 import { CARD_RATIO, cardMinimum, stageBasis } from './card-layout';
 
@@ -25,7 +25,8 @@ export function computeZones({ width, height, bottomInset = 0, game }: { width: 
   const bleed = handBleed(game, height);
   const handZone = Math.round(cardHeight * (1 - bleed)) + lift;
   const rim = height <= 340 ? 6 : 8;
-  const zone = height - header - opponents - strip - handZone - 16 - Math.max(4, bottomInset);
+  const available = height - header - Math.max(4, bottomInset);
+  const zone = Math.round(available * .95);
   const inner = zone - 2 * rim;
   const need = Math.round(cardMinimum(height, 'table', stageBasis({ width, height })) * CARD_RATIO) + 18;
   return { header, opponents, strip, hand: { cardHeight, cardWidth, bleed, lift, zone: handZone }, table: { zone, inner, need, fits: inner >= need }, rim };
