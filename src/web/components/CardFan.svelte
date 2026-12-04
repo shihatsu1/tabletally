@@ -42,22 +42,31 @@
   let fanEl: HTMLDivElement | undefined = $state();
   let scrubIndex = $state<number | null>(null);
   let startX = 0;
+  let startIndex = -1;
   let suppressClick = false;
   const geometry = $derived(layout ? layout.map((p) => ({ left: p.x, width: p.cw })) : []);
-  function down(e: PointerEvent) { if (onpick && e.pointerType === 'touch') startX = e.offsetX; }
+  function down(e: PointerEvent) {
+    if (!onpick || e.pointerType !== 'touch' || !fanEl) return;
+    const target = e.target instanceof HTMLElement ? e.target : null;
+    const slot = target?.closest<HTMLElement>('.slot');
+    const index = slot ? [...fanEl.querySelectorAll('.slot')].indexOf(slot) : -1;
+    startIndex = index;
+    let offset = 0;
+    for (let el = target; el && el !== slot && el !== fanEl; el = el.offsetParent as HTMLElement | null) offset += el.offsetLeft;
+    startX = e.offsetX + offset + (index >= 0 ? layout?.[index]?.x ?? 0 : 0);
+    fanEl.setPointerCapture(e.pointerId);
+  }
   function move(e: PointerEvent) {
     if (!onpick || e.pointerType !== 'touch' || !layout || !fanEl) return;
     if (scrubIndex === null) {
       if (Math.abs(e.offsetX - startX) < 12) return;
-      fanEl.setPointerCapture(e.pointerId);
       scrubIndex = scrubTarget(-1, startX, geometry);
     }
-    const target = e.target === fanEl ? e.offsetX : null;
-    if (target !== null) scrubIndex = scrubTarget(scrubIndex ?? 0, target, geometry);
+    scrubIndex = scrubTarget(scrubIndex ?? 0, e.offsetX, geometry);
   }
-  function up() {
-    if (scrubIndex !== null) {
-      const c = cards[scrubIndex];
+  function up(e: PointerEvent) {
+    if (e.pointerType === 'touch' && (scrubIndex !== null || startIndex >= 0)) {
+      const c = cards[scrubIndex ?? startIndex];
       if (c !== null && c !== undefined) onpick?.(c);
       suppressClick = true;
       setTimeout(() => (suppressClick = false), 150);
@@ -77,7 +86,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions: the group forwards pointer scrubbing and arrow keys to its card buttons -->
 <div class="fan" bind:this={fanEl} bind:clientWidth={W} bind:clientHeight={H} role="group" aria-label={label}
-  onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}
+  onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={() => (scrubIndex = null)} onkeydown={key}
   onclickcapture={(e) => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }}>
   {#if layout}
     {#each cards as c, i (c ?? `b${i}`)}

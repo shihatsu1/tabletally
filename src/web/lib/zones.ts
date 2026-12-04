@@ -1,3 +1,7 @@
+/**
+ * Zone arithmetic does not model the narrow unrotated two-row strip, top safe-area padding,
+ * or result and arrange variants. A fits result does not establish that those layouts fit.
+ */
 import { CARD_RATIO, cardMinimum, stageBasis } from './card-layout';
 
 export type ZoneGame = 'pusoy-dos' | 'pusoy' | 'tong-its' | 'poker';

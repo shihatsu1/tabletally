@@ -40,7 +40,7 @@
     discard: '.ti .dpile, .ti .piles',
     hand: '.ti .hand, .pd .hand, .ps .hand, .pk .hole',
     melds: '.ti .melds', played: '.pd .mat', board: '.pk .board',
-    pot: '.ti .potbox, .pk .pot, .pd .mat, .ps .reveal',
+    pot: '.potbox, .pk .pot, .pd .mat, .ps .reveal',
     reveal: '.ps .reveal, .ti .reveal, .pd .reveal, .pk .reveal',
   };
   function find(name: string): Element | null {

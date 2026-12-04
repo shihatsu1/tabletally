@@ -186,8 +186,8 @@
   .small { font-size: .75rem; }
   .row { display: flex; gap: 8px; }
   .row button { flex: 1; }
-  .raise { display: flex; flex-direction: column; gap: 6px; }
-  .quick { display: flex; gap: 6px; }
+  .raise { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 6px; }
+  .quick { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 6px; }
   .quick button { flex: 1; min-height: 44px; padding-inline: .3em; }
   input[type='range'] { width: 100%; min-height: 44px; }
   /* a phone on its side: the table and your cards on the left, the actions on the right, so nothing is pushed off screen */
@@ -200,7 +200,7 @@
   .raise .quick { flex: 0 0 auto; }
   .raise .quick button { flex: 0 0 auto; min-width: 44px; padding-inline: 8px; }
   .raise input[type='range'] { flex: 1 1 80px; min-width: 60px; }
-  .raise .row { flex: 0 0 auto; }
+  .raise .row { flex: 0 0 auto; flex-direction: row; flex-wrap: nowrap; }
   .row button { min-height: 44px; padding: 6px 12px; }
   @container stage (height <= 460px) {
     .felt.done { display: grid; grid-template-columns: var(--board-width) minmax(0, 1fr); gap: 4px; }

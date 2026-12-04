@@ -8,7 +8,7 @@ try {
   const fixtures = [
     ['text-overlap', '<span style="position:absolute;left:20px;top:20px">First</span><span style="position:absolute;left:20px;top:20px">Second</span>'],
     ['over-card', '<div class="card" style="position:absolute;left:20px;top:20px;width:60px;height:80px"></div><span class="badge" style="position:absolute;left:30px;top:30px">Badge</span>'],
-    ['rim-cross', '<div class="table"><div class="rail" style="position:absolute;left:50px;top:50px;width:200px;height:100px;border:12px solid gold"></div><button style="position:absolute;left:55px;top:65px;width:50px;height:50px">Go</button></div>'],
+    ['rim-cross', '<div class="table"><div class="felt" style="position:absolute;left:50px;top:50px;width:200px;height:100px;border:12px solid gold"></div><button style="position:absolute;left:55px;top:65px;width:50px;height:50px">Go</button></div>'],
     ['contrast', '<span style="color:#aaa;background:white">Low contrast</span>'],
     ['clipped', '<div style="width:30px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Two Pair</div>'],
     ['empty-box', '<div style="width:30px;height:30px;background:red"></div>'],

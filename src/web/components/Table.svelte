@@ -53,18 +53,16 @@
 </script>
 
 <div class="table" data-game={room.gameId} class:finished class:bare class:arrange={expandedHand} style="--opponents: {opponents.length}">
-  {#if !bare && !expandedHand}
-    <div class="opps" class:one={opponents.length === 1} class:two={opponents.length === 2} aria-label={room.name}>
+    <div class="opps" class:ghost={bare || expandedHand} class:one={opponents.length === 1} class:two={opponents.length === 2} aria-label={bare || expandedHand ? undefined : room.name} aria-hidden={bare || expandedHand ? "true" : undefined} inert={bare || expandedHand}>
       {#each opponents as p (p.id)}<div class="cell"><SeatAvatar {room} {youId} playerId={p.id} /></div>{/each}
     </div>
-  {/if}
 
   <div class="felt">
     <div class="centre">{@render centre?.()}{@render children?.()}{#if expandedHand}{@render hand?.()}{/if}</div>
   </div>
 
   <div class="strip">
-    {#if !decision && youId}<div class="mine"><SeatAvatar {room} {youId} playerId={youId} /></div>{/if}
+    {#if youId}<div class="mine" class:compact={decision}><SeatAvatar {room} {youId} playerId={youId} /></div>{/if}
     {#if finished}
       <div class="after">{#if afterSnippet}{@render afterSnippet()}{/if}</div>
     {:else}
@@ -109,6 +107,7 @@
 
   /* zone 2: one row of seat tiles, clockwise from the player after me */
   .opps { grid-area: opps; display: flex; gap: 4px; justify-content: center; min-width: 0; min-height: 0; align-items: stretch; }
+  .opps.ghost { position: absolute; left: 0; right: 0; top: 0; height: var(--opp); visibility: hidden; pointer-events: none; }
   .opps.two { justify-content: space-between; }
   .cell { flex: 1 1 0; min-width: 0; max-width: 260px; container-type: inline-size; display: flex; }
   .opps.one .cell { max-width: 220px; }
@@ -125,7 +124,8 @@
 
   /* zone 4: my status | actions | tools */
   .strip { grid-area: strip; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 0; z-index: 3; }
-  .mine { flex: 0 0 clamp(160px, 28cqw, 200px); min-width: 0; display: flex; align-self: stretch; }
+  .mine { flex: 0 0 clamp(160px, 28cqw, 200px); min-width: 0; display: flex; align-self: stretch; container-type: inline-size; }
+  .mine.compact { flex: 0 0 84px; }
   .mine :global(.seat) { flex: 1; }
   .actions { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; align-items: center; }
   .actions :global(.row) { justify-content: center; flex-wrap: nowrap; gap: 6px; margin: 0; }
@@ -141,7 +141,8 @@
   .after { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px 10px; }
 
   /* zone 5: my hand. The box is the card height plus the selection lift; a bleeding hand runs past the zone's bottom edge. */
-  .held { grid-area: held; position: relative; z-index: 5; min-width: 0; min-height: 0; overflow: visible; }
+  .held { grid-area: held; position: relative; z-index: 1; min-width: 0; min-height: 0; overflow: visible; }
+  .held:has(:global(.scrub-preview)) { z-index: 6; }
   /* the fan sizes a card from its box: card height = (box - 4) / 1.1376, so the box is card + lift + 6 (a hair over, so rounding never lands under the card minimum), centred on the zone */
   .heldbox { position: absolute; left: 0; right: 0; top: -3px; height: calc(var(--ch) + var(--lift) + 6px); display: flex; flex-direction: column; }
   .held:empty, .heldbox:empty { display: none; }

@@ -12,14 +12,22 @@
 
   onMount(() => {
     opener = document.activeElement;
-    void tick().then(() => box?.querySelector<HTMLElement>('input, button, [tabindex]')?.focus());
-    return () => { if (opener instanceof HTMLElement) opener.focus(); };
+    const focusInside = (e: FocusEvent) => {
+      if (box && e.target instanceof Node && !box.contains(e.target)) focusable()[0]?.focus();
+    };
+    window.addEventListener('focusin', focusInside);
+    void tick().then(() => focusable()[0]?.focus());
+    return () => { window.removeEventListener('focusin', focusInside); if (opener instanceof HTMLElement) opener.focus(); };
   });
+
+  function focusable() {
+    return [...(box?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])') ?? [])].filter(el => el.offsetParent !== null);
+  }
 
   function keydown(e: KeyboardEvent) {
     if (e.key === 'Escape') { e.stopPropagation(); onclose(); return; }
     if (e.key !== 'Tab' || !box) return;
-    const items = [...box.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter(el => el.offsetParent !== null);
+    const items = focusable();
     if (items.length === 0) return;
     const first = items[0]!, last = items[items.length - 1]!;
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }

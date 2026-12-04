@@ -4,6 +4,26 @@ Every UI change must pass this matrix for all four games before it is called don
 `node tools/coverage.mjs` fills it in (dev server only; images go to a temp folder, never the repo).
 Each cell is one of: `OK`, `PROBLEM (finding id)`, `N/A (reason)`, `UNREACHABLE (why)`.
 
+## How to run
+
+Start Vite with `npm run dev` on :5173, then run:
+
+```sh
+COVERAGE_OUT=<dir outside the repo> COVERAGE_VARIANTS=1 node tools/coverage.mjs
+```
+
+Images must go outside the repo. `COVERAGE_OUT` defaults to a timestamped directory under the system temp folder. `COVERAGE_VARIANTS=1` adds dark/light and en/fil, long names, big and negative totals, reconnecting, and five overlay interactions. `COVERAGE_SIZES` is a comma-separated size list, `COVERAGE_GAMES` a comma-separated game list, and `COVERAGE_ONLY` a scene id prefix. `COVERAGE_JOBS` sets parallel pages (default 4). Filters are for investigation; the required full run has no sampling. Restart Vite if hot updates leave it stale. Do not edit src or kill Vite during a run.
+
+Run `npm run test:layout-check` for the detector and `npm run check:dist-clean` for the dev fixture route. For e2e, run a fresh `npm run build`, start `wrangler dev --var TT_RATE_LIMIT:off` on :8787, then run `npm run e2e`. Run `node tools/animation-check.cjs` as well; arrival/reset checks pass, while the final reduced-motion highlight assertion already failed on main.
+
+Latest run: (fill in)
+
+## Known detector limits
+
+- Contrast under textured or translucent backgrounds needs manual inspection.
+- The hit area of overlapped cards, keyboard focus and reduced motion need separate checks.
+- Intended exemptions include Tong-its hand bleed, ellipsized text and the 8 px `.play` tolerance.
+
 ## Sizes (CSS px, deviceScaleFactor 2)
 
 | Name | Size | Touch | Notes |

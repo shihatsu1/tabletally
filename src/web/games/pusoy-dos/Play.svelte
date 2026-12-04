@@ -85,7 +85,7 @@
 </script>
 
 <div class="pd">
-  <Table {room} finished={view.done}>
+  <Table {room} finished={view.done} decision={hintsOn && mine}>
   {#snippet plaque()}
   <div class="status" class:mine aria-live="polite">
     <span class="msg">{#if mine && !problem}<strong>{t('play.yourTurn')}</strong>{#if status}{' · '}{/if}{/if}{status}</span>
@@ -125,15 +125,17 @@
   {#if view.you !== null && !view.done}
     {#if hintsOn && mine}
       <div class="row hints" role="group" aria-label={t('play.hints')}>
-        {#each hints as h (h.kind)}<button type="button" class="ghost hint" onclick={() => (picked = [...h.cards])}>{hintText(h)}</button>{:else}<span class="dim small">{t('play.nothing')}</span>{/each}
+        <button type="button" class="ghost" aria-pressed="true" onclick={() => (hintsOn = false)}>{t('play.hints')} ×</button>
+        {#each hints as h (h.kind)}<button type="button" class="ghost hint" onclick={() => { picked = [...h.cards]; hintsOn = false; }}>{hintText(h)}</button>{:else}<span class="dim small">{t('play.nothing')}</span>{/each}
+      </div>
+    {:else}
+      <div class="row">
+        <button type="button" class="ghost" aria-pressed={hintsOn} onclick={() => (hintsOn = !hintsOn)}>{t('play.hints')}</button>
+        <button type="button" class="go" disabled={!canPlay} onclick={play}>{t('play.playBtn')}</button>
+        <button type="button" class="ghost clear" disabled={picked.length === 0} onclick={() => (picked = [])}>{t('play.clear')}</button>
+        <button type="button" class="stop" disabled={!mine || view.lead === null} onclick={pass}>{t('play.passBtn')}</button>
       </div>
     {/if}
-    <div class="row">
-      <button type="button" class="ghost" aria-pressed={hintsOn} onclick={() => (hintsOn = !hintsOn)}>{t('play.hints')}</button>
-      <button type="button" class="go" disabled={!canPlay} onclick={play}>{t('play.playBtn')}</button>
-      <button type="button" class="ghost clear" disabled={picked.length === 0} onclick={() => (picked = [])}>{t('play.clear')}</button>
-      <button type="button" class="stop" disabled={!mine || view.lead === null} onclick={pass}>{t('play.passBtn')}</button>
-    </div>
   {/if}
   {/snippet}
   </Table>
@@ -157,8 +159,8 @@
   .stack .pile { position: absolute; inset: 0; width: auto; min-height: 0; z-index: 1; }
   .prev { position: absolute; inset: 0; transform: translate(-16px, 0); opacity: .45; filter: grayscale(.6); pointer-events: none; z-index: 0; }
   .prev > :global(.fan) { position: absolute; inset: 0; min-height: 0; }
-  .hints { justify-content: center; gap: 6px; flex-wrap: wrap; }
-  .hint { min-height: 44px; }
+  .hints { justify-content: center; gap: 6px; flex-wrap: nowrap; min-width: 0; }
+  .row .hint { flex: 0 1 auto; min-width: 0; min-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .by { font-size: .8rem; color: var(--text-dim); }
   .small { font-size: .75rem; }
   .reveal { display: flex; flex-direction: column; gap: 2px; }

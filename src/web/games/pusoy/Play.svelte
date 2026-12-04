@@ -161,6 +161,7 @@
 
 {#snippet legend()}
   <p class="legend" aria-live="polite">{active !== null ? t('pusoy.play.comparing', { row: t(`pusoy.play.row.${ROWS[active]!}`) }) : ''}</p>
+  <button type="button" class="ghost" onclick={() => (shown = 4)}>{t('pusoy.play.skip')}</button>
 {/snippet}
 {#snippet help(corner: boolean)}
   <span class="help-slot" class:corner><HowToPlay title={t('pusoy.play.rulesTitle')} items={RULES.map((k) => t(k))} /></span>

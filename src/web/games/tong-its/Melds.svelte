@@ -42,6 +42,7 @@
       <span style="left: {start * row.step + mi * MELD_GAP}px; --step: {row.step}px; --size: {size}px; z-index: {mi}" data-animation-meld={m.id} class="meld" class:newest={newest === m.id} role="group" aria-label={label(m)}>{@render cards()}</span>
     {/if}
   {/each}
+  {#each melds.slice(shown.length) as m (m.id)}<span class="meld ghostmeld" data-animation-meld={m.id} aria-hidden="true"></span>{/each}
   {#if hiddenCount > 0}<button type="button" class="more" aria-label={t('tong.play.moreMelds', { n: hiddenCount })} onclick={() => (allOpen = true)}>+{hiddenCount}</button>{/if}
 </div>
 {#if allOpen}
@@ -60,6 +61,7 @@
 <style>
   .owner-melds { width: 100%; height: 100%; min-width: 0; min-height: 0; position: relative; }
   .meld { position: absolute; top: 50%; transform: translateY(-50%); display: inline-flex; padding: 0; border: 0; background: transparent; border-radius: 5px; }
+  .ghostmeld { right: 0; width: 44px; height: 44px; opacity: 0; pointer-events: none; }
   .meld-card { position: relative; display: block; }
   .meld-card + .meld-card { margin-left: calc(var(--step) - var(--size)); }
   .gold::after { content: ''; position: absolute; inset: 0; border-radius: 4px; background: #e8ae4266; pointer-events: none; }
