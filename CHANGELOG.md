@@ -17,6 +17,9 @@ A layout overhaul for phones, from the 2026-12-04 audit (every game, screen, sta
 - **Touch scrub-select** for fanned hands (slide a finger along the cards, an enlarged preview floats above, lift to select) and Left/Right arrow keys between cards; the 24 px strips are kept.
 - New pure helpers with tests: `lib/zones.ts` (the zone arithmetic for every size and game), `formatCompact`, `lib/scrub-select.ts`.
 - A narrow unrotated window (an upright desktop browser) gets a two-row strip.
+- **Waiting room, join and Home redone on the same rules**: the waiting room is a felt panel with a seat grid in normal flow (no seat on the rim), a compact invite card (QR, code, Copy link), one controls row (mic, reactions popover) and an options column that scrolls by itself; reactions keep their rising bubbles. The join screen is one screen with a visible name label and the host-key reclaim in a Sheet. Home has a visible label on every field, 44 px option rows and a More sheet that scrolls inside itself.
+- **Tong-its fight answer moved into the action strip**: Fold and Challenge sit in the strip (my tile shrinks to a compact tile), the FIGHT!! flash plays for everyone over the strip and no longer covers cards, and waiting players keep Hand and Sort.
+- **Reaction bubbles and score deltas stay visible**: the opponents row now paints above the felt.
 
 ## Layout audit tooling (unreleased, 2026-12-04, test-only)
 
