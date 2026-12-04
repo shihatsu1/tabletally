@@ -257,7 +257,7 @@
   .phead { display: flex; align-items: baseline; gap: 8px; font-size: .8rem; line-height: 1.15; }
   .pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vs { font-size: .72rem; }
-  .rows3 { padding-bottom: clamp(22px, 4cqh, 40px); flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); isolation: isolate; }
+  .rows3 { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-evenly; gap: 2px; isolation: isolate; }
   /* the showdown, one row at a time for everyone: a row stays hidden until its turn, then is lit while it is compared */
   .cell.wait { opacity: 0; }
   .cell.on { animation: row-in .35s var(--ease) both; }
@@ -296,7 +296,7 @@
   @container stage (height > 460px) {
     .reveal { padding: 10px 8px 6px; }
     .player { display: flex; flex-direction: column; min-height: 0; }
-    .rows3 { padding-bottom: 0; gap: 8px; }
+    .rows3 { gap: 8px; }
     .cell { flex-direction: column; align-items: stretch; }
     .mk { width: auto; }
     .mini { height: auto; min-height: 0; }

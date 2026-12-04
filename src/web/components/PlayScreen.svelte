@@ -89,7 +89,7 @@
 <div class="screen">
   <div class="base" inert={menuOpen}>
   <header>
-    <h1 class="title"><strong>{room.name}</strong> <small class="dim"><span class="gname">{t(`game.${room.gameId}`)}</span> · <span class="code">{room.code}</span></small></h1>
+    <h1 class="title"><strong>{room.name}</strong> <small class="dim"><span class="gname"><span class="full">{t(`game.${room.gameId}`)}</span><span class="short">{t(`game.${room.gameId}.short`)}</span></span> · <span class="code">{room.code}</span></small></h1>
     <div class="banner">
       {#if !live}<span class="status" role="status">{t('room.status.reconnecting')}</span>
       {:else if banner.handover}{@render banner.handover()}
@@ -162,6 +162,10 @@
   .title { display: flex; flex-direction: column; justify-content: center; }
   .title strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .title small { display: flex; gap: .3em; min-width: 0; max-width: 100%; }
+  .gname .short { display: none; }
+  @container stage (width < 700px) { .gname .full { display: none; } .gname .short { display: inline; } }
+  .gname .short { display: none; }
+  @container stage (width < 700px) { .gname .full { display: none; } .gname .short { display: inline; } }
   .gname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .code { flex: none; }
   .title strong { font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: var(--step-1); color: var(--accent); text-shadow: var(--sign-shadow); }

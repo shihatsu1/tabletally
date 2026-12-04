@@ -2,6 +2,22 @@
 
 All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets are the findings of the 2026-11-14 pre-release audit.
 
+## Layout zones (unreleased, 2026-12-04)
+
+A layout overhaul for phones, from the 2026-12-04 audit (every game, screen, state and size). Game rules, scoring, the animations (every `.ti .stock`, `.pd .mat`, `.pk .board`, `.ps .reveal` and `data-animation-*` hook is kept) and the Manila-night look are unchanged.
+
+- **Five zones, each owning its box**: header, one row of opponents, the felt (the brass rim is the felt's own border, so nothing can sit across it), an action strip (my status, actions, tools) and the hand. The old absolutely positioned rail and its per-state grid overrides are gone (`Table.svelte`).
+- **Your own status is shown in every game, in the same place and style as the opponents'**, with a YOU tag and the word "Score". Tong-its no longer hides it. Every number has its own label: "Cards 13", "Chips 100", "Bet 2", and the Tong-its hand points are a labelled "Hand 83" chip. Large totals are abbreviated in tiles (12k, 1.2M); the exact number stays in Points.
+- **Opponent names stay readable**: five opponents on a phone use a compact tile with the name across its full width.
+- **Header**: the turn banner (and the countdown ring) lives in the header centre; between hands the centre holds "Deal the next hand" and a labelled Hand options sheet (turn time, stake) with a focus-trapped `Sheet`. The old Deal row at the bottom is gone. The banner is one line and ellipsizes before anything overlaps.
+- **Results**: the opponents row and the hand give their room to the result columns; the strip keeps the result total and the quick phrases. Pusoy hand names wrap above their cards instead of being clipped.
+- **Tong-its**: pile captions ("Stock 14", "Discard 1") sit under the piles instead of badges over them; the lock icon no longer covers a card; when melds cannot fit at the card minimum the rest collapse into a "+N" chip that opens all of them; the hand is 0.30 of the screen height (0.27 at 340 px and below) and may run off the bottom edge by up to 22% (`tools/e2e.mjs` minimum relaxed to 0.27 at <= 340, as approved).
+- **Poker**: the Raise panel is one row in the action strip; the board and pot sit side by side on short felts.
+- **Disabled actions** are opaque with dashed borders and readable text instead of translucent over the felt.
+- **Touch scrub-select** for fanned hands (slide a finger along the cards, an enlarged preview floats above, lift to select) and Left/Right arrow keys between cards; the 24 px strips are kept.
+- New pure helpers with tests: `lib/zones.ts` (the zone arithmetic for every size and game), `formatCompact`, `lib/scrub-select.ts`.
+- A narrow unrotated window (an upright desktop browser) gets a two-row strip.
+
 ## Layout audit tooling (unreleased, 2026-12-04, test-only)
 
 - **Dev-only fixture route** (`src/web/dev/`, `#/dev/scene?id=...&n=...`, Vite dev server only): renders the real play screens from views made by the real engines with seeded shuffles, for every game, state and player count the in-app engines support. Stripped from `dist/` (`npm run check:dist-clean`).

@@ -64,6 +64,7 @@
   // The header centre shows the hand-over actions between hands, and the "Last hand" button when there is one.
   const banner = getContext<BannerSlot | undefined>('tt-banner');
   let optionsOpen = $state(false);
+  let phrasesOpen = $state(false);
   $effect(() => {
     if (!banner) return;
     banner.handover = !play || over ? handover : null;
@@ -104,6 +105,8 @@
         <button type="button" onclick={() => send({ t: 'react', phrase })}>{t(`phrase.${phrase}`)}</button>
       {/each}
     </div>
+    <!-- on a narrow strip the four phrases fold into one chip, so the scoreboard tile keeps its room -->
+    <button type="button" class="phrasebtn" aria-label={t('callout.phrases')} aria-haspopup="dialog" onclick={() => (phrasesOpen = true)}><span aria-hidden="true">💬</span></button>
   {/if}
 {/snippet}
 
@@ -117,6 +120,16 @@
     <span class="dim wait" role="status">{t(play ? 'play.waitNext' : 'play.waitDeal')}</span>
   {/if}
 {/snippet}
+
+{#if phrasesOpen && session.you?.playerId}
+  <Sheet title={t('callout.phrases')} onclose={() => (phrasesOpen = false)}>
+    <div class="phrasesheet">
+      {#each PHRASES[winner === session.you.playerId ? 'win' : 'loss'] as phrase (phrase)}
+        <button type="button" onclick={() => { send({ t: 'react', phrase }); phrasesOpen = false; }}>{t(`phrase.${phrase}`)}</button>
+      {/each}
+    </div>
+  </Sheet>
+{/if}
 
 {#if optionsOpen}
   <Sheet title={t('play.handOptions')} onclose={() => (optionsOpen = false)}>
@@ -144,6 +157,10 @@
   @keyframes total-rise { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .result-total { animation: none; } }
   .phrases { flex: 1 1 auto; display: flex; justify-content: center; gap: 4px; min-width: 0; }
+  .phrasebtn { display: none; min-width: 44px; min-height: 44px; padding: 0; border-radius: 999px; font-size: 1.2rem; }
+  .phrasesheet { display: flex; flex-wrap: wrap; gap: 8px; }
+  .phrasesheet button { min-height: 44px; padding: 3px 12px; border-radius: 999px; }
+  @container stage (width < 700px) { .phrases { display: none; } .phrasebtn { display: inline-grid; place-items: center; } }
   .phrases button { min-width: 44px; min-height: 44px; padding: 3px 8px; font-size: .75rem; border-radius: 999px; }
   .pt { position: relative; display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; max-height: 100%; }
   .last { flex: none; min-height: 44px; padding: 2px 10px; font-size: .75rem; border-radius: 999px; }

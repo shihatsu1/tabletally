@@ -1,6 +1,6 @@
 # Layout system (Phase 2 draft, not implemented yet)
 
-Status: **approved 2026-12-04** (the user accepted every recommendation in the decisions list at the end: Tong-its option A, seats leave the rim, compact tile, results lose the bottom Deal row, abbreviated big totals, 24 px strips kept as a standing exception with scrub-select and keyboard arrows, void-last-hand keeps its confirm dialog, Large tiles recorded as a known gap and not built). Phase 3 in progress. Mockups: `~/Movies/TableTally audit 2026-12-04/phase2/boards/` (BEFORE = real app, AFTER = mockup built from the real tokens, fonts and card sprite; `mockup-source/index.html` regenerates them). Audit evidence: `docs/audit/layout-2026-12-04.md`.
+Status: **approved 2026-12-04** (the user accepted every recommendation in the decisions list at the end: Tong-its option A, seats leave the rim, compact tile, results lose the bottom Deal row, abbreviated big totals, 24 px strips kept as a standing exception with scrub-select and keyboard arrows, void-last-hand keeps its confirm dialog, Large tiles recorded as a known gap and not built). Phase 3 implemented on branch `layout-zones` (see "As built" at the end). Mockups: `~/Movies/TableTally audit 2026-12-04/phase2/boards/` (BEFORE = real app, AFTER = mockup built from the real tokens, fonts and card sprite; `mockup-source/index.html` regenerates them). Audit evidence: `docs/audit/layout-2026-12-04.md`.
 
 ## Why the old layout overlaps
 
@@ -184,3 +184,17 @@ Contrast table (computed): go button 7.0:1, stop 5.6:1, brass primary 11.4:1, pl
 6. Voiding the last hand: keep the confirm dialog or switch to an undo toast (both are possible; `restore` exists).
 7. **Fanned-card touch targets**: keep the 24 px strip as a standing exception with scrub-select and keyboard alternatives (recommended), or something else.
 8. A **Large tiles** setting (bigger tiles and captions, fewer per row) as the 200% text-size mitigation.
+
+
+## As built (Phase 3, 2026-12-04)
+
+What differs from the draft above, and why:
+- **Lift is 13.76% of the card height**, not 14%: the fan sizes a card as `(box - 4) / (1.4536 + .2) x 1.4536`, so the hand box is card + lift + 6 px (a hair over, so rounding never lands under the card minimum), centred on the zone with `top: -3px`.
+- **Tong-its bleed (22%) applies on every phone** (stage height under 700), not only at 340 and below: the budget table above already assumed it. Card height is 0.30 H, 0.27 H at 340 and below, 0.22 H on tablets. `tools/e2e.mjs` accepts 0.27 at <= 340 (approved).
+- **Result strip keeps the result total and the quick phrases** (the draft dropped the strip to buy room). The Pusoy "Comparing the Bottom row" legend lives there while the reveal runs. Header centre holds Options + Deal next.
+- **The own tile is hidden on result screens** because the viewer's own result column already is their status (no duplicate tile).
+- **A narrow unrotated stage (< 560 px, an upright desktop window)** uses a two-row strip: my tile and tools above, the actions below.
+- **Plain strip buttons carry a felt fill**, because on a light page the strip sits on cream and cream text would vanish.
+- **The Last hand button moved into the header** (next to Points), not onto the felt.
+- **Quick reactions and phrase bubbles** keep floating above the tile for 2.5 s (transient, over the felt's top edge, never over cards); the draft's "replace the sub-line" idea was dropped to keep the animation.
+- **Not built (listed, not hidden)**: disabled actions stay `disabled` (not focusable with a reason in the banner); the Pusoy Dos hint chips decision mode; the banner refused-move channel; "Large tiles"; undo toast for void-last-hand; focus ring clipping for a bleeding hand.

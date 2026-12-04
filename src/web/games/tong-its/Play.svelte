@@ -322,6 +322,7 @@
   .again { min-height: 44px; padding: 4px 8px; font-size: .72rem; }
   .handtools { display: flex; flex-direction: row; align-items: center; gap: 6px; }
   .points { display: grid; place-items: center; align-content: center; min-width: 56px; height: 44px; padding: 0 8px; text-align: center; border: 2px solid var(--brass); border-radius: 22px; background: var(--felt-900); color: var(--cream); line-height: 1; }
+  .points { row-gap: 1px; }
   .points small { font-size: .6875rem; font-weight: 600; color: var(--cream-dim); }
   .points b { font: 800 1.05rem/1 var(--font-display); color: var(--brass-soft); }
   .sort-caption { display: block; font-size: .65rem; }
@@ -342,7 +343,7 @@
   .cap b { font-weight: 800; }
   .stock { position: relative; display: block; width: calc(var(--ps) + 8px); height: calc(var(--ps) * 1.4536 + 8px); padding: 0; min-height: 44px; min-width: 44px; border: 0; background: none; }
   .layer { position: absolute; left: calc(var(--k) * 2px); top: calc(8px - var(--k) * 2px); }
-  .dpile { position: relative; width: calc(var(--ps) + 64px); height: calc(var(--ps) * 1.4536 + 8px); }
+  .dpile { position: relative; width: calc(var(--ps) + 84px); height: calc(var(--ps) * 1.4536 + 8px); }
   .under { position: absolute; left: calc(var(--k) * 5px); top: 3px; }
   .dtop { position: absolute; left: 10px; top: 0; padding: 0; min-width: 44px; min-height: 44px; border: 0; border-radius: 5px; background: none; }
   .unavailable :global(.card) { filter: brightness(.65); }
@@ -361,7 +362,8 @@
   .reveal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 0; gap: 4px; }
   .ti.finished :global(.centre > .mat) { display: none; }
   .rv { padding: 6px; border: 1px solid var(--line); border-radius: 10px; }
-  .rvhead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .rvhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; }
+  .rvhead .who { flex: 1 1 100%; }
   .rvnote { margin: 2px 0; }
   .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8rem; }
   .card-count { flex: none; color: var(--accent); font-size: .75rem; white-space: nowrap; }
@@ -376,7 +378,7 @@
     .owner-area.own { grid-column: 2; grid-row: 1; }
     .piles { grid-column: 3; gap: 2px; }
     .right-owner { grid-column: 4; }
-    .dpile { width: calc(var(--ps) + 44px); }
+    .dpile { width: calc(var(--ps) + 84px); }
 
     .rail-controls { gap: 3px; }
     .row button { font-size: .7rem; padding: 4px 6px; }

@@ -41,6 +41,8 @@
   const afterSnippet = $derived(after ?? afterCtx?.snippet ?? null);
   const placements = $derived(seatPlacement(room.players.map(p => p.id), youId));
   const opponents = $derived(placements.filter(p => p.edge !== 'mine'));
+  /** Pusoy's result shows three rows per player and needs the whole height, so its opponents row goes; my own tile (with my Score) stays in the strip. Every other result keeps all the tiles and their rising +/- deltas. */
+  const bare = $derived(finished && room.gameId === 'pusoy');
 
   $effect(() => {
     if (!banner || inSheet) return;
@@ -50,8 +52,8 @@
   });
 </script>
 
-<div class="table" data-game={room.gameId} class:finished class:arrange={expandedHand} style="--opponents: {opponents.length}">
-  {#if !finished && !expandedHand}
+<div class="table" data-game={room.gameId} class:finished class:bare class:arrange={expandedHand} style="--opponents: {opponents.length}">
+  {#if !bare && !expandedHand}
     <div class="opps" class:one={opponents.length === 1} class:two={opponents.length === 2} aria-label={room.name}>
       {#each opponents as p (p.id)}<div class="cell"><SeatAvatar {room} {youId} playerId={p.id} /></div>{/each}
     </div>
@@ -62,7 +64,7 @@
   </div>
 
   <div class="strip">
-    {#if !finished && !decision && youId}<div class="mine"><SeatAvatar {room} {youId} playerId={youId} /></div>{/if}
+    {#if !decision && youId}<div class="mine"><SeatAvatar {room} {youId} playerId={youId} /></div>{/if}
     {#if finished}
       <div class="after">{#if afterSnippet}{@render afterSnippet()}{/if}</div>
     {:else}
@@ -102,7 +104,8 @@
     .table { --opp: 46px; --rim: 6px; }
     .table[data-game='tong-its'] { --share: .27; --bleed: .22; }
   }
-  .table.finished, .table.arrange { grid-template-areas: 'felt' 'strip'; grid-template-rows: minmax(0, 1fr) var(--strip); }
+  .table.finished { grid-template-areas: 'opps' 'felt' 'strip'; grid-template-rows: var(--opp) minmax(0, 1fr) var(--strip); }
+  .table.bare, .table.arrange { grid-template-areas: 'felt' 'strip'; grid-template-rows: minmax(0, 1fr) var(--strip); }
 
   /* zone 2: one row of seat tiles, clockwise from the player after me */
   .opps { grid-area: opps; display: flex; gap: 4px; justify-content: center; min-width: 0; min-height: 0; align-items: stretch; }
@@ -138,12 +141,12 @@
   .after { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px 10px; }
 
   /* zone 5: my hand. The box is the card height plus the selection lift; a bleeding hand runs past the zone's bottom edge. */
-  .held { grid-area: held; position: relative; min-width: 0; min-height: 0; overflow: visible; }
+  .held { grid-area: held; position: relative; z-index: 5; min-width: 0; min-height: 0; overflow: visible; }
   /* the fan sizes a card from its box: card height = (box - 4) / 1.1376, so the box is card + lift + 6 (a hair over, so rounding never lands under the card minimum), centred on the zone */
   .heldbox { position: absolute; left: 0; right: 0; top: -3px; height: calc(var(--ch) + var(--lift) + 6px); display: flex; flex-direction: column; }
   .held:empty, .heldbox:empty { display: none; }
   /* a narrow, unrotated stage (an upright desktop window): the strip becomes two rows, my status and tools above, the actions below */
-  @container stage (width < 560px) {
+  @container stage (width < 560px) and (aspect-ratio <= 1) {
     .table { --strip: calc(2 * clamp(48px, 13cqh, 56px) + 4px); }
     .table.finished { --strip: clamp(48px, 13cqh, 56px); }
     .strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'mine tools' 'actions actions'; gap: 4px 6px; align-items: center; }

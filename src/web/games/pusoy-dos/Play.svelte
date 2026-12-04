@@ -163,7 +163,7 @@
   .small { font-size: .75rem; }
   .reveal { display: flex; flex-direction: column; gap: 2px; }
   .rv { display: flex; align-items: center; gap: 6px; }
-  .who { width: 64px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .who { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rvfan { flex: 1; height: 58px; }
   .row { display: flex; gap: 8px; margin-top: auto; } /* buttons rest at the bottom edge */
   .row button { flex: 1; }

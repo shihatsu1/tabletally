@@ -60,20 +60,20 @@
       aria-label={`${p.name}${p.id === youId ? `, ${t('room.you')}` : ''}: ${fmt(total)} ${room.unit}${info?.cards !== undefined ? `, ${t('play.cardsLeft', { n: info.cards })}` : ''}${info?.text ? `, ${info.text}` : ''}${room.gameId === 'tong-its' && crown === p.id ? `, ${t('tong.streak', { name: p.name })}` : ''}`}>
       <span class="avatar" class:dimmed={pending.has(p.id)} ><span aria-hidden="true">{initials}</span>{#if pending.has(p.id)}<TurnRing label={doing} />{/if}</span>
       <span class="top">
-        {#if crown === p.id}<span class="crown" title={room.gameId === 'tong-its' ? t('tong.streak', { name: p.name }) : undefined} aria-label={room.gameId === 'tong-its' ? t('tong.streak', { name: p.name }) : undefined}><Icon name="crown" size={12} /></span>{/if}
+        {#if crown === p.id && handWinner !== p.id}<span class="crown" role={room.gameId === 'tong-its' ? 'img' : undefined} title={room.gameId === 'tong-its' ? t('tong.streak', { name: p.name }) : undefined} aria-label={room.gameId === 'tong-its' ? t('tong.streak', { name: p.name }) : undefined} aria-hidden={room.gameId === 'tong-its' ? undefined : 'true'}><Icon name="crown" size={12} /></span>{/if}
         <span class="name">{p.name}</span>{#if p.id === youId}<i class="you">{t('room.you')}</i>{/if}
         <span class="dot" class:on={p.connected}></span>
       </span>
       <span class="live" class:tagged={!!info?.tag} aria-hidden="true">
         {#if info?.dealer}<span class="dealer" title={t('poker.dealer')}>D</span>{/if}
-        {#if info?.cards !== undefined}<span class="sub">{t('seat.cards', { n: info.cards })}</span>{/if}
+        {#if handWinner === p.id}<span class="winner-tag"><Icon name="crown" size={12} />{t('callout.winner')}</span>{/if}
+        {#if info?.cards !== undefined && handWinner !== p.id}<span class="sub">{t('seat.cards', { n: info.cards })}</span>{/if}
         {#if info?.text}<small class="live-text">{info.text}</small>{/if}
         {#if info?.tag}<small class="state-tag">{info.tag}</small>{/if}
       </span>
       <span class="total num" class:pos={total > 0} class:neg={total < 0} aria-hidden="true">{#if Math.abs(total) > 9999}<span class="big">{formatCompact(total)}</span>{:else}<AnimatedNumber value={total} />{/if}<small class="cap">{t('seat.score')}</small></span>
       {#if deltas[p.id]}<span class="delta num" class:pos={deltas[p.id]! > 0} class:neg={deltas[p.id]! < 0} aria-hidden="true">{fmt(deltas[p.id]!)} {room.unit}</span>{/if}
       {#if callouts.ante > 0}<span class="delta ante num">{t('callout.ante', { n: callouts.ante, unit: room.unit })}</span>{/if}
-      {#if handWinner === p.id}<span class="winner-badge"><Icon name="crown" size={12} />{t('callout.winner')}</span>{/if}
       {#if callouts.tags[p.id]}<span class="answer-tag" class:challenged={callouts.tags[p.id] === 'challenge'}>{t(`callout.${callouts.tags[p.id]}`)}</span>{/if}
       <VoiceClip playerId={p.id} name={p.name} small />
       {#each session.reactions.filter((r) => r.from === p.id) as r (r.id)}<span class="react" class:phrase={!!r.phrase} role="status">{r.phrase ? t(`phrase.${r.phrase}`) : r.emoji}</span>{/each}
@@ -113,13 +113,16 @@
     .total .cap { display: none; }
     .live.tagged .live-text { display: none; }
   }
+  .seat.mine .live.tagged .live-text { display: inline; }
+  .seat.mine .state-tag { display: none; }
+  @container (width > 230px) { .seat.mine .state-tag { display: inline; } }
   /* below the seat: seats sit at the top edge of a landscape table, so anything above them is cut off */
   .delta { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); white-space: nowrap; padding: 0 8px; border-radius: 999px; background: rgba(5, 30, 23, .92); font-weight: 800; font-size: 1rem; animation: rise 3.5s ease-out forwards; pointer-events: none; z-index: 3; }
   .delta.ante { color: #d8d9e2; animation-duration: .75s; }
   .delta.pos { color: #ffe0a2; }
   .delta.neg { color: #d8d9e2; }
   .react { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); display: grid; place-items: center; min-width: 38px; min-height: 38px; padding: 2px; border: 1px solid var(--brass-soft, #e3c77f); border-radius: 50%; background: var(--felt-800, #0b3b2e); box-shadow: 0 3px 8px #0009; font-size: 1.6rem; pointer-events: none; animation: bubble 2.4s ease-out forwards; z-index: 4; }
-  .winner-badge { position: absolute; top: -16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 3px; white-space: nowrap; padding: 1px 5px; border-radius: 6px; background: #efd08a; color: #251b09; font-size: .6rem; font-weight: 900; }
+  .winner-tag { flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 6px; background: #efd08a; color: #251b09; font-size: .6875rem; font-weight: 800; white-space: nowrap; }
   .answer-tag { position: absolute; top: 100%; left: 0; border-radius: 3px; padding: 1px 4px; background: #d8d4e9; color: #302c48; font-size: .6rem; }
   .answer-tag.challenged { background: #9f232b; color: white; }
   .react.phrase { font-size: .8rem; border-radius: 10px 10px 10px 0; width: max-content; max-width: 160px; color: #fff1cf; padding: 4px 8px; z-index: 10; }
