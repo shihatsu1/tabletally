@@ -40,9 +40,12 @@
     if (seenRounds !== null && n === seenRounds + 1 && r.history.at(-1)?.action === 'add') {
       const last = r.rounds[n - 1];
       const winner = last ? gameUis[r.gameId]?.winnerOf(last, r.setup) ?? null : null;
-      celebrateRound(winner !== null && winner === session.you?.playerId);
+      const won = winner !== null && winner === session.you?.playerId;
+      // Pusoy compares its rows one at a time (about 4.5 s), so the cheer waits for the last row
+      if (r.gameId === 'pusoy') setTimeout(() => celebrateRound(won), 4600);
+      else celebrateRound(won);
       const nameOf = (id: string) => r.players.find((p) => p.id === id)?.name ?? id;
-      if (last) showResult({ handNo: session.play?.handNo ?? n, winner, mine: winner !== null && winner === session.you?.playerId, amount: last.delta[session.you?.playerId ?? ''] ?? 0, unit: r.unit, details: false });
+      if (last) showResult({ handNo: session.play?.handNo ?? n, winner, mine: winner !== null && winner === session.you?.playerId, amount: last.delta[session.you?.playerId ?? ''] ?? 0, unit: r.unit, details: r.gameId === 'pusoy' });
       if (last) {
         const items = gameUis[r.gameId]?.banners(last, r.setup, nameOf, t) ?? [];
         callouts.special = items.slice(1).map(item => item.text).join(' · ') || null;

@@ -16,6 +16,14 @@
   const play = $derived(session.play);
   const winner = $derived(room.rounds.length ? gameUi?.winnerOf(room.rounds.at(-1)!, room.setup) : null);
   const over = $derived(play !== null && play.toAct === null);
+  // Pusoy: the win/loss phrases would give the result away before the rows are compared
+  let phrasesReady = $state(true);
+  $effect(() => {
+    if (!over || room.gameId !== 'pusoy') { phrasesReady = true; return; }
+    phrasesReady = false;
+    const timer = setTimeout(() => (phrasesReady = true), 4600);
+    return () => clearTimeout(timer);
+  });
   const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? id;
 
   // svelte-ignore state_referenced_locally
@@ -72,10 +80,11 @@
   {#if over && (callouts.result || session.you?.playerId)}
     <!-- the total and the quick phrases share one row, so the results keep as much of the screen as possible -->
     <div class="after">
-      {#if callouts.result}
+      <!-- Pusoy: the reveal shows each total once the rows are compared, so the chip would give the result away early -->
+      {#if callouts.result && room.gameId !== 'pusoy'}
         <span class="result-total" class:loss={callouts.result.amount < 0} aria-live="polite">{callouts.result.amount > 0 ? '+' : ''}{callouts.result.amount} {callouts.result.unit}</span>
       {/if}
-      {#if session.you?.playerId}
+      {#if session.you?.playerId && phrasesReady}
         <div class="phrases" role="group" aria-label={t('callout.phrases')}>
           {#each PHRASES[winner === session.you.playerId ? 'win' : 'loss'] as phrase (phrase)}
             <button type="button" onclick={() => send({ t: 'react', phrase })}>{t(`phrase.${phrase}`)}</button>

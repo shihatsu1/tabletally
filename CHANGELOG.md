@@ -2,6 +2,12 @@
 
 All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets are the findings of the 2026-11-14 pre-release audit.
 
+## Timer numbers, automatic Pusoy reveal (unreleased, 2026-12-04, later)
+
+- **Turn countdown** now always shows the seconds inside its ring (before, only the last 10 s), in every game; it runs on human turns only.
+- **Pusoy:** the row-by-row reveal starts by itself when everyone is ready (no Details tap, no splash over the table). The result chip, cheer and win/loss phrases wait for the last row (Codex review). Seat totals still update at once.
+- **Tong-its:** a player who folded sees "Cards not shown to you" for the others, and only real folders show "Folded" (Codex review).
+
 ## Own seat, timer, fold privacy, Pusoy reveal (unreleased, 2026-12-04)
 
 - **Fixed:** in Pusoy on short landscape screens your own seat (your points) and the top seat were hidden; they are back. The turn countdown no longer squeezes the status text out of the narrow side column (it sits under it).

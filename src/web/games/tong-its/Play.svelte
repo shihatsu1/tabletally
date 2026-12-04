@@ -249,7 +249,7 @@
     <div class="reveal" role="region" aria-label={t('tong.play.results')} tabindex="0">
       {#each view.players as id (id)}
         {#if !view.hands[id]}
-          <div class="rv"><div class="rvhead"><span class="who">{nameOf(id)}</span></div><p class="rvnote dim small">{t('tong.play.hiddenHand')}</p></div>
+          <div class="rv"><div class="rvhead"><span class="who">{nameOf(id)}</span></div><p class="rvnote dim small">{view.end?.folded?.includes(id) ? t('tong.play.hiddenHand') : t('tong.play.hiddenToYou')}</p></div>
         {:else}
         {@const cards = view.hands[id]}
         {@const tongitsWinner = view.end?.winner === id && view.end.ending === 'tongits'}
