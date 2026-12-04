@@ -13,7 +13,8 @@
   // When the melds cannot fit at the card floor, the rest collapse into a "+N" chip that opens all of them (no card is shrunk below its floor)
   const MELD_GAP_FOR_FIT = 14;
   const minW = $derived(cardMinimum(orientation.height, 'result', stageBasis(orientation)));
-  const need = (list: TiMeldView[]): number => { const cards = list.reduce((n, m) => n + m.size, 0); return cards === 0 ? 0 : minW + (cards - 1) * minW * .24 + Math.max(0, list.length - 1) * MELD_GAP_FOR_FIT; };
+  const extra = (m: TiMeldView): number => canAdd(m) ? Math.max(0, 44 - (minW + (m.size - 1) * minW * .24)) : 0;
+  const need = (list: TiMeldView[]): number => list.reduce((n, m) => n + minW + (m.size - 1) * minW * .24 + extra(m), 0) + Math.max(0, list.length - 1) * MELD_GAP_FOR_FIT;
   const shown = $derived.by(() => {
     if (width === 0) return melds;
     for (let k = melds.length; k >= 0; k--) if (need(melds.slice(0, k)) + (k < melds.length ? 52 : 0) <= width) return melds.slice(0, k);
@@ -24,7 +25,13 @@
   const count = $derived(shown.reduce((n, m) => n + m.size, 0));
   // each meld keeps a visible gap from the next, so two of them never read as one long run
   const MELD_GAP = 14;
-  const row = $derived(cardRow(width - (hiddenCount > 0 ? 52 : 0) - Math.max(0, shown.length - 1) * MELD_GAP, height, count, 110, orientation.height, 'result', false, stageBasis(orientation)));
+  const row = $derived.by(() => {
+    const available = width - (hiddenCount > 0 ? 52 : 0) - Math.max(0, shown.length - 1) * MELD_GAP - shown.reduce((n, m) => n + extra(m), 0);
+    const step = minW * .24;
+    const maxWidth = shown.length ? (available - Math.max(0, count - shown.length) * step) / shown.length : minW;
+    const fitted = cardRow(available, height, count, Math.max(minW, maxWidth), orientation.height, 'result', false, stageBasis(orientation));
+    return { width: fitted.width, step };
+  });
   const size = $derived(row.width);
 </script>
 <div class="owner-melds" bind:clientWidth={width} bind:clientHeight={height}>
@@ -37,9 +44,9 @@
       {#if blocked}<span class="blocked" role="img" aria-label={t('tong.play.drawBlocked')}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM2 2l20 20" fill="none" stroke="currentColor" stroke-width="2" /></svg></span>{/if}
     {/snippet}
     {#if canAdd(m)}
-      <button type="button" style="left: {start * row.step + mi * MELD_GAP}px; --step: {row.step}px; --size: {size}px; z-index: {mi}" data-animation-meld={m.id} class="meld target" class:newest={newest === m.id} aria-label={label(m)} onclick={() => layoff(m.id)}>{@render cards()}</button>
+      <button type="button" style="left: {start * row.step + mi * (MELD_GAP + size - row.step) + shown.slice(0, mi).reduce((n, item) => n + extra(item), 0)}px; --step: {row.step}px; --size: {size}px; z-index: {mi}" data-animation-meld={m.id} class="meld target" class:newest={newest === m.id} aria-label={label(m)} onclick={() => layoff(m.id)}>{@render cards()}</button>
     {:else}
-      <span style="left: {start * row.step + mi * MELD_GAP}px; --step: {row.step}px; --size: {size}px; z-index: {mi}" data-animation-meld={m.id} class="meld" class:newest={newest === m.id} role="group" aria-label={label(m)}>{@render cards()}</span>
+      <span style="left: {start * row.step + mi * (MELD_GAP + size - row.step) + shown.slice(0, mi).reduce((n, item) => n + extra(item), 0)}px; --step: {row.step}px; --size: {size}px; z-index: {mi}" data-animation-meld={m.id} class="meld" class:newest={newest === m.id} role="group" aria-label={label(m)}>{@render cards()}</span>
     {/if}
   {/each}
   {#each melds.slice(shown.length) as m (m.id)}<span class="meld ghostmeld" data-animation-meld={m.id} aria-hidden="true"></span>{/each}

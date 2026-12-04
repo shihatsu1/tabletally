@@ -200,3 +200,11 @@ What differs from the draft above, and why:
 - **Not built (listed, not hidden)**: disabled actions stay `disabled` (not focusable with a reason in the banner); the banner refused-move channel; "Large tiles"; undo toast for void-last-hand; focus ring clipping for a bleeding hand.
 
 Added after the Codex implementation review (same day): the Tong-its pot box animation target is `.potbox` (it lives in the header banner); opponent seats stay in the DOM, hidden, while Pusoy hides the row, so flights and payout coins still land; collapsed Tong-its melds keep a hidden `data-animation-meld` target at the +N chip; during a Poker raise my tile stays as a compact tile; Pusoy Dos hints are a one-row decision mode that closes when a chip is chosen; scrub-select uses pointer capture on the fan and only `pointerup` selects; Sheet returns stray focus; the hand layer sits below the strip except while a scrub preview shows; the Pusoy reveal has a Skip button.
+
+Waiting-room seats now use a normal-flow grid, with an invite alongside and separately scrolling host options; join reclaim opens in a Sheet. Home fields have visible labels and larger choice targets. Tong-its fight answers use the decision strip, leaving a non-interactive flash.
+
+Round 2: waiting-room seats, controls and the horizontal invite use separate normal-flow tracks, with host options scrolling independently; Home More uses one column below 900 px. The Tong-its fight flash occupies the decision-strip text, its turn banner is shortened, and meld fit accounts for layoff target widths.
+
+- Fight announcements flash for every player over the strip text; waiting players still see who answers.
+- During a fight, only the answering player's tools hide; waiting players keep Hand and Sort.
+- Waiting-room seats sit inside a padded felt-and-brass panel, with rising reaction bubbles.

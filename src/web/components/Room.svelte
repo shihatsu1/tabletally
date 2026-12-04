@@ -15,9 +15,12 @@
   import Reactions from './Reactions.svelte';
   import VoiceButton from './VoiceButton.svelte';
   import Seats from './Seats.svelte';
+  import Sheet from './Sheet.svelte';
+  import Icon from './Icon.svelte';
 
   let { code }: { code: string } = $props();
 
+  let reactionsOpen = $state(false);
   let myGeneration = 0;
   onMount(() => {
     if (!(import.meta.env.DEV && session.code === 'DEVFIX')) openRoom(code);
@@ -73,6 +76,7 @@
 
   let joinName = $state(getItem('tt.name') ?? '');
   let keyText = $state('');
+  let hostBack = $state(false);
   const keyOk = $derived(/^[A-Z2-9]{12}$/.test(keyText.replace(/[\s-]/g, '').toUpperCase()));
   const reclaim = () => send({ t: 'reclaim', key: keyText.replace(/[\s-]/g, '').toUpperCase() });
   const handRunning = $derived(session.play !== null && session.play.toAct !== null);
@@ -95,27 +99,22 @@
   </section>
 {:else if !room && session.lobby}
   {@const lobby = session.lobby}
-  <section class="card">
-    <h1>{lobby.name}</h1>
-    <p class="dim">{t(`game.${lobby.gameId}`)} · {t('room.seats', { n: lobby.seated, total: lobby.playerCount })}</p>
-    {#if lobby.status === 'open'}
-      {@render nameForm()}
-      {#if errorText}<p class="error" role="alert">{errorText}</p>{/if}
-    {:else}
-      <p class="error" role="status">{t(lobby.status === 'full' ? 'lobby.full' : 'lobby.started')}</p>
-      {#if errorText}<p class="error" role="alert">{errorText}</p>{/if}
-      <a class="btn" href="#/">{t('room.home')}</a>
-    {/if}
-    <details class="hostback">
-      <summary>{t('lobby.imHost')}</summary>
-      <p class="dim note">{t('lobby.imHost.help')}</p>
-      <label for="host-key">{t('room.hostKey')}</label>
-      <div class="row">
-        <input id="host-key" bind:value={keyText} maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" />
-        <button type="button" class="primary nowrap" disabled={!keyOk || !live} onclick={reclaim}>{t('lobby.reclaim')}</button>
-      </div>
-    </details>
+  <section class="card lobby">
+    <div><h1>{lobby.name}</h1><p>{t(`game.${lobby.gameId}`)}</p><p>{t('room.seats', { n: lobby.seated, total: lobby.playerCount })}</p></div>
+    <div class="lobby-action">
+      {#if lobby.status === 'open'}{@render nameForm()}{:else}
+        <p role="status">{t(lobby.status === 'full' ? 'lobby.full' : 'lobby.started')}</p><a class="btn" href="#/">{t('room.home')}</a>
+      {/if}
+      {#if errorText && !hostBack}<p class="error" role="alert">{errorText}</p>{/if}
+      <button type="button" class="ghost" aria-haspopup="dialog" onclick={() => (hostBack = true)}>{t('lobby.imHost')}</button>
+    </div>
   </section>
+  {#if hostBack}<Sheet title={t('lobby.imHost')} onclose={() => (hostBack = false)}>
+    <p class="dim note">{t('lobby.imHost.help')}</p>
+    <label for="host-key">{t('room.hostKey')}</label>
+    <div class="row"><input id="host-key" bind:value={keyText} maxlength="20" autocapitalize="characters" autocomplete="off" spellcheck="false" /><button type="button" class="primary nowrap" disabled={!keyOk || !live} onclick={reclaim}>{t('lobby.reclaim')}</button></div>
+    {#if errorText}<p class="error" role="alert">{errorText}</p>{/if}
+  </Sheet>{/if}
 {:else if !room}
   <section class="card">
     <h1 class="sr-only">{t('app.name')}</h1>
@@ -152,12 +151,13 @@
   <Seats {room} youId={session.you?.playerId ?? null}>
     {#snippet center()}{#if gameUi?.Status}<gameUi.Status {room} />{/if}{/snippet}
   </Seats>
-  {#if session.you?.playerId}<div class="talk"><VoiceButton /></div><Reactions />{/if}
+  {#if session.you?.playerId}<div class="talk"><VoiceButton /><button type="button" class="ghost reactbtn" aria-label={t('react.open')} aria-haspopup="dialog" onclick={() => (reactionsOpen = true)}><Icon name="smile" /></button></div>{/if}
 
   </div>
+  <div class="waiting-right" class:guest={!isHost}>
+  {#if isHost}<Invite code={room.code} />{/if}
   <div class="waiting-options">
   {#if isHost}
-    <Invite code={room.code} seated={room.players.length} total={room.playerCount} />
     <HostKey code={room.code} />
   {:else}
     <p class="dim center">{t('room.waitingFor', { n: room.playerCount - room.players.length })}</p>
@@ -168,6 +168,11 @@
   {@render keepCard()}
   </div>
   </div>
+  </div>
+{/if}
+
+{#if reactionsOpen}
+  <Sheet title={t('react.title')} onclose={() => (reactionsOpen = false)}><Reactions /></Sheet>
 {/if}
 
 {#snippet botsCard()}
@@ -175,7 +180,7 @@
     <section class="card">
       <h2>{t('room.seatsTitle')}</h2>
       {#if !full}
-        <div class="row wrap">
+        <div class="bot-choices" role="group" aria-label={t('room.seatsTitle')}>
           {#each levels as l (l)}<button type="button" disabled={!live} onclick={() => send({ t: 'addBot', level: l })}>{t(`level.${l}`)}</button>{/each}
         </div>
       {/if}
@@ -231,26 +236,37 @@
 {/snippet}
 
 <style>
-  .waiting, .waiting-table, .waiting-options { min-width: 0; }
-  @container stage (aspect-ratio > 1) {
-    .waiting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-    .waiting-table { position: sticky; top: 0; }
-  }
-
-  .talk { display: flex; justify-content: center; margin: 0 0 8px; }
+  .waiting, .waiting-table, .waiting-right, .waiting-options { min-width: 0; min-height: 0; }
+  .waiting { display: grid; gap: 8px; }
+  .waiting-table { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; overscroll-behavior: contain; }
+  .reactbtn { min-width: 44px; min-height: 44px; padding: 0; border-radius: 12px; display: inline-grid; place-items: center; color: var(--accent); }
+  .waiting-right { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+  .waiting-right.guest { grid-template-rows: minmax(0, 1fr); }
+  .waiting-options { overflow-y: auto; overscroll-behavior: contain; }
+  .waiting-options :global(.card) { margin: 4px 0; }
+  .talk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .bot-choices { display: flex; flex-wrap: wrap; gap: 6px; }
+  .bot-choices button { min-height: 44px; }
+  .lobby { display: grid; gap: 12px; }
+  .lobby h1, .lobby p { margin: 0 0 6px; }
+  .lobby-action { min-width: 0; }
+  .lobby-action > button { margin-top: 4px; }
   .head { display: flex; align-items: flex-start; gap: 12px; margin-top: 8px; }
   .head h1 { margin: 0; }
-  .status { font-size: .8rem; padding: .25em .7em; border: 1px solid var(--line); border-radius: 999px; color: var(--text-dim); white-space: nowrap; }
+  .status { flex: none; font-size: .8rem; padding: .25em .7em; border: 1px solid var(--line); border-radius: 999px; color: var(--text-dim); white-space: nowrap; }
   .status.live { color: var(--pos); border-color: var(--pos); }
   .rules summary { cursor: pointer; font-family: var(--font-display); font-size: 1.15rem; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
   .rules ul { margin: 10px 0 0; padding-left: 1.2em; }
   .rules li { margin: .35em 0; }
-  .wrap { flex-wrap: wrap; }
   .item { margin-top: 8px; align-items: center; }
   .note { margin-top: 0; }
   .note-end { margin-bottom: 0; }
   .center { text-align: center; }
   .nowrap { white-space: nowrap; }
-  .hostback { margin-top: 14px; }
-  .hostback summary { cursor: pointer; color: var(--accent); min-height: 44px; display: flex; align-items: center; }
+  @container stage (aspect-ratio > 1) {
+    .waiting { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
+    .lobby { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+  }
+  @container stage (height < 460px) and (aspect-ratio > 1) { .waiting { height: 100%; } }
+  @container stage (aspect-ratio <= 1) { .waiting-options { max-height: 40cqh; } }
 </style>

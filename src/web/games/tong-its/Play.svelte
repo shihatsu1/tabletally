@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, tick } from 'svelte';
   import AnimatedNumber from '../../components/AnimatedNumber.svelte';
   import Table from '../../components/Table.svelte';
   import { orientation } from '../../lib/orientation.svelte';
@@ -15,6 +15,7 @@
   import { canSapaw, keepsDiscardMeld, meldKind, meldsContaining, type TiMove, type TiView } from '../../../games/tong-its/engine';
   import { RANK_LABELS, bestDeadwood, organize, rankOf, resultArrangement, suitOf } from '../../../games/tong-its/hand';
   import { t } from '../../lib/i18n.svelte';
+  import { callouts, pushBanners } from '../../lib/banners.svelte';
   import CardFan from '../../components/CardFan.svelte';
   import PlayingCard from '../../components/PlayingCard.svelte';
   import HowToPlay from '../../components/HowToPlay.svelte';
@@ -50,6 +51,25 @@
 
   const me = $derived(view.you);
   const myTurn = $derived(me !== null && view.toAct === me && !view.done);
+  let fightFlash = $state(false);
+  $effect(() => {
+    if (!fightDecision) { fightFlash = false; return; }
+    fightFlash = true;
+    const timer = setTimeout(() => (fightFlash = false), 750);
+    return () => clearTimeout(timer);
+  });
+  const fightDecision = $derived(view.phase === 'fight' && !!view.fight && !view.done);
+  let challengeButton: HTMLButtonElement | undefined = $state();
+  $effect(() => { if (fightDecision && myTurn) void tick().then(() => challengeButton?.focus()); });
+  function respond(challenge: boolean) {
+    if (me) {
+      const answer = challenge ? 'challenge' : 'fold';
+      callouts.tags = { ...callouts.tags, [me]: answer };
+      pushBanners([{ text: `${t(`callout.${answer}`)} / ${nameOf(me)}`, tone: challenge ? 'bad' : 'info', reply: answer }]);
+    }
+    onmove({ t: 'respond', challenge });
+  }
+
   const chosen = $derived(view.hand.filter((c) => picked.includes(c)));
   const top = $derived(view.discards[view.discards.length - 1]);
   const canDraw = $derived(myTurn && view.phase === 'draw' && view.stockCount > 0);
@@ -127,7 +147,7 @@
   const status = $derived.by(() => {
     if (view.done) return t('tong.play.over', { name: nameOf(view.end?.winner ?? '') });
     if (view.phase === 'fight' && view.fight) {
-      return view.toAct === me ? t('tong.play.answer', { name: nameOf(view.fight.caller) }) : t('tong.play.called', { name: nameOf(view.fight.caller) });
+      return myTurn ? '' : t('tong.play.called', { name: nameOf(view.fight.caller) });
     }
     if (!myTurn) return t('play.turnOf', { name: nameOf(view.toAct ?? view.turn) });
     if (view.mustMeld !== null) return t('tong.play.mustMeld');
@@ -188,7 +208,7 @@
       <button type="button" class="ghost" onclick={() => (pileOpen = false)}>{t('room.closeMenu')}</button>
     </div>
   {/if}
-  <Table {room} finished={view.done}>
+  <Table {room} finished={view.done} decision={fightDecision} hideTools={fightDecision && myTurn}>
   {#snippet plaque()}
   <div class="status" class:yourturn={myTurn} aria-live="polite">
     {#if pot}
@@ -276,7 +296,12 @@
     </div>
   {/snippet}
   {#snippet actions()}
-  {#if me !== null}
+  {#if fightDecision && view.fight}
+    <div class="fight-actions">
+      {#if myTurn}<span class="fight-text">{t('tong.play.calledShort', { name: nameOf(view.fight.caller) })}{#if fightFlash}<strong class="fight-flash">{t('callout.fight')}</strong>{/if}</span><button type="button" class="stop fold" onclick={() => respond(false)}>{t('tong.play.fold')}</button><button type="button" class="go challenge" bind:this={challengeButton} onclick={() => respond(true)}>{t('tong.play.challenge')}</button>
+      {:else}<span class="fight-text">{t('tong.play.waitingAnswer', { name: nameOf(view.toAct ?? view.turn) })}{#if fightFlash}<strong class="fight-flash">{t('callout.fight')}</strong>{/if}</span>{/if}
+    </div>
+  {:else if me !== null}
     <div class="rail-controls">
     {#if myTurn && view.phase === 'play' && !choosing}
       {#if selectedGroup}<button type="button" class="again" aria-label={t('tong.play.ungroup', { cards: selectedGroup.map(short).join(' ') })} onclick={() => { loose = [...new Set([...loose, ...selectedGroup!])]; picked = []; }}>{t('tong.play.ungroupBtn')}</button>{/if}
@@ -315,6 +340,13 @@
   .status strong { color: var(--accent); }
   .status.yourturn { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 14%, var(--bg)); }
   .hand { flex: 1; min-height: 0; height: 100%; }
+  .fight-actions { display: flex; align-items: center; gap: 4px; min-width: 0; }
+  .fight-text { position: relative; }
+  .fight-flash { position: absolute; inset: 0; background: var(--felt-800); display: block; text-align: center; pointer-events: none; color: #ffdc83; animation: fight-flash .75s ease both; }
+  @keyframes fight-flash { 0%, 100% { opacity: 0; } 25%, 75% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .fight-flash { animation: none; } }
+  .fight-actions span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fight-actions button { min-height: 44px; }
   .rail-controls, .row { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .rail-controls { justify-content: center; }
   .row { flex: 0 1 auto; }

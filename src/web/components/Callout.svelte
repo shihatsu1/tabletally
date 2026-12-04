@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
+  import { onMount } from 'svelte';
   import type { PlayEnvelope, RoomView } from '../../shared/protocol';
   import { fightReplies } from '../lib/action-animations';
   import { callouts, pushBanners, resetCallouts } from '../lib/banners.svelte';
-  import { session, send } from '../lib/session.svelte';
+  import { session } from '../lib/session.svelte';
   import { t } from '../lib/i18n.svelte';
   import { cardMinimum, stageBasis } from '../lib/card-layout';
   import { orientation } from '../lib/orientation.svelte';
@@ -11,11 +11,8 @@
 
   let { room }: { room: RoomView } = $props();
   const view = $derived(session.play?.view as Record<string, any> | null);
-  const fight = $derived(room.gameId === 'tong-its' && view?.phase === 'fight' ? view.fight : null);
-  const answering = $derived(fight && session.play?.toAct === session.you?.playerId);
   const nameOf = (id: string) => room.players.find(p => p.id === id)?.name ?? id;
   const initials = (id: string) => nameOf(id).split(/\s+/).slice(0, 2).map(w => Array.from(w)[0]).join('');
-  let challenge: HTMLButtonElement | undefined = $state();
   let lastCard = $state<number | null>(null);
   let medal = $state<string | null>(null);
   let medalCards = $state<number[]>([]);
@@ -25,23 +22,11 @@
     const timer = setTimeout(() => { timers.delete(timer); fn(); }, ms);
     timers.add(timer);
   }
-  $effect(() => {
-    if (answering) void tick().then(() => challenge?.focus());
-  });
   function reset() {
     for (const timer of timers) clearTimeout(timer);
     timers.clear();
     lastCard = null; medal = null; medalCards = [];
     resetCallouts();
-  }
-  function respond(challenge: boolean) {
-    const id = session.you?.playerId;
-    if (id) {
-      const answer = challenge ? 'challenge' : 'fold';
-      callouts.tags = { ...callouts.tags, [id]: answer };
-      pushBanners([{ text: `${t(`callout.${answer}`)} / ${nameOf(id)}`, tone: challenge ? 'bad' : 'info', reply: answer }]);
-    }
-    send({ t: 'move', move: { t: 'respond', challenge } });
   }
   function transition(before: Record<string, any>, after: Record<string, any>) {
     if (room.gameId === 'tong-its') {
@@ -87,22 +72,6 @@
 
 <div class="callout-layer">
   {#if callouts.splash}<div class="start" role="status">{t('callout.start')}</div>{/if}
-  {#if fight}
-    <section class="fight" aria-label={t('callout.fight')} aria-live="polite">
-      <span class="disc" aria-hidden="true">{initials(fight.caller)}</span>
-      <strong class="fight-title">{t('callout.fight')}</strong>
-      <span>{nameOf(fight.caller)}</span>
-      {#if session.play?.turnEndsAt}
-        {#key session.play.turnEndsAt}<span class="drain" style="--drain-ms: {Math.max(0, session.play.turnEndsAt - Date.now() - session.clockOffset)}ms" aria-hidden="true"></span>{/key}
-      {/if}
-      {#if answering}
-        <div class="answers">
-          <button type="button" class="challenge" aria-label={t('tong.play.challenge')} bind:this={challenge} onclick={() => respond(true)}>{t('tong.play.challenge')}</button>
-          <button type="button" class="fold" aria-label={t('tong.play.fold')} onclick={() => respond(false)}>{t('tong.play.fold')}</button>
-        </div>
-      {/if}
-    </section>
-  {/if}
   {#if medal}
     <section class="medal" aria-label={t('banner.tongits')}>
       {#if lastCard !== null}<div class="last-card"><PlayingCard card={lastCard} size={cardMinimum(orientation.height, 'hand', stageBasis(orientation)) * 1.5} /></div>{/if}
@@ -126,15 +95,7 @@
 <style>
   .callout-layer { position: absolute; inset: 0 0 74px; pointer-events: none; z-index: 20; display: grid; place-items: center; color: #fff1cf; }
   @container stage (height <= 460px) { .callout-layer { inset: 0 0 104px; } }
-  .fight, .medal, .result { display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 90%; text-align: center; }
-  .fight { background: #092e25f5; border: 2px solid #e3c77f; border-radius: 20px; padding: 8px 24px; box-shadow: 0 0 24px #e3c77f66; }
-  .fight-title { font-family: var(--font-display); font-size: clamp(24px, 6cqh, 48px); font-style: italic; transform: skew(-8deg); animation: zoom .4s ease-out both; color: #ffdc83; }
-  .disc { width: 44px; height: 44px; border-radius: 50%; border: 2px solid #ffe5a0; background: #73521c; box-shadow: 0 0 18px #e3c77f; display: grid; place-items: center; font-weight: 800; }
-  .answers { display: flex; gap: 8px; pointer-events: auto; }
-  .answers button { min-width: 90px; min-height: 44px; color: white; border-radius: 999px; }
-  .challenge { background: #a5262d; border-color: #eaa9aa; }
-  .fold { background: #164b91; border-color: #92b4ed; }
-  .drain { width: 100%; height: 4px; background: #ffda7d; transform-origin: left; animation: drain var(--drain-ms) linear both; }
+  .medal, .result { display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 90%; text-align: center; }
   .start { font: 900 clamp(28px, 8cqh, 64px) var(--font-display); color: #ffe0a2; text-shadow: var(--sign-shadow); animation: start .75s ease both; }
   .ribbon { display: flex; align-items: center; padding: 4px 24px; background: #e9c779; color: #251b09; font: 900 clamp(24px, 6cqh, 48px) var(--font-display); clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%); animation: enter .3s ease-out both; }
   .ribbon.loss { background: #3a3655; color: #f4f0ff; }
@@ -147,10 +108,9 @@
   .last-card { position: absolute; left: 12%; top: 20%; animation: zoom .4s ease-out both; }
   .winner-melds { display: flex; animation: enter .5s ease-out both; }
   .winner-melds :global(.card + .card) { margin-left: -20px; }
-  @keyframes drain { to { transform: scaleX(0); } }
   @keyframes zoom { from { transform: scale(2.5) skew(-8deg); opacity: 0; } to { transform: scale(1) skew(-8deg); opacity: 1; } }
   @keyframes enter { from { transform: translateX(-24px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
   @keyframes start { 0% { transform: scale(1.8); opacity: 0; } 25%, 75% { transform: scale(1); opacity: 1; } 100% { opacity: 0; } }
   @keyframes medal { 0% { transform: scale(.3); opacity: 0; } 15%, 85% { transform: scale(1); opacity: 1; } 100% { transform: scale(.2); opacity: 0; } }
-  @media (prefers-reduced-motion: reduce) { .fight-title, .drain, .start, .ribbon, .medal, .last-card, .winner-melds { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .start, .ribbon, .medal, .last-card, .winner-melds { animation: none; } }
 </style>

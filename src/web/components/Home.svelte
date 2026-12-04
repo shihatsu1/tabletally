@@ -73,7 +73,7 @@
 <header class="hero"><h1>{t('home.gather')}</h1></header>
 <form class="card join" onsubmit={join}>
   <h2>{t('home.join')}</h2>
-  <label class="sr-only" for="code">{t('home.code')}</label>
+  <label for="code">{t('home.code')}</label>
   <div class="row">
     <input id="code" bind:value={joinCode} placeholder={t('home.codeExample')} maxlength={ROOM_CODE_LENGTH} autocapitalize="characters" autocomplete="off" spellcheck="false" class="code" />
     <button type="submit" class="primary" disabled={!joinOk}>{t('home.go')}</button>
@@ -109,8 +109,7 @@
   {#if !persists}<p class="warn" role="note">{t('home.noStorage')}</p>{/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <div class="finish">
-    <label class="sr-only" for="host-name">{t('home.yourName')}</label>
-    <input id="host-name" class="name" bind:value={hostName} placeholder={t('home.yourName')} maxlength="24" autocomplete="nickname" required />
+    <label class="name-field" for="host-name">{t('home.yourName')}<input id="host-name" class="name" bind:value={hostName} placeholder={t('home.yourName')} maxlength="24" autocomplete="nickname" required /></label>
     <button type="button" class="ghost more" aria-haspopup="dialog" aria-expanded={more} onclick={() => (more = true)}>{t('home.more')}{#if changed}<span class="dot" aria-hidden="true"></span><span class="sr-only">{t('home.moreChanged')}</span>{/if}</button>
     <button type="submit" class="primary go-btn" disabled={busy}>{busy ? t('home.creating') : t('home.createBtn')}</button>
   </div>
@@ -141,6 +140,8 @@
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chips button { min-width: 48px; padding: .5em .7em; }
   .chips .solo { font-size: var(--step--1); }
+  .name-field { margin: 0; min-width: 0; }
+  .name-field input { display: block; }
   .finish { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; margin-top: 12px; align-items: center; }
   .more { position: relative; white-space: nowrap; }
   .dot { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
@@ -163,7 +164,8 @@
     .more, .go-btn, .name { min-height: 44px; }
     .line { margin: 4px 0; gap: 4px; }
     .seat-options { gap: 0 10px; }
-    .seat-options .line { gap: 2px; }
+    .seat-options .line { display: flex; gap: 2px; align-items: center; }
+    .seat-options { display: block; }
     .seat-options.expanded { display: block; }
     .seat-options.expanded .line { display: flex; gap: 4px; }
     .seat-options.expanded .lbl { flex-basis: 68px; }
@@ -175,7 +177,9 @@
     .finish { gap: 6px; }
     .finish button { min-height: 44px; padding: 6px 8px; font-size: var(--step--1); }
     .finish input { min-width: 0; min-height: 44px; padding: 6px 8px; }
-    .finish { margin-top: 8px; }
+    .finish { margin-top: 2px; align-items: end; }
+    .join label { margin: 0 0 2px; }
+    .games { margin: 0 0 2px; }
     .game-choice img { max-height: 40px; }
     .game-choice span { padding: 3px 2px; min-height: 26px; font-size: var(--step--2); }
     .scan { margin-top: 6px; }
@@ -186,6 +190,6 @@
     .home { grid-template-columns: minmax(0, 1fr); }
     .games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .finish { grid-template-columns: minmax(0, 1fr) auto; }
-    .finish .name { grid-column: 1 / -1; }
+    .finish .name-field { grid-column: 1 / -1; }
   }
 </style>

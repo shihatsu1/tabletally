@@ -13,6 +13,7 @@ try {
     ['clipped', '<div style="width:30px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">Two Pair</div>'],
     ['empty-box', '<div style="width:30px;height:30px;background:red"></div>'],
     ['no-label', '<input value="50">'],
+    ['off-stage', '<div class="stage" style="width:200px;height:200px"><div style="height:80px;overflow-y:auto"><button style="width:300px;height:44px">Wide control</button><div style="height:200px"></div></div></div>'],
   ];
   for (const [kind, html] of fixtures) {
     await page.setContent(html);

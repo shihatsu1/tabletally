@@ -6,6 +6,7 @@
   import { voice, canRecordVoice, startVoice, stopVoice, cancelVoice, discardVoice } from '../lib/voice.svelte';
   import Icon from './Icon.svelte';
 
+  let { header = false }: { header?: boolean } = $props();
   let supported = $state(false);
   let held = false;
   let pointer: number | null = null;
@@ -56,7 +57,7 @@
 </script>
 
 {#if supported}
-  <div class="voice-control">
+  <div class="voice-control" class:header>
     <button type="button" class="ghost mic" class:recording={voice.recording} bind:this={button}
       disabled={session.status !== 'live'} aria-label={t('voice.hold')} aria-pressed={voice.recording}
       onpointerdown={down} onpointermove={move} onpointerup={(e) => e.pointerId === pointer && end()}
@@ -83,9 +84,11 @@
 
 <style>
   .voice-control { flex: none; }
-  .mic { position: relative; width: 44px; height: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; color: var(--accent); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .header .notice { position: absolute; top: 100%; right: 0; z-index: 30; max-width: calc(100cqw - 24px); }
+  .mic { width: 44px; height: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; color: var(--accent); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .mic :global(svg) { grid-area: 1 / 1; }
   .recording { color: var(--neg); }
-  .ring { position: absolute; inset: 0; width: 44px; height: 44px; pointer-events: none; transform: rotate(-90deg); }
+  .ring { width: 44px; height: 44px; pointer-events: none; transform: rotate(-90deg); }
   circle { fill: none; stroke: currentColor; stroke-width: 2; }
-  .notice { position: fixed; top: calc(var(--safe-top) + 64px); left: 12px; right: 12px; z-index: 80; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); text-align: center; font-size: .85rem; }
+  .notice { padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); text-align: center; font-size: .85rem; }
 </style>

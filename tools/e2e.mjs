@@ -161,7 +161,7 @@ try {
     const { code, token: tok } = await createTable('tong-its', 3, ['normal']);
     const { ctx, page } = await phone(browser, size, tok);
     await page.goto(`${base}/#/r/${code}`);
-    await page.locator('.waiting-table .table').waitFor();
+    await page.locator('.waiting-table .seats').waitFor();
     const seated = await page.locator('.waiting-table .seat').evaluateAll(els => els.every(el => {
       const r = el.getBoundingClientRect();
       const column = el.closest('.waiting-table').getBoundingClientRect();

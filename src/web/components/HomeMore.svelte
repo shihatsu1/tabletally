@@ -66,11 +66,14 @@
   .sheet { width: min(860px, 100%); max-height: 100%; overflow: auto; overscroll-behavior: contain; color: var(--text); background: var(--bg-raised); border: 1px solid var(--brass); border-radius: var(--radius); padding: 12px 16px 16px; }
   .head { position: sticky; top: -12px; background: var(--bg-raised); padding: 12px 0 6px; margin-top: -12px; z-index: 1; }
   .head h2 { margin: 0; }
-  .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 20px; }
-  @container stage (aspect-ratio > 1) { .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .cols > div { min-width: 0; }
+  .cols :global(.row) { min-height: 44px; height: auto; flex-wrap: wrap; }
+  .cols :global(fieldset) { min-width: 0; }
   .lvl { min-width: 0; border: 0; padding: 0; margin: 12px 0 0; }
   .lvl legend { color: var(--text-dim); margin-bottom: 4px; }
   .level-choices { display: flex; flex-wrap: wrap; gap: 6px; }
   .level-choices button { min-width: 44px; min-height: 44px; }
   .opt-title { font-size: var(--step--1); margin: 14px 0 4px; font-family: var(--font-ui); color: var(--text-dim); }
+  @container stage (width >= 900px) { .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 </style>

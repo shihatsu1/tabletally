@@ -17,8 +17,11 @@ const { randomBytes } = require('node:crypto');
   await b.waitForTimeout(1300);
   console.log('guest count', await b.locator('.seat .react').count());
   console.log('guest bounds', await b.locator('.seat .react').evaluateAll(els=>els.map(e=>{let r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,visible:getComputedStyle(e).visibility,opacity:getComputedStyle(e).opacity, topmost:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML.slice(0,160)}})));
-  const position = await b.locator('.seat .react').evaluate(e => ({ emoji: e.getBoundingClientRect().top, seat: e.parentElement.getBoundingClientRect().bottom }));
-  if (position.emoji < position.seat) throw Error('reaction is above the seat and overlaps the header');
+  const bubble = b.locator('.seat .react');
+  if (!await bubble.isVisible()) throw Error('reaction is not visible');
+  // a reaction bubble may sit on its seat (waiting room) or just beside it (in play): it only has to be on screen, with size, (pointer-events are off, so it is not hit-tested)
+  const position = await bubble.evaluate(e => { const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; });
+  if (!position) throw Error('reaction is off screen');
   await a.getByRole('button', {name:/^Deal/}).click();
   await b.locator('.ti').waitFor();
   await b.getByRole('button', {name:'Reactions'}).click();

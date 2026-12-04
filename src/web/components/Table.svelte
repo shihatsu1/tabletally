@@ -27,13 +27,14 @@
     after?: Snippet;
     /** A decision is open (a raise amount, a meld choice, a fight answer): the strip gives the whole row to it. */
     decision?: boolean;
+    hideTools?: boolean;
     /** Pusoy arrange: no opponents row, no hand zone; the held rows live in the felt. */
     expandedHand?: boolean;
     /** Legacy props, ignored (the zones size themselves). */
     straightHand?: boolean;
     handRow?: number;
   }
-  let { room, plaque, centre, children, actions, tools, hand, finished = false, after, expandedHand = false, decision = false }: Props = $props();
+  let { room, plaque, centre, children, actions, tools, hand, finished = false, after, expandedHand = false, decision = false, hideTools = decision }: Props = $props();
   const youId = $derived(session.you?.playerId ?? null);
   const banner = getContext<BannerSlot | undefined>('tt-banner');
   const inSheet = getContext<boolean | undefined>('tt-in-sheet') === true;
@@ -67,7 +68,7 @@
       <div class="after">{#if afterSnippet}{@render afterSnippet()}{/if}</div>
     {:else}
       <div class="actions" class:decision>{@render actions?.()}</div>
-      {#if !decision}<div class="tools">{@render tools?.()}</div>{/if}
+      {#if !hideTools}<div class="tools">{@render tools?.()}</div>{/if}
     {/if}
   </div>
 
@@ -106,7 +107,8 @@
   .table.bare, .table.arrange { grid-template-areas: 'felt' 'strip'; grid-template-rows: minmax(0, 1fr) var(--strip); }
 
   /* zone 2: one row of seat tiles, clockwise from the player after me */
-  .opps { grid-area: opps; display: flex; gap: 4px; justify-content: center; min-width: 0; min-height: 0; align-items: stretch; }
+  /* above the felt: a tile's rising +/- delta and its reaction bubble hang below the tile and must paint over the felt, not under it */
+  .opps { grid-area: opps; position: relative; z-index: 4; display: flex; gap: 4px; justify-content: center; min-width: 0; min-height: 0; align-items: stretch; }
   .opps.ghost { position: absolute; left: 0; right: 0; top: 0; height: var(--opp); visibility: hidden; pointer-events: none; }
   .opps.two { justify-content: space-between; }
   .cell { flex: 1 1 0; min-width: 0; max-width: 260px; container-type: inline-size; display: flex; }

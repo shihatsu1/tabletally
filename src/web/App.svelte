@@ -79,6 +79,10 @@
   footer { font-size: var(--step--2); margin: 28px auto 0; text-align: center; max-width: 42ch; line-height: 1.5; }
   .short-disclaimer { display: none; }
   /* Short stages (a phone held sideways): icon-only toggles, slimmer bar and footer. */
+  @container stage (height < 460px) {
+    main:has(:global(.waiting)) { height: calc(100cqh - var(--safe-top) - var(--safe-bottom)); display: grid; grid-template-rows: 44px minmax(0, 1fr) auto; }
+    main:has(:global(.waiting)) footer { margin: 0; }
+  }
   @container stage (height < 520px) {
     main { padding: 2px 0; }
     nav { margin-top: 0; flex-wrap: nowrap; }
