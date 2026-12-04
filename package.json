@@ -19,7 +19,9 @@
     "i18n": "node tools/stress/i18n-audit.mjs",
     "lint": "node tools/lint.mjs && node tools/stress/i18n-audit.mjs > /dev/null && echo \"i18n: English and Filipino match\"",
     "e2e": "node tools/e2e.mjs",
-    "visual": "node tools/visual.mjs"
+    "visual": "node tools/visual.mjs",
+    "check:dist-clean": "node tools/check-no-dev-in-dist.mjs",
+    "test:layout-check": "node tools/layout-check.selftest.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261113.1",

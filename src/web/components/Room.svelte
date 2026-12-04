@@ -20,7 +20,7 @@
 
   let myGeneration = 0;
   onMount(() => {
-    openRoom(code);
+    if (!(import.meta.env.DEV && session.code === 'DEVFIX')) openRoom(code);
     myGeneration = roomGeneration();
   });
   onDestroy(() => {

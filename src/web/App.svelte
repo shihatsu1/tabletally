@@ -10,6 +10,11 @@
   import { fx, setSound } from './lib/effects.svelte';
   import { setLang, t, ui } from './lib/i18n.svelte';
 
+  let SceneRoute = $state<typeof import('./dev/SceneRoute.svelte').default | null>(null);
+  if (import.meta.env.DEV) {
+    void import('./dev/SceneRoute.svelte').then((module) => { SceneRoute = module.default; });
+  }
+
   let voiceAudio: HTMLAudioElement;
   onMount(() => attachVoiceAudio(voiceAudio));
   onMount(attachOrientation);
@@ -42,7 +47,9 @@
     <button type="button" class="ghost tog" aria-pressed={voice.on} aria-label={`${t('voice.setting')}: ${t(voice.on ? 'nav.on' : 'nav.off')}`} onclick={() => setVoice(!voice.on)}><Icon name="mic" /><span class="txt">{t('voice.setting')}: {t(voice.on ? 'nav.on' : 'nav.off')}</span></button>
   </nav>
 
-  {#if roomCode}
+  {#if import.meta.env.DEV && hash.startsWith('#/dev/scene')}
+    {#if SceneRoute}{#key hash}<SceneRoute />{/key}{/if}
+  {:else if roomCode}
     {#key roomCode}<Room code={roomCode} />{/key}
   {:else}
     <Home />

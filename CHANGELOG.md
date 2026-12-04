@@ -2,6 +2,12 @@
 
 All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets are the findings of the 2026-11-14 pre-release audit.
 
+## Layout audit tooling (unreleased, 2026-12-04, test-only)
+
+- **Dev-only fixture route** (`src/web/dev/`, `#/dev/scene?id=...&n=...`, Vite dev server only): renders the real play screens from views made by the real engines with seeded shuffles, for every game, state and player count the in-app engines support. Stripped from `dist/` (`npm run check:dist-clean`).
+- **`tools/coverage.mjs` + `tools/lib/layout-check.mjs`**: runs the whole size x scene x player-count matrix, with dark/light, English/Filipino, long names, big and negative totals, reconnecting, and menu/Points/help/phrases/mic overlays, and reports text over text, labels over cards, crossing the table rim, covered captions, contrast, tap targets, clipped text, off-stage elements, empty boxes, a missing own score, the viewer shown twice, and inputs with no visible label. `npm run test:layout-check` checks the detector itself. `tools/scenes.mjs` now uses the shared detector. Template: `docs/design/coverage-matrix.md`.
+- No app behaviour or layout changed; the only production edits are two DEV-gated lines in `App.svelte` and `Room.svelte`.
+
 ## Timer numbers, automatic Pusoy reveal (unreleased, 2026-12-04, later)
 
 - **Turn countdown** now always shows the seconds inside its ring (before, only the last 10 s), in every game; it runs on human turns only.

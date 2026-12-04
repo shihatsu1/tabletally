@@ -9,6 +9,7 @@ import { mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
+import { checkLayout } from './lib/layout-check.mjs';
 
 const args = process.argv.slice(2);
 const base = args.find((a) => a.startsWith('http')) ?? 'http://localhost:8787';
@@ -54,47 +55,8 @@ async function shot(page, size, game, name) {
   return file;
 }
 
-/** Overlaps and hidden things that should never happen on a play screen. */
 async function inspect(page, where) {
-  const issues = await page.evaluate(() => {
-    const bad = [];
-    const vw = innerWidth, vh = innerHeight;
-    const rect = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
-    const visible = (el) => { if (el.closest('[inert], main > nav, main > footer')) return false; const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 2 && r.height > 2 && s.visibility !== 'hidden' && s.display !== 'none' && Number(s.opacity) > 0.05; };
-    const name = (el) => (el.getAttribute('aria-label') || el.textContent || el.className || el.tagName).toString().trim().replace(/\s+/g, ' ').slice(0, 32);
-    const hit = (a, b) => Math.min(a.r, b.r) - Math.max(a.l, b.l) > 6 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 6;
-    // 1. controls over each other, or over the seat plaques / status
-    const ctl = [...document.querySelectorAll('button:not(:disabled):not(.card):not([data-held-card] *), .seatbox, .status, .plaque, .rail-controls')].filter(visible).filter((el) => !el.closest('.motion-layer'));
-    for (let i = 0; i < ctl.length; i++) for (let j = i + 1; j < ctl.length; j++) {
-      const a = ctl[i], b = ctl[j];
-      if (a.contains(b) || b.contains(a)) continue;
-      if (hit(rect(a), rect(b))) bad.push(`overlap: "${name(a)}" and "${name(b)}"`);
-    }
-    // 2. text boxes whose text does not fit (clipped, or wrapping to a column of one word per line)
-    for (const el of document.querySelectorAll('.msg, .status, .by, .kd, .nm, .lab, h1 small, button:not(.card)')) {
-      if (!visible(el) || el.closest('.fan, .held')) continue;
-      const cs = getComputedStyle(el);
-      if (el.scrollHeight > el.clientHeight + 2 && cs.overflowY !== 'visible') bad.push(`text cut off (height): "${name(el)}"`);
-      const lines = el.clientHeight / (parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3);
-      if (lines > 3.2 && el.textContent.trim().length < 80) bad.push(`text wraps to ${Math.round(lines)} lines: "${name(el)}"`);
-    }
-    // 3. the cards played on the table must be seen
-    const pile = document.querySelector('.mat .pile, .mat .stack');
-    if (pile && visible(pile)) {
-      const cards = [...pile.querySelectorAll('[data-card], .card, img, canvas')].filter(visible);
-      const r = rect(pile);
-      if (cards.length === 0 || r.h < 30) bad.push(`cards on the table are not visible (pile ${Math.round(r.w)}x${Math.round(r.h)})`);
-      else if (r.t < 0 || r.b > vh) bad.push('cards on the table are outside the screen');
-    }
-    // 4. nothing outside the screen
-    for (const el of document.querySelectorAll('button, .seatbox, .status')) {
-      if (!visible(el) || el.closest('.motion-layer')) continue;
-      const r = rect(el);
-      if (r.r > vw + 1 || r.b > vh + 1 || r.l < -1 || r.t < -1) bad.push(`outside the screen: "${name(el)}"`);
-    }
-    return [...new Set(bad)];
-  });
-  for (const i of issues) note(where, i);
+  for (const finding of await checkLayout(page, where)) note(where, `${finding.kind}: ${finding.detail}`);
 }
 
 const btn = (page, re) => page.getByRole('button', { name: re });
