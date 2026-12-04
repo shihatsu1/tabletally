@@ -1,5 +1,7 @@
 <script lang="ts">
-  import { onMount, tick, type Snippet } from 'svelte';
+  import { onMount, setContext, tick, type Snippet } from 'svelte';
+  import { createBannerSlot } from '../lib/banner.svelte';
+  import TurnClock from './TurnClock.svelte';
   import type { RoomView } from '../../shared/protocol';
   import { fx, reducedMotion, setSound } from '../lib/effects.svelte';
   import { t } from '../lib/i18n.svelte';
@@ -20,6 +22,8 @@
   }
   let { room, isHost, menu, points }: Props = $props();
 
+  const banner = createBannerSlot();
+  setContext('tt-banner', banner);
   let menuOpen = $state(false);
   let sheetKind = $state<'menu' | 'points'>('menu');
   let menuBtn = $state<HTMLButtonElement | undefined>();
@@ -86,7 +90,12 @@
   <div class="base" inert={menuOpen}>
   <header>
     <h1 class="title"><strong>{room.name}</strong> <small class="dim"><span class="gname">{t(`game.${room.gameId}`)}</span> · <span class="code">{room.code}</span></small></h1>
-    <span class="status" class:live role="status" aria-label={t(`room.status.${live ? 'live' : 'reconnecting'}`)}>{#if !live}{t('room.status.reconnecting')}{/if}</span>
+    <div class="banner">
+      {#if !live}<span class="status" role="status">{t('room.status.reconnecting')}</span>
+      {:else if banner.handover}{@render banner.handover()}
+      {:else if banner.plaque}<TurnClock />{@render banner.plaque()}{/if}
+    </div>
+    {#if banner.lastHand}{@render banner.lastHand()}{/if}
     {#if youId}<VoiceButton /><button type="button" class="ghost icon" aria-label={t('react.open')} aria-expanded={reactOpen} onclick={() => (reactOpen = !reactOpen)}><Icon name="smile" /></button>{/if}
     {#if points}<button type="button" class="ghost pts" bind:this={pointsBtn} onclick={() => openMenu('points')}>{t('room.pointsOpen')}{#if room.rounds.length > 0} <span class="dim">· {room.rounds.length}</span>{/if}</button>{/if}
     <button type="button" class="ghost icon" aria-label={t('room.menu')} bind:this={menuBtn} onclick={() => openMenu('menu')}><Icon name="menu" /></button>
@@ -147,8 +156,8 @@
   .screen { position: absolute; z-index: 21; inset: 0; width: 100%; height: 100%; overflow: hidden; display: flex; flex-direction: column;
     padding: calc(var(--safe-top) + 2px) max(8px, var(--safe-right)) calc(var(--safe-bottom) + 4px) max(8px, var(--safe-left)); }
   .base { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
-  header { display: flex; align-items: center; gap: 6px; min-height: 36px; }
-  .title { flex: 1; min-width: 0; margin: 0; font-family: var(--font-ui); font-weight: 400; line-height: 1.2; text-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--step-0); }
+  header { display: flex; align-items: center; gap: 6px; height: 44px; min-height: 44px; flex: none; }
+  .title { flex: 0 1 120px; min-width: 64px; margin: 0; font-family: var(--font-ui); font-weight: 400; line-height: 1.2; text-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--step-0); }
   /* two lines, so the table name and the room code friends type both keep the full width beside the buttons */
   .title { display: flex; flex-direction: column; justify-content: center; }
   .title strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
@@ -157,9 +166,14 @@
   .code { flex: none; }
   .title strong { font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: var(--step-1); color: var(--accent); text-shadow: var(--sign-shadow); }
   .title small { font-size: var(--step--2); font-weight: 500; }
+  /* the banner is one line: text ellipsizes before anything overlaps, and the header never grows past its 44 px */
+  .banner :global(.status) { flex: 0 1 auto; min-width: 0; max-height: 44px; overflow: hidden; }
+  .banner :global(.status .msg) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .banner { container-type: inline-size; flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  /* a narrow banner gives up the "?" first: the rules are also in the menu */
+  @container (width < 250px) { .banner :global(.help) { display: none; } }
   .status { flex: none; font-size: .75rem; color: #ffb79e; white-space: nowrap; }
   .status::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--coral, #e4572e); margin-right: 4px; vertical-align: middle; }
-  .status.live::before { background: var(--pos, #6fd49a); margin-right: 0; }
   .pts { min-height: 44px; padding: 0 12px; border-radius: 12px; color: var(--accent); white-space: nowrap; }
   .icon { min-height: 44px; min-width: 44px; padding: 0; border-radius: 12px; display: inline-grid; place-items: center; color: var(--accent); }
   /* a pop-over under the header, so opening it never pushes the game down */

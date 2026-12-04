@@ -2,7 +2,7 @@
   import { onDestroy } from 'svelte';
   import type { RoomView } from '../../shared/protocol';
   import { gameUis } from '../games';
-  import { fmt } from '../lib/format';
+  import { fmt, formatCompact } from '../lib/format';
   import { t } from '../lib/i18n.svelte';
   import { callouts } from '../lib/banners.svelte';
   import { session } from '../lib/session.svelte';
@@ -61,17 +61,16 @@
       <span class="avatar" class:dimmed={pending.has(p.id)} ><span aria-hidden="true">{initials}</span>{#if pending.has(p.id)}<TurnRing label={doing} />{/if}</span>
       <span class="top">
         {#if crown === p.id}<span class="crown" title={room.gameId === 'tong-its' ? t('tong.streak', { name: p.name }) : undefined} aria-label={room.gameId === 'tong-its' ? t('tong.streak', { name: p.name }) : undefined}><Icon name="crown" size={12} /></span>{/if}
-        <span class="name">{p.name}</span>
-        {#if info?.dealer}<span class="dealer" title={t('poker.dealer')}>D</span>{/if}
+        <span class="name">{p.name}</span>{#if p.id === youId}<i class="you">{t('room.you')}</i>{/if}
         <span class="dot" class:on={p.connected}></span>
       </span>
-      <span class="live" aria-hidden="true">
-        {#if info?.cards !== undefined}
-          <b class="cnt">{info.cards}</b>
-        {/if}
-        {#if info?.text}<small>{info.text}</small>{/if}
+      <span class="live" class:tagged={!!info?.tag} aria-hidden="true">
+        {#if info?.dealer}<span class="dealer" title={t('poker.dealer')}>D</span>{/if}
+        {#if info?.cards !== undefined}<span class="sub">{t('seat.cards', { n: info.cards })}</span>{/if}
+        {#if info?.text}<small class="live-text">{info.text}</small>{/if}
+        {#if info?.tag}<small class="state-tag">{info.tag}</small>{/if}
       </span>
-      <span class="total num" class:pos={total > 0} class:neg={total < 0} aria-hidden="true"><AnimatedNumber value={total} /></span>
+      <span class="total num" class:pos={total > 0} class:neg={total < 0} aria-hidden="true">{#if Math.abs(total) > 9999}<span class="big">{formatCompact(total)}</span>{:else}<AnimatedNumber value={total} />{/if}<small class="cap">{t('seat.score')}</small></span>
       {#if deltas[p.id]}<span class="delta num" class:pos={deltas[p.id]! > 0} class:neg={deltas[p.id]! < 0} aria-hidden="true">{fmt(deltas[p.id]!)} {room.unit}</span>{/if}
       {#if callouts.ante > 0}<span class="delta ante num">{t('callout.ante', { n: callouts.ante, unit: room.unit })}</span>{/if}
       {#if handWinner === p.id}<span class="winner-badge"><Icon name="crown" size={12} />{t('callout.winner')}</span>{/if}
@@ -82,27 +81,38 @@
 
 
 <style>
-  .avatar { grid-area: avatar; position: relative; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--brass); border-radius: 50%; background: var(--felt-700); font-family: var(--font-display); font-weight: 800; }
+  /* one tile for every player: [avatar] name / sub-line  |  score. Same component for opponents and for me. */
+  .avatar { grid-area: avatar; position: relative; width: 34px; height: 34px; display: grid; place-items: center; border: 2px solid var(--brass); border-radius: 50%; background: var(--felt-700); font-family: var(--font-display); font-weight: 800; font-size: .8rem; }
   .avatar.dimmed > span { opacity: .3; }
 
-  .seat { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: 'avatar top top' 'avatar live total'; align-items: center; column-gap: 4px; padding: 4px 6px; border-radius: 10px; background: rgba(5, 30, 23, .9); border: 1px solid color-mix(in srgb, var(--brass) 40%, transparent); min-width: 0; min-height: 54px; width: 100%; color: var(--cream); }
-  .seat.mine { border-color: var(--brass); }
-  .seat.out { border-style: dashed; }
+  .seat { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; grid-template-areas: 'avatar top total' 'avatar live total'; align-items: center; column-gap: 6px; padding: 3px 8px 3px 5px; border-radius: 10px; background: rgba(5, 30, 23, .92); border: 1px solid color-mix(in srgb, var(--brass) 40%, transparent); min-width: 0; min-height: 44px; }
+  .seat.mine { border: 2px solid var(--brass); }
+  .seat.out { border-style: dashed; opacity: .88; }
   .seat.turn { box-shadow: 0 0 0 2px var(--brass-soft, var(--brass)); animation: glow 1.4s var(--ease) 3; }
-  .top { grid-area: top; display: flex; align-items: center; gap: 3px; min-width: 0; }
+  .top { grid-area: top; display: flex; align-items: center; gap: 4px; min-width: 0; align-self: end; }
   .crown { color: var(--brass-soft); display: inline-flex; }
-  .name { flex: 1; min-width: 0; font-size: .78rem; font-weight: 650; letter-spacing: .005em; color: var(--cream, #f3e9d2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name { flex: 0 1 auto; min-width: 0; font-size: .78rem; font-weight: 700; letter-spacing: .005em; color: var(--cream, #f3e9d2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .you { flex: none; font-style: normal; font-size: .6875rem; line-height: 1.1; font-weight: 800; text-transform: uppercase; color: var(--felt-950); background: var(--brass-soft); border-radius: 6px; padding: 1px 4px; }
   .dealer { flex: none; width: 15px; height: 15px; border-radius: 50%; background: var(--cream); color: #1d1608; font-size: .62rem; font-weight: 800; display: grid; place-items: center; }
-  .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #777; }
+  .dot { flex: none; margin-left: auto; width: 7px; height: 7px; border-radius: 50%; background: #777; }
   .dot.on { background: var(--mint, #6fd49a); }
-  .live { grid-area: live; display: flex; align-items: center; gap: 4px; min-width: 0; height: 20px; }
-  .cnt { font-family: var(--font-display); font-weight: 800; font-size: .75rem; color: var(--cream); padding: 0 3px; border: 1px solid var(--brass); border-radius: 3px; background: repeating-linear-gradient(45deg, #d4a54822 0 1px, transparent 1px 4px), var(--felt-800); min-width: 17px; min-height: 22px; text-align: center; font-variant-numeric: lining-nums tabular-nums; }
-  .live small { font-size: .66rem; color: var(--cream-dim, #cfc4aa); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .total { grid-area: total; font-size: .9rem; color: var(--cream-dim); }
+  .live { grid-area: live; display: flex; align-items: center; gap: 4px; min-width: 0; align-self: start; }
+  .sub, .live small { font-size: .72rem; line-height: 1.15; color: var(--cream-dim, #cfc4aa); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .state-tag { flex: none; color: var(--cream); font-weight: 700; }
+  .total { grid-area: total; text-align: right; font-size: 1.05rem; line-height: 1; color: var(--cream-dim); }
+  .total .cap { display: block; margin-top: 2px; font: 500 .6875rem/1.1 var(--font-ui); color: var(--cream-dim); }
   .total.pos { color: #7fe0a8; }
   .total.neg { color: #ff9a78; }
   /* the seat chip stays dark in light mode, so the number inside keeps the chip's own bright colours */
   .total.pos :global(.num), .total.neg :global(.num) { color: inherit; }
+  /* a narrow tile (five opponents on a phone) drops the avatar circle and gives the name the whole width */
+  @container (width < 160px) {
+    .seat { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'top top' 'live total'; row-gap: 2px; padding: 4px 8px; }
+    .avatar { display: none; }
+    .total { font-size: 1rem; }
+    .total .cap { display: none; }
+    .live.tagged .live-text { display: none; }
+  }
   /* below the seat: seats sit at the top edge of a landscape table, so anything above them is cut off */
   .delta { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); white-space: nowrap; padding: 0 8px; border-radius: 999px; background: rgba(5, 30, 23, .92); font-weight: 800; font-size: 1rem; animation: rise 3.5s ease-out forwards; pointer-events: none; z-index: 3; }
   .delta.ante { color: #d8d9e2; animation-duration: .75s; }

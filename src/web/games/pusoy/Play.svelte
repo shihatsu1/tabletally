@@ -159,23 +159,25 @@
   const markName: Record<number, string> = { 1: 'pusoy.play.rowWon', [-1]: 'pusoy.play.rowLost', 0: 'pusoy.play.rowTie' };
 </script>
 
+{#snippet legend()}
+  <p class="legend" aria-live="polite">{active !== null ? t('pusoy.play.comparing', { row: t(`pusoy.play.row.${ROWS[active]!}`) }) : ''}</p>
+{/snippet}
 {#snippet help(corner: boolean)}
   <span class="help-slot" class:corner><HowToPlay title={t('pusoy.play.rulesTitle')} items={RULES.map((k) => t(k))} /></span>
 {/snippet}
 <!-- The help button sits in a row of its own controls while your hand is on screen, so it never covers the row labels. -->
 <div class="ps">
-  <Table {room} finished={revealing} expandedHand={!revealing}>
+  <Table {room} finished={revealing} expandedHand={!revealing} after={revealing && active !== null ? legend : undefined}>
     {#snippet plaque()}
       <div class="status">
         {@render help(false)}
         {#if settled}<p class="dim small">{view.myNatural ? t('pusoy.play.declared', { name: t(`pusoy.n.${view.myNatural}`) }) : t('pusoy.play.setDone')}</p>{/if}
-        {#if waiting.length > 0}<p class="dim small">{t('pusoy.play.waiting', { names: waiting.map(nameOf).join(', ') })}</p>{/if}
+        {#if waiting.length > 0}<p class="dim small" title={t('pusoy.play.waiting', { names: waiting.map(nameOf).join(', ') })}>{t('pusoy.play.waitingN', { n: waiting.length })}</p>{/if}
         {#if touched && problem === 'order' && !settled}<span class="warn" role="alert" aria-label={t('pusoy.play.order')} title={t('pusoy.play.order')}><Icon name="alert" size={18} /></span>{/if}
       </div>
     {/snippet}
     {#snippet centre()}
   {#if revealing && view.reveal}
-    <p class="dim small legend" aria-live="polite">{active !== null ? t('pusoy.play.comparing', { row: t(`pusoy.play.row.${ROWS[active]!}`) }) : view.you ? t('pusoy.play.revealHelp') : t('pusoy.play.revealHelpAll')}</p>
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions: tapping only skips the animation; the result is already readable -->
     <div class="reveal" class:stack={order.length <= 2} style="--players: {order.length}" onclick={() => (shown = 4)}>
       {#each order as id, pi (id)}
@@ -240,16 +242,15 @@
   .help-slot.corner { position: absolute; right: 0; top: -4px; z-index: 6; }
   .status { flex: none; display: flex; align-items: center; gap: 6px; }
   .status .small { flex: 1; }
-  .hand { flex: 1 1 0; min-height: 200px; padding-right: 2px; }
+  .hand { flex: 1 1 0; padding-right: 2px; }
   .nat-btn { width: 100%; }
-  .acts { flex: none; display: grid; grid-template-columns: 44px 1fr 1fr; gap: 8px; align-items: center; }
-  .acts button { min-height: 44px; padding: 6px 8px; line-height: 1.15; }
+  .acts { flex: 0 1 auto; display: flex; gap: 6px; align-items: center; min-width: 0; }
+  .acts button { flex: 0 1 auto; min-width: 44px; min-height: 44px; padding: 6px 12px; line-height: 1.15; font-size: .8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* wrong row order: one red mark instead of a sentence (the rows are outlined and the full rule is its tooltip and the ? help) */
   .warn { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #9f232b; color: #fff; animation: warn-shake .4s ease-out; }
   @keyframes warn-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
   @media (prefers-reduced-motion: reduce) { .warn { animation: none; } }
   .small { margin: 0; font-size: .78rem; text-align: center; }
-  .legend { padding-right: 44px; text-align: left; }
   .reveal { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
   .player { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 4px 6px; border: 1px solid var(--line); border-radius: 10px; }
   .player.me { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 8%, transparent); }
@@ -267,8 +268,9 @@
   @keyframes row-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes mark-pop { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .cell.on, .mk > span[aria-hidden] { animation: none; } }
-  .cell { display: flex; align-items: start; min-height: 0; min-width: 0; position: relative; z-index: var(--k); }
-  .mk { flex: none; width: 64px; white-space: normal; padding-right: 4px; font-size: .66rem; line-height: 1.2; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cell { display: flex; flex-direction: column; align-items: stretch; min-height: 0; min-width: 0; position: relative; z-index: var(--k); }
+  /* the hand name sits on its own line above the cards and wraps instead of clipping */
+  .mk { flex: none; width: auto; padding-right: 4px; font-size: .72rem; line-height: 1.15; color: var(--text-dim); white-space: normal; overflow-wrap: anywhere; }
   .mk.w { color: var(--pos); }
   .mk.l { color: var(--neg); }
   .mk > span[aria-hidden] { font-weight: 800; margin-right: 3px; }
@@ -280,18 +282,16 @@
     .reveal.stack .mk { flex: none; width: 5.6rem; }
     .reveal.stack .mini { align-self: stretch; }
   }
-  .mini { flex: 1; height: calc(clamp(30px, 6.4cqh, 52px) * 1.4536 + 4px); min-width: 0; position: relative; }
+  .mini { flex: none; height: calc(clamp(30px, 8cqh, 56px) * 1.4536 + 2px); min-width: 0; position: relative; }
   .mini > :global(.fan) { position: absolute; inset: 0; min-height: 0; }
   .nat { color: var(--brass-soft, var(--brass)); font-size: .85rem; }
   .hand { min-height: 0; height: 100%; }
   .status { min-height: 44px; background: var(--bg); border-radius: 10px; }
   .reveal { display: grid; grid-template-columns: repeat(var(--players), minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); }
-  @container stage (height <= 460px) { .mk { width: 48px; } .player { padding: 3px; } .vs { display: none; } }
+  @container stage (height <= 460px) { .player { padding: 3px; } .vs { display: none; } }
   .reveal.stack { grid-template-rows: minmax(0, 1fr); }
-  .acts { display: flex; justify-content: flex-end; }
-  .acts button { width: auto; }
   /* the line can sit above the felt, so it carries its own dark backing */
-  .legend { align-self: center; padding: 2px 12px; border-radius: 999px; background: var(--felt-900); color: var(--cream); }
+  .legend { margin: 0; padding: 0 12px; min-height: 44px; display: grid; place-items: center; border-radius: 999px; background: var(--felt-900); color: var(--cream); font-size: .85rem; }
   /* tall stages (tablets): the row name goes above its cards, and the cards take the height that is free */
   @container stage (height > 460px) {
     .reveal { padding: 10px 8px 6px; }

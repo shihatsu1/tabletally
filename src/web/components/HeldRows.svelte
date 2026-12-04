@@ -28,7 +28,7 @@
   const widest = $derived(Math.max(1, ...rows.map(r => r.length)));
   const layout = $derived.by(() => {
     if (!W || !H || !rows.length) return null;
-    const labelWidth = labels.length ? Math.min(70, W * .2) : 0;
+    const labelWidth = labels.length ? Math.min(110, W * .22) : 0;
     const room = W - labelWidth - 4;
     const rowHeight = H / (1 + (rows.length - 1) * .32);
     const p = cardRow(room, rowHeight, widest, maxW, orientation.height, cardRole, !!onpick, stageBasis(orientation));
@@ -48,7 +48,7 @@
           <PlayingCard card={c} size={layout.cw} selected={selected === c} onclick={onpick ? () => onpick(c) : undefined} />
         </span>
       {/each}
-      {#if labels[ri]}<span class="lab" class:foul={labels[ri]?.startsWith('✗')} class:fine={labels[ri]?.startsWith('✓')} style="left: {W - Math.min(70, W * .2)}px; top: {y + 2}px">{labels[ri]}</span>{/if}
+      {#if labels[ri]}<span class="lab" class:foul={labels[ri]?.startsWith('✗')} class:fine={labels[ri]?.startsWith('✓')} style="left: {W - Math.min(110, W * .22)}px; top: {y + 2}px">{labels[ri]}</span>{/if}
     {/each}
   {/if}
 </div>
@@ -60,6 +60,6 @@
   .lab.fine { color: var(--pos, #6fd49a); }
   .held.bad { outline: 2px solid color-mix(in srgb, #ff9a78 75%, transparent); outline-offset: 3px; }
   .slot { position: absolute; transition: left .14s ease, top .14s ease; }
-  .lab { position: absolute; z-index: 100; width: min(70px, 20%); overflow-wrap: anywhere; padding: 2px; border-radius: 4px; background: var(--felt-900); font-size: .74rem; line-height: 1.25; color: var(--accent); }
+  .lab { position: absolute; z-index: 100; width: min(110px, 22%); overflow-wrap: anywhere; padding: 2px; border-radius: 4px; background: var(--felt-900); font-size: .74rem; line-height: 1.25; color: var(--accent); }
   @media (prefers-reduced-motion: reduce) { .slot { transition: none; } }
 </style>

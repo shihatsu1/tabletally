@@ -67,7 +67,7 @@
 </script>
 
 <div class="pk">
-  <Table {room} finished={view.done}>
+  <Table {room} finished={view.done} decision={raiseOpen && myTurn}>
   {#snippet plaque()}
   <div class="status" class:mine={myTurn} aria-live="polite">
     <span class="msg">{#if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}{' · '}{/if}{/if}{status}</span>
@@ -111,7 +111,6 @@
   {#if me !== null && !view.done}
     <div class="hole">
       <div class="holefan" class:folded={mySeat?.folded}><CardFan cards={view.hole} spread={0} maxW={200} label={t('play.yourHand')} /></div>
-      {#if mySeat?.folded}<span class="dim small">{t('poker.folded')}</span>{:else if mySeat?.allIn}<span class="small">{t('poker.allin')}</span>{/if}
     </div>
 
   {/if}
@@ -197,7 +196,11 @@
   .reveal { min-height: 0; }
   .felt { min-height: 0; padding: 0; border: 0; background: none; }
   .reveal, .reveal.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 2px; }
-  .raise { display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: center; gap: 8px; }
+  .raise { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
+  .raise .quick { flex: 0 0 auto; }
+  .raise .quick button { flex: 0 0 auto; min-width: 44px; padding-inline: 8px; }
+  .raise input[type='range'] { flex: 1 1 80px; min-width: 60px; }
+  .raise .row { flex: 0 0 auto; }
   .row button { min-height: 44px; padding: 6px 12px; }
   @container stage (height <= 460px) {
     .felt.done { display: grid; grid-template-columns: var(--board-width) minmax(0, 1fr); gap: 4px; }
@@ -206,9 +209,10 @@
     .done .reveal { grid-column: 2; grid-row: 1 / 3; }
     .done .pot strong { font-size: 1rem; }
   }
-  /* the smallest screens: pot and board sit at the top of the felt, clear of the action buttons that overlay its lower edge */
-  @container stage (height <= 360px) {
-    .felt:not(.done) { justify-content: flex-start; gap: 2px; padding-bottom: 62px; }
-    .felt:not(.done) .info .dim { display: none; }
+  /* short felts: the pot and street sit beside the board instead of above it, so the cards keep their full size inside the rim */
+  @container stage (height <= 400px) {
+    .felt:not(.done) { flex-direction: row; justify-content: center; align-items: center; gap: 14px; }
+    .felt:not(.done) .info { flex-direction: column; align-items: flex-start; gap: 0; }
+    .felt:not(.done) .pot strong { font-size: 1.35rem; }
   }
 </style>

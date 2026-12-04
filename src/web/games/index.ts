@@ -31,6 +31,8 @@ export interface SeatInfo {
   out?: boolean;
   /** Holds the dealer button. */
   dealer?: boolean;
+  /** A short state tag beside the live line (poker: Fold, All in, Bet 2). It wins the space when the tile is narrow. */
+  tag?: string;
 }
 
 /** Card counts are public in the shedding and rummy games. */
@@ -264,7 +266,7 @@ export const gameUis: Readonly<Record<string, GameUi>> = {
       const ps = (viewRaw as PkView | null)?.seat?.[id];
       if (!ps) return null;
       const state = ps.folded ? t('poker.folded') : ps.allIn ? t('poker.allin') : ps.bet > 0 ? t('poker.seatBet', { n: ps.bet }) : '';
-      return { text: t('poker.stack', { n: ps.stack }) + (state ? ` · ${state}` : ''), out: ps.folded, dealer: ps.dealer };
+      return { text: t('poker.stack', { n: ps.stack }), ...(state ? { tag: state } : {}), out: ps.folded, dealer: ps.dealer };
     },
     Setup: PokerSetupUi,
     describe(round, _setup, nameOf, t) {

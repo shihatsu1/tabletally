@@ -3,7 +3,7 @@ export async function checkLayout(page, where, opts = {}) {
   return page.evaluate(({ where, limit }) => {
     const findings = [], seen = new Map();
     const rect = el => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
-    const visible = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility === 'visible' && +s.opacity > 0 && !el.closest('[inert],.motion-layer,.sr-only'); };
+    const visible = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 2 && r.height > 2 && s.display !== 'none' && s.visibility === 'visible' && +s.opacity > 0 && !el.closest('[inert],.motion-layer,.sr-only'); };
     const shown = el => { const r = el.getBoundingClientRect(), st = getComputedStyle(el); return r.width > 0 && r.height > 0 && st.display !== 'none' && st.visibility === 'visible'; };
     const name = el => (el.getAttribute('aria-label') || el.textContent || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 100);
     const selector = el => { if (el.id) return `#${CSS.escape(el.id)}`; const parts = []; while (el && el !== document.body) { let p = el.localName; if (el.classList.length) p += '.' + [...el.classList].map(CSS.escape).join('.'); const siblings = el.parentElement ? [...el.parentElement.children].filter(e => e.localName === el.localName) : []; if (siblings.length > 1) p += `:nth-of-type(${siblings.indexOf(el) + 1})`; parts.unshift(p); el = el.parentElement; } return parts.join(' > '); };

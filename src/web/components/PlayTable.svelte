@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { setContext } from 'svelte';
+  import { getContext, setContext, type Snippet } from 'svelte';
+  import type { BannerSlot } from '../lib/banner.svelte';
+  import Sheet from './Sheet.svelte';
+  import InSheet from './InSheet.svelte';
   import Callout from './Callout.svelte';
   import { PHRASES } from '../../shared/protocol';
   import { callouts } from '../lib/banners.svelte';
@@ -56,8 +59,19 @@
   $effect(() => {
     if (play && over && lastDone?.handNo !== play.handNo) lastDone = { handNo: play.handNo, view: play.view, stake: play.stake };
   });
-  setContext('tt-last-hand', { get button() { return canShowLast ? lastBtn : null; } });
   const canShowLast = $derived(lastDone !== null && play !== null && !over && lastDone.handNo !== play.handNo);
+
+  // The header centre shows the hand-over actions between hands, and the "Last hand" button when there is one.
+  const banner = getContext<BannerSlot | undefined>('tt-banner');
+  let optionsOpen = $state(false);
+  $effect(() => {
+    if (!banner) return;
+    banner.handover = !play || over ? handover : null;
+    banner.lastHand = canShowLast ? lastBtn : null;
+    return () => { banner.handover = null; banner.lastHand = null; };
+  });
+  // The result total and the quick phrases are drawn by the table, in the result strip.
+  setContext('tt-after', { get snippet(): Snippet | null { return over && (callouts.result || session.you?.playerId) ? afterRow : null; } });
 
 </script>
 
@@ -68,7 +82,7 @@
   {#if showLast && canShowLast && lastDone && gameUi}
     <div class="lastview" role="dialog" aria-label={t('play.lastHand')}>
       <div class="lasthead"><strong>{t('play.lastHand')}</strong><button type="button" class="ghost" onclick={() => (showLast = false)}>{t('room.closeMenu')}</button></div>
-      <gameUi.Play view={lastDone.view} stake={lastDone.stake} {nameOf} {room} onmove={() => undefined} />
+      <InSheet><gameUi.Play view={lastDone.view} stake={lastDone.stake} {nameOf} {room} onmove={() => undefined} /></InSheet>
     </div>
   {:else if play && gameUi}
     <gameUi.Play view={play.view} stake={play.stake} {nameOf} {room} onmove={(move: unknown) => send({ t: 'move', move })} />
@@ -77,81 +91,80 @@
   {/if}
 
   <Callout {room} />
-  {#if over && (callouts.result || session.you?.playerId)}
-    <!-- the total and the quick phrases share one row, so the results keep as much of the screen as possible -->
-    <div class="after">
-      <!-- Pusoy: the reveal shows each total once the rows are compared, so the chip would give the result away early -->
-      {#if callouts.result && room.gameId !== 'pusoy'}
-        <span class="result-total" class:loss={callouts.result.amount < 0} aria-live="polite">{callouts.result.amount > 0 ? '+' : ''}{callouts.result.amount} {callouts.result.unit}</span>
-      {/if}
-      {#if session.you?.playerId && phrasesReady}
-        <div class="phrases" role="group" aria-label={t('callout.phrases')}>
-          {#each PHRASES[winner === session.you.playerId ? 'win' : 'loss'] as phrase (phrase)}
-            <button type="button" onclick={() => send({ t: 'react', phrase })}>{t(`phrase.${phrase}`)}</button>
-          {/each}
-        </div>
-      {/if}
-    </div>
-  {/if}
-
-  {#if isHost && (!play || over)}
-    <div class="deal" class:one={!stakeCfg}>
-      <fieldset class="turns">
-        <legend class="dim">{t('play.turnTime')}</legend>
-        {#each TURN_CHOICES as s (s)}
-          <label class="turn" class:on={turnSeconds === s}>
-            <input type="radio" name="turn-time" value={s} bind:group={turnSeconds} />
-            <span>{s === 0 ? t('play.turnTime.0') : inMinutes ? t('play.turnTime.m', { n: s / 60 }) : t('play.turnTime.s', { n: s })}</span>
-          </label>
-        {/each}
-      </fieldset>
-      {#if stakeCfg}
-        <label class="f"><span class="dim">{t(stakeCfg.label)}</span>
-          <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" bind:value={stakeText} />
-        </label>
-      {/if}
-      <button type="button" class="primary" disabled={stake < 1} onclick={deal}>{t(play ? 'play.dealNext' : 'play.deal')}</button>
-    </div>
-  {:else if !play}
-    <p class="dim wait">{t('play.waitDeal')}</p>
-  {:else if over}
-    <p class="dim wait">{t('play.waitNext')}</p>
-  {/if}
 </div>
+
+{#snippet afterRow()}
+  <!-- Pusoy: the reveal shows each total once the rows are compared, so the chip would give the result away early -->
+  {#if callouts.result && room.gameId !== 'pusoy'}
+    <span class="result-total" class:loss={callouts.result.amount < 0} aria-live="polite">{callouts.result.amount > 0 ? '+' : ''}{callouts.result.amount} {callouts.result.unit}</span>
+  {/if}
+  {#if session.you?.playerId && phrasesReady}
+    <div class="phrases" role="group" aria-label={t('callout.phrases')}>
+      {#each PHRASES[winner === session.you.playerId ? 'win' : 'loss'] as phrase (phrase)}
+        <button type="button" onclick={() => send({ t: 'react', phrase })}>{t(`phrase.${phrase}`)}</button>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
+{#snippet handover()}
+  {#if isHost}
+    <div class="ho">
+      <button type="button" class="ghost optbtn" aria-label={t('play.handOptions')} onclick={() => (optionsOpen = true)}><span aria-hidden="true">⚙</span><span class="optword">{t('play.optionsShort')}</span></button>
+      <button type="button" class="primary dealbtn" disabled={stake < 1} onclick={deal}>{#if play}<span class="long">{t('play.dealNext')}</span><span class="short">{t('play.dealShort')}</span>{:else}{t('play.deal')}{/if}</button>
+    </div>
+  {:else}
+    <span class="dim wait" role="status">{t(play ? 'play.waitNext' : 'play.waitDeal')}</span>
+  {/if}
+{/snippet}
+
+{#if optionsOpen}
+  <Sheet title={t('play.handOptions')} onclose={() => (optionsOpen = false)}>
+    <fieldset class="turns">
+      <legend>{t('play.turnTime')}</legend>
+      {#each TURN_CHOICES as s (s)}
+        <label class="turn" class:on={turnSeconds === s}>
+          <input type="radio" name="turn-time" value={s} bind:group={turnSeconds} />
+          <span>{s === 0 ? t('play.turnTime.0') : inMinutes ? t('play.turnTime.m', { n: s / 60 }) : t('play.turnTime.s', { n: s })}</span>
+        </label>
+      {/each}
+    </fieldset>
+    {#if stakeCfg}
+      <label class="f"><span>{t(stakeCfg.label)}</span>
+        <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" bind:value={stakeText} />
+      </label>
+    {/if}
+  </Sheet>
+{/if}
 
 <style>
   .summary :global(.finished .centre), .summary :global(.pk .felt), .summary :global(.ps .reveal), .summary :global(.pd .reveal) { visibility: hidden; }
-  .after { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px 10px; min-width: 0; }
-  .result-total { flex: none; text-align: center; font: 900 clamp(18px, 3cqh, 28px) var(--font-display); line-height: 1.1; padding: 4px 10px; color: #ffe0a2; background: #082a22; border-radius: 8px; animation: total-rise .4s ease-out both; }
+  .result-total { flex: none; text-align: center; font: 900 clamp(18px, 3cqh, 28px) var(--font-display); line-height: 1.1; padding: 4px 10px; color: #ffe0a2; background: #082a22; border-radius: 8px; animation: total-rise .4s ease-out; }
   .result-total.loss { color: #d8d9e2; }
   @keyframes total-rise { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .result-total { animation: none; } }
-  .phrases { flex: none; display: flex; justify-content: center; gap: 4px; min-width: 0; }
+  .phrases { flex: 1 1 auto; display: flex; justify-content: center; gap: 4px; min-width: 0; }
   .phrases button { min-width: 44px; min-height: 44px; padding: 3px 8px; font-size: .75rem; border-radius: 999px; }
-  .pt { position: relative; display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1 1 auto; max-height: 100%; }
+  .pt { position: relative; display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; max-height: 100%; }
   .last { flex: none; min-height: 44px; padding: 2px 10px; font-size: .75rem; border-radius: 999px; }
   .lastview { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; gap: 6px; background: var(--bg, #0b2f25); border-radius: 12px; }
   .lasthead { display: flex; justify-content: space-between; align-items: center; }
-  .deal { flex: none; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(80px, .5fr) minmax(100px, 1fr); gap: 6px 8px; align-items: end; }
-  .deal.one { grid-template-columns: minmax(0, 2fr) minmax(100px, 1fr); }
-  .deal.one button { grid-column: auto; }
-  .turns { grid-column: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 0; padding: 0; border: 0; min-width: 0; }
-  .turns legend { font-size: .75rem; padding: 0; margin-bottom: 2px; }
+  /* hand-over actions in the header centre */
+  .ho { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+  .optbtn { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; }
+  .dealbtn { min-height: 44px; padding: 0 16px; border-radius: 22px; white-space: nowrap; font-weight: 800; }
+  .dealbtn .short { display: none; }
+  @container stage (width < 700px) { .dealbtn .long { display: none; } .dealbtn .short { display: inline; } .optword { display: none; } }
+  .wait { font-size: var(--step--1); line-height: 1.2; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
+  /* the hand options sheet: every control has a visible label */
+  .turns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 0; padding: 0; border: 0; min-width: 0; }
+  .turns legend { font-size: .8125rem; padding: 0; margin-bottom: 4px; color: var(--text-dim); }
   .turn { position: relative; display: grid; place-items: center; min-height: 44px; padding: 0 4px; border: 1px solid var(--line); margin-left: -1px; font-size: .85rem; font-weight: 600; text-align: center; cursor: pointer; color: var(--text); }
   .turn:first-of-type { margin-left: 0; border-radius: 12px 0 0 12px; }
   .turn:last-of-type { border-radius: 0 12px 12px 0; }
   .turn.on { z-index: 1; background: var(--brass-soft); border-color: var(--brass); color: #1d1608; }
   .turn input { position: absolute; opacity: 0; inset: 0; margin: 0; width: 100%; height: 100%; min-height: 0; cursor: pointer; }
   .turn:has(input:focus-visible) { outline: 3px solid var(--brass-soft); outline-offset: 2px; z-index: 2; }
-  .f { display: flex; flex-direction: column; gap: 2px; font-size: .75rem; margin: 0; }
+  .f { display: flex; flex-direction: column; gap: 4px; font-size: .8125rem; margin: 0; color: var(--text-dim); }
   .f input { min-height: 44px; }
-  .wait { margin: 0; text-align: center; }
-  /* short landscape screens: the labels above the turn-time buttons and the stake box stay for screen readers only, so the deal row is one row */
-  @container stage (height <= 460px) {
-    .pt { gap: 4px; }
-    .turns legend, .f > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    .f input { min-height: 44px; }
-    .deal { align-items: center; }
-    .deal button { min-height: 44px; padding-block: 6px; }
-  }
 </style>

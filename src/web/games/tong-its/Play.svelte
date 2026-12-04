@@ -188,7 +188,7 @@
       <button type="button" class="ghost" onclick={() => (pileOpen = false)}>{t('room.closeMenu')}</button>
     </div>
   {/if}
-  <Table {room} finished={view.done} straightHand handRow={36}>
+  <Table {room} finished={view.done}>
   {#snippet plaque()}
   <div class="status" class:yourturn={myTurn} aria-live="polite">
     {#if pot}
@@ -198,7 +198,6 @@
         <span class="potdeals" aria-hidden="true">★×{potDealsSince(room.rounds) + 1}</span>
       </span>
     {/if}
-    {#if view.done && points !== null}<span class="points over">{t('tong.play.pointBadge', { n: points })}</span>{/if}
     <span class="msg">{#if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}{' · '}{/if}{/if}{status}</span>
     <HowToPlay small title={t('play.howTo')} items={RULES.map((k) => t(k))} />
   </div>
@@ -217,16 +216,15 @@
         {#each Array.from({ length: Math.min(view.stockCount, 4) }, (_, k) => k) as k (k)}
           <span class="layer" style="--k: {k}"><PlayingCard card={null} size={pileSize} /></span>
         {/each}
-        <b class="count" aria-hidden="true">{view.stockCount}</b>
       {/snippet}
-      <span class="pile" class:available={canDraw}><span class="dim small" aria-hidden="true">{t('tong.play.stock')}</span>
+      <span class="pile" class:available={canDraw}><span class="cap" aria-hidden="true">{t('tong.play.stock')} <b>{view.stockCount}</b></span>
       {#if canDraw}
         <button type="button" class="stock live" aria-label={`${t('tong.play.drawStock')} (${view.stockCount})`} onclick={() => send({ t: 'draw', from: 'stock' })}>{@render stack()}</button>
       {:else}
         <span class="stock" role="img" aria-label={`${t('tong.play.stock')}: ${view.stockCount}`}>{@render stack()}</span>
       {/if}
       </span>
-      <span class="pile" class:available={canTakeNow}><span class="dim small" aria-hidden="true">{t('tong.play.discard')}</span>
+      <span class="pile" class:available={canTakeNow}><span class="cap" aria-hidden="true">{t('tong.play.discard')} <b>{view.discards.length}</b></span>
         {#if top !== undefined}
           <!-- the discard pile: the top card in front of the last few; tap it to take the card when you can, otherwise to see the whole pile -->
           <span class="dpile">
@@ -273,7 +271,7 @@
   {/snippet}
   {#snippet tools()}
     <div class="handtools">
-      {#if points !== null}<span class="points" class:over={view.done} aria-live="polite">{t('tong.play.pointBadge', { n: points })}</span>{/if}
+      {#if points !== null && !view.done}<span class="points" aria-live="polite" aria-label={t('tong.play.pointBadge', { n: points })}><small aria-hidden="true">{t('tong.play.handChip')}</small><b aria-hidden="true">{points}</b></span>{/if}
       <button type="button" class="sort" aria-label={t('tong.play.sortActive', { order: t(sortOrder === 'rank' ? 'tong.play.rankOrder' : 'tong.play.suitOrder') })} aria-pressed={sortOrder === 'suit'} onclick={changeSort}>{t('tong.play.sort')}<span class="sort-caption">{t(sortOrder === 'rank' ? 'tong.play.rankCaption' : 'tong.play.suitCaption')}</span></button>
     </div>
   {/snippet}
@@ -318,14 +316,14 @@
   .status.yourturn { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 14%, var(--bg)); }
   .hand { flex: 1; min-height: 0; height: 100%; }
   .rail-controls, .row { display: flex; align-items: center; gap: 4px; min-width: 0; }
-  .rail-controls { justify-content: flex-end; }
+  .rail-controls { justify-content: center; }
   .row { flex: 0 1 auto; }
   .row button { min-height: 44px; padding: 5px 10px; font-size: .78rem; }
   .again { min-height: 44px; padding: 4px 8px; font-size: .72rem; }
-  .handtools { display: flex; flex-direction: column; align-items: end; gap: 4px; }
-  .points { display: grid; place-items: center; width: 64px; height: 64px; padding: 6px; text-align: center; border: 2px solid var(--brass); border-radius: 50%; background: var(--felt-900); color: var(--cream); font-size: .85rem; line-height: 1.1; }
-  .status .points { width: 44px; height: 44px; padding: 2px; font-size: .68rem; }
-  .points.over { background: var(--brass-soft); color: #1d1608; }
+  .handtools { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+  .points { display: grid; place-items: center; align-content: center; min-width: 56px; height: 44px; padding: 0 8px; text-align: center; border: 2px solid var(--brass); border-radius: 22px; background: var(--felt-900); color: var(--cream); line-height: 1; }
+  .points small { font-size: .6875rem; font-weight: 600; color: var(--cream-dim); }
+  .points b { font: 800 1.05rem/1 var(--font-display); color: var(--brass-soft); }
   .sort-caption { display: block; font-size: .65rem; }
   .sort { min-height: 44px; border-radius: 999px; padding: 4px 8px; background: var(--felt-900); color: var(--cream); font-size: .72rem; }
   .mat { position: relative; height: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, .55fr); gap: 4px; }
@@ -335,19 +333,21 @@
   .owner-area.own { grid-column: 1 / -1; grid-row: 2; border-radius: 8px; }
   .owner-area.own:has(:global(.meld)) { background: #001c1633; }
   .piles { grid-column: 2; grid-row: 1; display: flex; align-items: center; justify-content: center; gap: 12px; }
-  .pile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-  .pile > .small { font-size: .65rem; }
-  .available::before { content: ''; position: absolute; top: -12px; left: calc(50% - 7px); border: 7px solid transparent; border-top-color: #f3cf70; z-index: 6; pointer-events: none; }
+  .pile { position: relative; display: flex; flex: none; flex-direction: column; align-items: center; gap: 2px; }
+  /* a pile you can act on glows in brass; nothing is drawn over the cards or past the rim */
+  .available > :global(.stock), .available .dtop { filter: drop-shadow(0 0 5px #f3cf70); }
+  .pile { flex-direction: column-reverse; gap: 1px; }
+  .dpile { flex: none; }
+  .cap { font: 600 .72rem/1 var(--font-ui); color: var(--cream); white-space: nowrap; }
+  .cap b { font-weight: 800; }
   .stock { position: relative; display: block; width: calc(var(--ps) + 8px); height: calc(var(--ps) * 1.4536 + 8px); padding: 0; min-height: 44px; min-width: 44px; border: 0; background: none; }
   .layer { position: absolute; left: calc(var(--k) * 2px); top: calc(8px - var(--k) * 2px); }
-  .count { position: absolute; inset: 6px 0 0 6px; z-index: 5; display: grid; place-items: center; color: #fff1c9; font-family: var(--font-display); font-size: clamp(24px, 4cqh, 42px); text-shadow: 0 2px 3px #000; pointer-events: none; }
-  .count::before { content: ''; position: absolute; width: 80%; height: 50%; border-radius: 50%; background: #06241ce8; z-index: -1; }
-  .dpile { position: relative; width: calc(var(--ps) + 58px); height: calc(var(--ps) * 1.4536 + 8px); }
+  .dpile { position: relative; width: calc(var(--ps) + 64px); height: calc(var(--ps) * 1.4536 + 8px); }
   .under { position: absolute; left: calc(var(--k) * 5px); top: 3px; }
   .dtop { position: absolute; left: 10px; top: 0; padding: 0; min-width: 44px; min-height: 44px; border: 0; border-radius: 5px; background: none; }
   .unavailable :global(.card) { filter: brightness(.65); }
   .dtop.on { transform: translateY(-4px); }
-  .dcount { position: absolute; bottom: 0; right: 0; z-index: 4; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; color: var(--cream); background: var(--felt-900); border: 1px solid var(--brass); font-size: .75rem; }
+  .dcount { position: absolute; top: 50%; right: 0; transform: translateY(-50%); z-index: 4; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; color: var(--cream); background: var(--felt-900); border: 1px solid var(--brass); font-size: .75rem; }
   .potbox { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px; border: 2px solid #a97842; border-radius: 7px; background: repeating-linear-gradient(3deg, #79502f 0 3px, #684124 3px 6px); box-shadow: 0 2px 2px #0008; color: #ffe8a4; font-size: .72rem; line-height: 1.2; }
   .potwindow { background: #24180f; border: 1px solid #c69556; text-align: center; border-radius: 3px; }
   .potwindow :global(.num) { color: inherit; }
@@ -369,11 +369,7 @@
   .rv { min-width: 0; padding: 3px; display: flex; flex-direction: column; }
   .result-hand { flex: 1; min-height: 52px; }
   @container stage (height <= 460px) {
-    .handtools { flex-direction: row; align-items: center; }
-    .points { width: 44px; height: 44px; font-size: .68rem; padding: 2px; }
-    .sort { width: 62px; padding-inline: 2px; }
-    .ti :global(.straight .tools) { grid-column: 1; grid-row: 4; align-self: center; }
-    .ti :global(.straight .mine) { display: none; }
+    .sort { min-width: 44px; padding-inline: 8px; }
 
 
     .mat { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 4px; }
@@ -384,6 +380,13 @@
 
     .rail-controls { gap: 3px; }
     .row button { font-size: .7rem; padding: 4px 6px; }
+  }
+  @container stage (height <= 400px) {
+    .stock { height: calc(var(--ps) * 1.4536); }
+    .layer { top: 0; left: calc(var(--k) * 2px); }
+    .dpile { height: calc(var(--ps) * 1.4536); }
+    .under { top: 0; }
+    .piles { gap: 6px; }
   }
   /* tall stages (tablets): one player per row, so the revealed cards are large instead of three thin columns */
   @container stage (height > 460px) {
