@@ -157,7 +157,6 @@
     padding: calc(var(--safe-top) + 2px) max(8px, var(--safe-right)) calc(var(--safe-bottom) + 4px) max(8px, var(--safe-left)); }
   .base { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; }
   header { display: flex; align-items: center; gap: 6px; height: 44px; min-height: 44px; flex: none; }
-  @container stage (width >= 700px) { .title { flex-basis: 300px; } }
   .title { flex: 0 1 120px; min-width: 64px; margin: 0; font-family: var(--font-ui); font-weight: 400; line-height: 1.2; text-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--step-0); }
   /* two lines, so the table name and the room code friends type both keep the full width beside the buttons */
   .title { display: flex; flex-direction: column; justify-content: center; }
@@ -196,4 +195,6 @@
   @container stage (aspect-ratio > 1) { .sheet-body { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .prow { align-items: center; margin: 4px 0; }
   .rename { margin-top: 8px; }
+  /* wide stages give the title room for the full game name (after the base rule, or it never wins) */
+  @container stage (width >= 700px) { .title { flex: 0 1 300px; } }
 </style>
