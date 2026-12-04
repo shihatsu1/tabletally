@@ -147,11 +147,11 @@
   @container stage (height <= 460px) {
     .expanded { grid-template-rows: 44px 0 minmax(0, 1fr) auto 0; }
     .expanded .held { grid-column: 1 / -1; padding: 0; }
-    .expanded .mine, .expanded .top { display: none; }
-    .expanded .mine { grid-row: 5; }
+    /* Pusoy: your own seat (your points) and the top seat stay on screen; the hand fills the middle */
+    .expanded .mine { grid-row: 4; grid-column: 1; align-self: center; }
     .expanded .left, .expanded .right { grid-row: 1; }
     .expanded .plaque { grid-column: 2; }
-    .expanded .top { grid-row: 5; }
+    .expanded .top { grid-row: 1; grid-column: 2; position: static; align-self: start; }
     .finished { grid-template-rows: 44px 0 minmax(0, 1fr) 0 0; }
   }
   @container stage (height <= 460px) {
@@ -162,6 +162,11 @@
     .plaque { grid-column: 2; }
     .top { grid-column: 2; grid-row: 1; position: static; align-self: start; }
     .topOccupied .plaque { grid-column: 1; grid-row: 3; align-self: start; z-index: 4; }
+    /* in the narrow side column the countdown goes under the status text instead of squeezing it out */
+    .topOccupied .plaque { flex-direction: column; align-items: stretch; gap: 4px; }
+    .plaque :global(.clock) { align-self: center; }
+    .topOccupied .plaque :global(.status) { border-radius: 14px; }
+    .expanded.topOccupied .held { padding-left: 108px; }
     .topOccupied .centre { padding-top: 0; }
     .finished .centre { padding-top: 0; }
   }

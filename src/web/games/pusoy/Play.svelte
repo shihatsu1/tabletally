@@ -6,11 +6,13 @@
   import { arrangementProblem, eval3, eval5, middleCoversFront, type Arrangement, type PsMove, type PsView } from '../../../games/pusoy/engine';
   import { pairFor } from '../../../games/pusoy';
   import { fmt } from '../../lib/format';
+  import { callouts } from '../../lib/banners.svelte';
   import { t } from '../../lib/i18n.svelte';
   import { getItem, setItem } from '../../lib/storage';
   import CardFan from '../../components/CardFan.svelte';
   import HeldRows from '../../components/HeldRows.svelte';
   import HowToPlay from '../../components/HowToPlay.svelte';
+  import Icon from '../../components/Icon.svelte';
 
   interface Props {
     room: RoomView;
@@ -136,7 +138,22 @@
   /** Only the reveal and the bystander view keep the help button in the corner; there is no row label beside it. */
 
 
-  // --- the reveal: you first, then everyone else in seat order
+  // --- the reveal: you first, then everyone else in seat order. The showdown goes one row at a time for the whole table:
+  // every player's bottom (back) row is turned up and compared, then the middle rows, then the top (front) rows (tap to skip ahead).
+  const STEP_MS = 1500;
+  let shown = $state(0);
+  // the result splash covers the table for a few seconds first; the rows are only compared once the table is on screen
+  const onScreen = $derived(callouts.result === null || callouts.result.details);
+  $effect(() => {
+    if (!revealing || !onScreen) { shown = 0; return; }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { shown = 4; return; }
+    shown = 1;
+    const timers = [1, 2, 3].map((n) => setTimeout(() => (shown = Math.max(shown, n + 1)), n * STEP_MS));
+    return () => timers.forEach(clearTimeout);
+  });
+  /** The row being compared right now, or null when the showdown is over. */
+  const active = $derived(shown >= 1 && shown <= 3 ? 3 - shown : null);
+  const finishedShowdown = $derived(shown > 3);
   const order = $derived(view.you ? [view.you, ...view.players.filter((id) => id !== view.you)] : view.players);
   const MARK: Record<number, string> = { 1: '✓', [-1]: '✗', 0: '=' };
   const markName: Record<number, string> = { 1: 'pusoy.play.rowWon', [-1]: 'pusoy.play.rowLost', 0: 'pusoy.play.rowTie' };
@@ -153,13 +170,14 @@
         {@render help(false)}
         {#if settled}<p class="dim small">{view.myNatural ? t('pusoy.play.declared', { name: t(`pusoy.n.${view.myNatural}`) }) : t('pusoy.play.setDone')}</p>{/if}
         {#if waiting.length > 0}<p class="dim small">{t('pusoy.play.waiting', { names: waiting.map(nameOf).join(', ') })}</p>{/if}
-        {#if touched && problem === 'order' && !settled}<p class="hint" role="alert" title={t('pusoy.play.order')}>{t('pusoy.play.orderShort')}</p>{/if}
+        {#if touched && problem === 'order' && !settled}<span class="warn" role="alert" aria-label={t('pusoy.play.order')} title={t('pusoy.play.order')}><Icon name="alert" size={18} /></span>{/if}
       </div>
     {/snippet}
     {#snippet centre()}
   {#if revealing && view.reveal}
-    <p class="dim small legend">{view.you ? t('pusoy.play.revealHelp') : t('pusoy.play.revealHelpAll')}</p>
-    <div class="reveal" class:stack={order.length <= 2} style="--players: {order.length}">
+    <p class="dim small legend" aria-live="polite">{active !== null ? t('pusoy.play.comparing', { row: t(`pusoy.play.row.${ROWS[active]!}`) }) : view.you ? t('pusoy.play.revealHelp') : t('pusoy.play.revealHelpAll')}</p>
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions: tapping only skips the animation; the result is already readable -->
+    <div class="reveal" class:stack={order.length <= 2} style="--players: {order.length}" onclick={() => (shown = 4)}>
       {#each order as id, pi (id)}
         {@const r = view.reveal[id]}
         {@const pr = view.you && id !== view.you && view.outcome ? pairFor(view.outcome, view.you, id) : null}
@@ -167,8 +185,8 @@
         <div class="player" class:me={id === view.you} style="--p: {pi}">
           <div class="phead">
             <strong class="pn">{id === view.you ? t('room.you') : nameOf(id)}</strong>
-            {#if pr}<span class="vs dim">{t('pusoy.play.vsYou', { n: fmt(pr.units * stake) })}</span>{/if}
-            <b class="num" class:pos={units > 0} class:neg={units < 0}>{fmt(units * stake)}</b>
+            {#if pr}<span class="vs dim" class:late={!finishedShowdown}>{t('pusoy.play.vsYou', { n: fmt(pr.units * stake) })}</span>{/if}
+            <b class="num total" class:late={!finishedShowdown} class:pos={units > 0} class:neg={units < 0}>{fmt(units * stake)}</b>
           </div>
           {#if r?.natural}
             <span class="nat">{t('pusoy.play.natural', { name: t(`pusoy.n.${r.natural}`) })}</span>
@@ -176,7 +194,7 @@
             {@const arr = r.arrangement}
             <div class="rows3">
               {#each ROWS as row, k (row)}
-                <div class="cell" style="--k: {k}">
+                <div class="cell" class:on={2 - k < shown} class:active={active === k} class:wait={2 - k >= shown} style="--k: {k}">
                   <span class="mk" class:w={pr?.how === 'rows' && pr.rows[k] === 1} class:l={pr?.how === 'rows' && pr.rows[k] === -1}>
                     {#if pr?.how === 'rows'}
                       <!-- marks are from your side: ✓ your row beat theirs -->
@@ -226,7 +244,10 @@
   .nat-btn { width: 100%; }
   .acts { flex: none; display: grid; grid-template-columns: 44px 1fr 1fr; gap: 8px; align-items: center; }
   .acts button { min-height: 44px; padding: 6px 8px; line-height: 1.15; }
-  .hint { margin: 0; color: #ffb79e; font-size: .8rem; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* wrong row order: one red mark instead of a sentence (the rows are outlined and the full rule is its tooltip and the ? help) */
+  .warn { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #9f232b; color: #fff; animation: warn-shake .4s ease-out; }
+  @keyframes warn-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+  @media (prefers-reduced-motion: reduce) { .warn { animation: none; } }
   .small { margin: 0; font-size: .78rem; text-align: center; }
   .legend { padding-right: 44px; text-align: left; }
   .reveal { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
@@ -236,12 +257,16 @@
   .pn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vs { font-size: .72rem; }
   .rows3 { padding-bottom: clamp(22px, 4cqh, 40px); flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); isolation: isolate; }
-  /* the showdown, one row at a time: front, then middle, then back, each mark popping after its row */
-  .cell { animation: row-in .35s var(--ease) both; animation-delay: calc(var(--p, 0) * 150ms + var(--k, 0) * 350ms); }
-  .mk > span[aria-hidden] { display: inline-block; animation: mark-pop .3s var(--ease) both; animation-delay: calc(var(--p, 0) * 150ms + var(--k, 0) * 350ms + 250ms); }
+  /* the showdown, one row at a time for everyone: a row stays hidden until its turn, then is lit while it is compared */
+  .cell.wait { opacity: 0; }
+  .cell.on { animation: row-in .35s var(--ease) both; }
+  .cell.active { background: color-mix(in srgb, var(--brass) 18%, transparent); box-shadow: 0 0 0 2px var(--brass); border-radius: 8px; }
+  .mk > span[aria-hidden] { display: inline-block; animation: mark-pop .3s var(--ease) both; animation-delay: .25s; }
+  .late { opacity: 0; }
+  .total, .vs { transition: opacity .3s; }
   @keyframes row-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   @keyframes mark-pop { from { transform: scale(1.8); opacity: 0; } to { transform: none; opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .cell, .mk > span[aria-hidden] { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .cell.on, .mk > span[aria-hidden] { animation: none; } }
   .cell { display: flex; align-items: start; min-height: 0; min-width: 0; position: relative; z-index: var(--k); }
   .mk { flex: none; width: 64px; white-space: normal; padding-right: 4px; font-size: .66rem; line-height: 1.2; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mk.w { color: var(--pos); }

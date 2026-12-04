@@ -248,7 +248,10 @@
     <!-- svelte-ignore a11y_no_noninteractive_tabindex: keyboard users can focus the result region -->
     <div class="reveal" role="region" aria-label={t('tong.play.results')} tabindex="0">
       {#each view.players as id (id)}
-        {@const cards = view.hands[id] ?? []}
+        {#if !view.hands[id]}
+          <div class="rv"><div class="rvhead"><span class="who">{nameOf(id)}</span></div><p class="rvnote dim small">{t('tong.play.hiddenHand')}</p></div>
+        {:else}
+        {@const cards = view.hands[id]}
         {@const tongitsWinner = view.end?.winner === id && view.end.ending === 'tongits'}
         {@const result = resultArrangement(cards, tongitsWinner)}
         {@const splitSecrets = tongitsWinner ? [] : RANK_LABELS.filter((_, i) => cards.filter((c) => rankOf(c) === i + 1).length === 4 && !result.melds.some((m) => m.kind === 'set' && m.cards.length === 4 && rankOf(m.cards[0]!) === i + 1))}
@@ -257,6 +260,7 @@
           {#if splitSecrets.length > 0}<p class="rvnote dim small">{t('tong.play.resultSplitSecrets', { ranks: splitSecrets.join(', ') })}</p>{/if}
           <div class="result-hand"><CardFan cardRole="result" maxW={110} cards={[...result.melds.flatMap(m => [...m.cards].sort(byRank)), ...result.deadwood]} groups={result.melds.map(m => m.cards)} label={`${nameOf(id)}: ${result.melds.map(m => t(m.kind === 'set' && m.cards.length === 4 ? 'tong.play.resultSecret' : 'tong.play.resultMeld')).join(', ')}`} /></div>
         </div>
+        {/if}
       {/each}
     </div>
   {/if}

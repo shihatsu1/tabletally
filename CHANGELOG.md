@@ -2,6 +2,14 @@
 
 All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets are the findings of the 2026-11-14 pre-release audit.
 
+## Own seat, timer, fold privacy, Pusoy reveal (unreleased, 2026-12-04)
+
+- **Fixed:** in Pusoy on short landscape screens your own seat (your points) and the top seat were hidden; they are back. The turn countdown no longer squeezes the status text out of the narrow side column (it sits under it).
+- **Tong-its:** after a Draw fight, folded players' cards are never shown, and a folded player sees only their own cards (secret melds follow the same rule). Scoring is unchanged; `end.folded` is optional so old saves load.
+- **Pusoy reveal:** the showdown compares one row at a time for the whole table, bottom row first, then middle, then top; the row being compared is lit and named, totals appear at the end, tap to skip, reduced motion shows everything at once.
+- **Pusoy:** a wrong row order shows one red "!" mark (the full rule is its tooltip) instead of a sentence.
+- **Poker:** the winning-five outline now includes a contested-pot winner who is down overall (found by the Codex review).
+
 ## Layout fixes found on a real iPhone (unreleased, 2026-12-03)
 
 - **Fixed (my regression):** the cards played on the table were invisible in Pusoy Dos, because the dimmed previous-play wrapper collapsed the pile's height.

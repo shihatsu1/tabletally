@@ -110,7 +110,8 @@ export interface TiState {
    * that player's turn ends. Optional so hands saved before this rule still load.
    */
   drawBlocked?: string[];
-  end: { winner: string; ending: Ending } | null;
+  /** `folded`: players who gave up a Draw fight; their cards are never shown and they see nobody else's. Missing in older saves. */
+  end: { winner: string; ending: Ending; folded?: string[] } | null;
 }
 
 export type TiMove =
@@ -154,8 +155,8 @@ export interface TiView {
   /** Players who may not call Draw on their next turn, because an opponent laid off onto their meld. */
   drawBlocked: string[];
   done: boolean;
-  end: { winner: string; ending: Ending } | null;
-  /** Only once the hand is over. */
+  end: { winner: string; ending: Ending; folded?: string[] } | null;
+  /** Only once the hand is over, and never the cards of a player who folded (a folded player sees only their own). */
   hands?: Record<string, Card[]>;
 }
 
@@ -310,8 +311,8 @@ function discardMeldMove(hand: readonly Card[], melds: readonly TiMeldView[], ne
   return target ? { t: 'sapaw', meld: target.id, card: need } : null;
 }
 
-function finish(s: TiState, winner: string, ending: Ending): TiState {
-  return { ...s, phase: 'over', end: { winner, ending }, fight: null };
+function finish(s: TiState, winner: string, ending: Ending, folded?: string[]): TiState {
+  return { ...s, phase: 'over', end: folded && folded.length > 0 ? { winner, ending, folded } : { winner, ending }, fight: null };
 }
 
 /**
@@ -328,13 +329,15 @@ function lowest(s: TiState, order: readonly string[]): string {
 function resolveFight(s: TiState): TiState {
   const fight = s.fight as NonNullable<TiState['fight']>;
   const challengers = s.players.filter((id) => fight.replies[id] === 'challenge');
-  if (challengers.length === 0) return finish(s, fight.caller, 'normal');
+  // Everyone who did not challenge folded (players with no meld shown fold on their own): their cards stay hidden.
+  const folded = s.players.filter((id) => id !== fight.caller && fight.replies[id] !== 'challenge');
+  if (challengers.length === 0) return finish(s, fight.caller, 'normal', folded);
   // A tie goes to the challenger, and between challengers to the one who answers first after the caller.
   const i = s.players.indexOf(fight.caller);
   const inOrder = challengers.sort((a, b) => ((s.players.indexOf(a) - i + 3) % 3) - ((s.players.indexOf(b) - i + 3) % 3));
   const best = lowest(s, inOrder);
   const winner = handPoints(s.hands[fight.caller] as Card[]) < handPoints(s.hands[best] as Card[]) ? fight.caller : best;
-  return finish(s, winner, 'challenge');
+  return finish(s, winner, 'challenge', folded);
 }
 
 function endByStock(s: TiState): TiState {
@@ -426,6 +429,7 @@ function apply(state: TiState, pid: string, move: TiMove): TiState {
 
 function viewFor(s: TiState, pid: string | null): TiView {
   const over = s.phase === 'over';
+  const foldedIds = s.end?.folded ?? [];
   const counts: Record<string, number> = {};
   for (const id of s.players) counts[id] = (s.hands[id] as Card[]).length;
   const view: TiView = {
@@ -444,7 +448,8 @@ function viewFor(s: TiState, pid: string | null): TiView {
     stockCount: s.stock.length,
     discards: s.discards,
     melds: s.melds.map((m) => {
-      const show = !m.hidden || over || m.owner === pid;
+      // a secret meld is turned up at the end, except one that belongs to a folded player or that a folded player is looking at
+      const show = !m.hidden || m.owner === pid || (over && !foldedIds.includes(m.owner) && !(pid !== null && foldedIds.includes(pid)));
       return { id: m.id, owner: m.owner, kind: m.kind, cards: show ? m.cards : [], hidden: m.hidden, size: m.cards.length };
     }),
     opened: s.players.filter((id) => openedBy(s, id)),
@@ -454,7 +459,11 @@ function viewFor(s: TiState, pid: string | null): TiView {
     done: over,
     end: s.end,
   };
-  if (over) view.hands = s.hands;
+  if (over) {
+    // Folded players show nothing, and a folded player sees only their own cards.
+    const iFolded = pid !== null && foldedIds.includes(pid);
+    view.hands = Object.fromEntries(s.players.filter((id) => (iFolded ? id === pid : !foldedIds.includes(id))).map((id) => [id, s.hands[id] as Card[]]));
+  }
   return view;
 }
 

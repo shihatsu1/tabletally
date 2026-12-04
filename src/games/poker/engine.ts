@@ -107,6 +107,8 @@ export interface PkState {
   /** Filled when the hand is over. */
   endStacks: Record<string, number> | null;
   wins: PkWin[];
+  /** Everyone who won a contested pot (a side pot winner can still be down overall, so this is not the same as `wins`). Missing in older saves. */
+  potWinners?: string[];
   /** Players who showed cards at the end, with the strength of their hand. */
   showdown: { id: string; cat: number }[];
   /** The last player to bet or raise this hand. At a showdown they must show their cards even if they lose. */
@@ -253,7 +255,7 @@ function clone(s: PkState): PkState {
     players: [...s.players],
     seats: Object.fromEntries(s.players.map((id) => [id, { ...(s.seats[id] as PkSeat) }])),
     deck: [...s.deck], board: [...s.board], queue: [...s.queue], lastAct: { ...s.lastAct },
-    wins: [...s.wins], showdown: [...s.showdown],
+    wins: [...s.wins], showdown: [...s.showdown], ...(s.potWinners ? { potWinners: [...s.potWinners] } : {}),
   };
 }
 
@@ -372,6 +374,7 @@ function finish(s: PkState): PkState {
       if (winners.includes(id)) { winnings[id] = (winnings[id] as number) + 1; odd--; }
     }
   }
+  s.potWinners = [...turnedUp];
   // Showdown: winners show, plus the last player to bet or raise; the others may muck. Uncontested: the last player shows.
   if (contenders.length > 1 && s.aggressor && contenders.includes(s.aggressor)) turnedUp.add(s.aggressor);
   s.shown = contenders.length > 1 ? [...turnedUp] : [...contenders];
@@ -423,7 +426,7 @@ function viewFor(s: PkState, pid: string | null): PkView {
     view.wins = s.wins;
     view.mucked = s.players.filter((id) => !(s.seats[id] as PkSeat).folded && !turnedUp.includes(id));
     if (s.showdown.length > 1 && s.board.length === 5) {
-      const winners = s.wins.map((w) => w.id).filter((id) => turnedUp.includes(id));
+      const winners = (s.potWinners ?? s.wins.map((w) => w.id)).filter((id) => turnedUp.includes(id));
       view.best = [...new Set(winners.flatMap((id) => bestFive([...(s.seats[id] as PkSeat).hole, ...s.board])))];
     }
   }

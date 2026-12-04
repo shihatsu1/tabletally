@@ -219,7 +219,7 @@ describe('how a hand ends', () => {
     let s = base({ hands: { A: [C('S', 1)], B: [C('S', 13), C('H', 13)], C: [C('S', 12)] }, melds, nextMeld: 2 });
     s = ok(s, 'A', { t: 'fight' });
     // C has not shown a meld so cannot challenge; B has none either, so both fold and the hand ends at once
-    expect(s.end).toEqual({ winner: 'A', ending: 'normal' });
+    expect(s.end).toEqual({ winner: 'A', ending: 'normal', folded: ['B', 'C'] });
     expect(E.result(s)).toMatchObject({ burned: ['B', 'C'] });
   });
 
@@ -282,10 +282,25 @@ describe('how a hand ends', () => {
       expect(E.validate(s, 'A', { t: 'respond', challenge: true })[0]).toMatch(/not your turn/);
       return ok(s, 'B', { t: 'respond', challenge: reply });
     };
-    expect(run([C('S', 4)], [C('S', 5)], true).end).toEqual({ winner: 'A', ending: 'challenge' }); // 4 < 5
-    expect(run([C('S', 5)], [C('S', 4)], true).end).toEqual({ winner: 'B', ending: 'challenge' });
-    expect(run([C('S', 5)], [C('H', 5)], true).end).toEqual({ winner: 'B', ending: 'challenge' }); // tie: challenger
-    expect(run([C('S', 5)], [C('S', 4)], false).end).toEqual({ winner: 'A', ending: 'normal' }); // fold
+    expect(run([C('S', 4)], [C('S', 5)], true).end).toEqual({ winner: 'A', ending: 'challenge', folded: ['C'] }); // 4 < 5
+    expect(run([C('S', 5)], [C('S', 4)], true).end).toEqual({ winner: 'B', ending: 'challenge', folded: ['C'] });
+    expect(run([C('S', 5)], [C('H', 5)], true).end).toEqual({ winner: 'B', ending: 'challenge', folded: ['C'] }); // tie: challenger
+    expect(run([C('S', 5)], [C('S', 4)], false).end).toEqual({ winner: 'A', ending: 'normal', folded: ['B', 'C'] }); // fold
+  });
+
+  it('a player who folded shows no cards and sees nobody else\'s', () => {
+    const melds = [
+      { id: 1, owner: 'A', kind: 'set' as const, cards: [C('S', 2), C('H', 2), C('D', 2)], hidden: false },
+      { id: 2, owner: 'B', kind: 'set' as const, cards: [C('S', 3), C('H', 3), C('D', 3)], hidden: false },
+    ];
+    let s = base({ hands: { A: [C('S', 4)], B: [C('S', 5)], C: [C('S', 12)] }, melds, nextMeld: 3 });
+    s = ok(s, 'A', { t: 'fight' });
+    s = ok(s, 'B', { t: 'respond', challenge: true });
+    // C never showed a meld, so C folded on its own
+    expect(Object.keys(E.viewFor(s, 'A').hands!).sort()).toEqual(['A', 'B']);
+    expect(Object.keys(E.viewFor(s, 'B').hands!).sort()).toEqual(['A', 'B']);
+    expect(Object.keys(E.viewFor(s, 'C').hands!)).toEqual(['C']);
+    expect(Object.keys(E.viewFor(s, null).hands!).sort()).toEqual(['A', 'B']);
   });
 
   it('stock out: after the last draw and discard, the lowest total among players who showed a meld wins', () => {
