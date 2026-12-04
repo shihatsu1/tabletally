@@ -68,7 +68,7 @@
         {#if info?.dealer}<span class="dealer" title={t('poker.dealer')}>D</span>{/if}
         {#if handWinner === p.id}<span class="winner-tag"><Icon name="crown" size={12} />{t('callout.winner')}</span>{/if}
         {#if info?.cards !== undefined && handWinner !== p.id}<span class="sub">{t('seat.cards', { n: info.cards })}</span>{/if}
-        {#if info?.text}<small class="live-text">{info.text}</small>{/if}
+        {#if info?.text && handWinner !== p.id}<small class="live-text">{info.text}</small>{/if}
         {#if info?.tag}<small class="state-tag">{info.tag}</small>{/if}
       </span>
       <span class="total num" class:pos={total > 0} class:neg={total < 0} aria-hidden="true">{#if Math.abs(total) > 9999}<span class="big">{formatCompact(total)}</span>{:else}<AnimatedNumber value={total} />{/if}<small class="cap">{t('seat.score')}</small></span>
