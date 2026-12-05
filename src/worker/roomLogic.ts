@@ -97,7 +97,7 @@ export interface CreateParams {
 
 export const MAX_PLAY_STAKE = 10_000_000;
 export const MAX_TURN_SECONDS = 300;
-const BOT_NAME = 'Computer';
+const BOT_NAME = 'AI';
 
 export function createRoom(
   p: CreateParams,

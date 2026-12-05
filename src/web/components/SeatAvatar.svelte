@@ -122,6 +122,9 @@
   }
   .seat.mine .live.tagged .live-text { display: inline; }
   .seat.mine .live { flex-wrap: wrap; gap: 1px 4px; }
+  /* a Poker tile can hold the dealer disc, the chips and the state (Fold): let them wrap onto a second line rather than cut the chips off */
+  .seat.poker .live { flex-wrap: wrap; gap: 0 4px; }
+  .seat.poker .live-text { flex: none; overflow: visible; text-overflow: clip; }
   .seat.mine .live-text, .seat.mine .state-tag { display: inline; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
   :global(.stage[data-large]) .seat { min-height: calc(44px * 1.5); grid-template-columns: 34px minmax(0, 1fr); grid-template-areas: 'avatar top' 'live live' 'total total'; row-gap: 4px; }
   :global(.stage[data-large]) .avatar { display: grid; }

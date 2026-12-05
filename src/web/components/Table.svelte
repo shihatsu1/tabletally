@@ -192,6 +192,8 @@
     :global(.stage:not([data-large])) .table:not(.finished) .felt { position: absolute; inset: 0 5% 5%; }
     :global(.stage:not([data-large])) .table:not(.finished) .centre { inset: max(15%, 46px) 9% calc(var(--hand) + 40px); padding: 0; }
     :global(.stage:not([data-large])) .table.arrange:not(.finished) .centre { inset: 3% 12% 18%; }
+    /* Poker's top seat badge has three lines (name, chips, score): keep the board clear of it on the shortest phones */
+    :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .centre { top: max(15%, 62px); }
     :global(.stage:not([data-large])) .table:not(.finished) .opps:not(.ghost) { position: absolute; inset: 0 0 auto; height: 50px; display: block; }
     :global(.stage:not([data-large])) .table:not(.finished) .cell { position: absolute; left: calc(7% + var(--seat-x) * .86); top: 12px; transform: translateX(calc(var(--seat-x) * -1)); width: min(clamp(122px, 19cqw, 152px), calc(100% / var(--opponents) - 2px)); display: block; }
     /* up to three opponents there is room for a wider tile, so names in capitals fit whole */

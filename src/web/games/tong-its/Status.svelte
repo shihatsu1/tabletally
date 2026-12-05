@@ -23,7 +23,7 @@
 
 <style>
   /* Sits on the green felt, so it uses fixed light colours in both themes. */
-  .pot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 8px; margin: 8px 0 0; padding: 6px 12px; border: 1px dashed rgba(243, 233, 210, .55); border-radius: 18px; background: rgba(5, 30, 23, .45); color: #f3e9d2; }
+  .pot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 4px 8px; margin: 8px 0 0; padding: 6px 12px; border: 1px dashed rgba(243, 233, 210, .55); border-radius: 18px; background: var(--felt-900, #06241b); color: #f3e9d2; }
   .label { font-family: var(--font-display); color: #e3c77f; }
   .amt { font-size: 1.5rem; animation: pop .45s ease-out; color: #f3e9d2; }
   .small { font-size: .75rem; color: #cfc4aa; }

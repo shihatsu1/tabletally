@@ -154,7 +154,7 @@
   }
   /* Short landscape stages (phones): everything on one screen, no scrolling. */
   @container stage (height < 520px) {
-    .hero { display: none; }
+    .hero { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
   @container stage (aspect-ratio > 1) and (height < 520px) {
     .home > .card, .join-pane > .card { margin: 4px 0; padding: 10px 12px; }

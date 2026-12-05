@@ -35,14 +35,14 @@
   {#if center}{@render center()}{/if}
   <div class="seats">
     {#each seats as p, i (p?.id ?? `free-${i}`)}
-      <div class="seat" class:free={!p} class:mine={p?.id === youId}>
+      <div class="seatcell"><div class="seat" class:free={!p} class:mine={p?.id === youId}>
         {#if p}
           <span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
           <span class="details"><span class="name">{displayName(p.name)}</span>{#if p.id === youId}<span class="tag">{t('room.you')}</span>{/if}<span class="sub">{p.bot ? t('bot.tag', { level: t(`level.${p.bot}`) }) : t(p.connected ? 'room.status.live' : 'room.offline')}</span></span>
           {#if canRename(p) || voice.latest[p.id]}<div class="seat-controls"><VoiceClip playerId={p.id} name={displayName(p.name)} />{#if canRename(p)}<button type="button" class="pen" aria-label={t('room.renameFor', { name: displayName(p.name) })} onclick={() => { editing = p.id; draft = p.name; }}><Icon name="pen" /></button>{/if}</div>{/if}
           {#each session.reactions.filter((r) => r.from === p.id) as r (r.id)}<span class="react" aria-hidden="true">{r.phrase ? t(`phrase.${r.phrase}`) : r.emoji}</span>{/each}
         {:else}<span>{t('room.freeSeat')}</span>{/if}
-      </div>
+      </div></div>
     {/each}
   </div>
   {#if editingPlayer}<Sheet title={t('room.renameFor', { name: displayName(editingPlayer.name) })} onclose={() => (editing = null)}>
@@ -54,6 +54,8 @@
   .table-wrap { min-width: 0; }
   .count { margin: 0 0 6px; font-family: var(--font-display); }
   .seats { padding: 6px; border: 4px solid var(--brass-deep); border-radius: 22px / 20px; box-shadow: inset 0 0 0 2px var(--brass), 0 4px 0 var(--felt-950); background: radial-gradient(ellipse at 50% 25%, var(--felt-600), var(--felt-800)); display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 4px; }
+  .seatcell { min-width: 0; container-type: inline-size; }
+  .seatcell > .seat { height: 100%; box-sizing: border-box; }
   .seat { position: relative; min-width: 0; min-height: 44px; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 5px; padding: 2px 4px; border: 1px solid var(--brass); border-radius: 10px; background: #051e17; color: var(--cream); }
   .seat.mine { border-width: 2px; }
   .seat.free { border-style: dashed; display: flex; justify-content: center; }
@@ -65,6 +67,14 @@
   .tag { display: inline-block; background: var(--brass-soft); color: var(--felt-950); font-size: .6875rem; font-weight: 800; border-radius: 4px; padding: 0 3px; }
   .pen { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: transparent; }
   .seat-controls { display: inline-flex; align-items: center; }
+  /* a narrow tile (a table of three or more beside the options on a phone) drops the avatar circle, as the opponent tiles do, so the edit button never covers the name */
+  @container (width < 150px) {
+    .seat:not(.free) { grid-template-columns: minmax(0, 1fr) auto; }
+    .seat:not(.free) .avatar { display: none; }
+    /* name and YOU side by side, status under them: two lines keep the tile at its 44 px height */
+    .seat:not(.free) .name { display: inline-block; vertical-align: middle; max-width: calc(100% - 40px); }
+    .seat:not(.free) .tag { vertical-align: middle; margin-left: 2px; }
+  }
   .seat :global(.clip) { position: static; }
   .react { position: absolute; left: 50%; top: 50%; z-index: 4; pointer-events: none; font-size: 1rem; animation: bubble 2.4s ease-out forwards; }
   @keyframes bubble { 0% { opacity: 0; transform: translate(-50%, 0); } 12%, 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -20px); } }

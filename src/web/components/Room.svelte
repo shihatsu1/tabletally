@@ -238,12 +238,14 @@
 
 <style>
   .waiting, .waiting-table, .waiting-right, .waiting-options { min-width: 0; min-height: 0; }
-  .waiting { display: grid; gap: 8px; }
+  .waiting { display: grid; gap: 8px; padding: 6px 0 4px; box-sizing: border-box; }
   .waiting-table { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; overscroll-behavior: contain; }
   .reactbtn { min-width: 44px; min-height: 44px; padding: 0; border-radius: 12px; display: inline-grid; place-items: center; color: var(--accent); }
   .waiting-right { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
   .waiting-right.guest { grid-template-rows: minmax(0, 1fr); }
-  .waiting-options { overflow-y: auto; overscroll-behavior: contain; }
+  .waiting-options { overflow-y: auto; overscroll-behavior: contain; padding-bottom: 22px; scrollbar-width: thin; scrollbar-color: var(--brass) transparent; }
+  /* a soft fade at the bottom edge: the cut-off card is more to scroll to, not clipped text under the footer */
+  .waiting-options::after { content: ''; position: sticky; bottom: -22px; display: block; height: 30px; margin-top: -30px; background: linear-gradient(to bottom, transparent, var(--bg) 85%); pointer-events: none; }
   .waiting-options :global(.card) { margin: 4px 0; }
   .talk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .bot-choices { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -265,7 +267,7 @@
   .center { text-align: center; }
   .nowrap { white-space: nowrap; }
   @container stage (aspect-ratio > 1) {
-    .waiting { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); }
+    .waiting { grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); grid-template-rows: minmax(0, 1fr); }
     .lobby { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
   }
   @container stage (height < 460px) and (aspect-ratio > 1) { .waiting { height: 100%; } }

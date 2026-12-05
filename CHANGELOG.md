@@ -11,6 +11,15 @@
 
 All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets are the findings of the 2026-11-14 pre-release audit.
 
+## Waiting room and AI names (unreleased, 2026-12-05, evening)
+
+- **Computers are named "AI 1", "AI 2", ...** (shown in capitals like every name); the UI labels say "AI" instead of "Computer" (English and Filipino). Tables created before this keep their old "Computer N" names until they expire.
+- **Waiting room**: the options column no longer runs under the footer (grid row fixed, 4 px gap, soft fade at the bottom edge shows there is more to scroll to); a narrow seat tile (three or more seats beside the options on a phone) drops its avatar so the edit button never covers the name; QR card no longer touches the toggle row; the Tong-its pot panel is opaque so it reads in light mode.
+- **Before the deal** the empty felt shows "Everyone is seated. Tap Deal to start the hand." (or "Waiting for the host to deal.").
+- **Home** keeps its level-one heading (visually hidden on short screens) for screen readers.
+- **Poker**: the board clears the top seat badge on the shortest phones; a tile with the dealer disc, chips and state wraps instead of cutting the chips off.
+- Layout checker: scroller handling now clips each element to its scrollers before judging overlap.
+
 ## Tong-its screen fixes, payout details, counter-clockwise seats (unreleased, 2026-12-05, later)
 
 - **Scores** on seat tiles show the number only; green is up, red is down (no + or -). Screen readers still hear the signed total.

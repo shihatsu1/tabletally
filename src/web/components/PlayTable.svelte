@@ -89,7 +89,7 @@
   {:else if play && gameUi}
     <gameUi.Play view={play.view} stake={play.stake} {nameOf} {room} onmove={(move: unknown) => send({ t: 'move', move })} />
   {:else}
-    <Table {room} />
+    <Table {room}>{#snippet centre()}<p class="predeal">{isHost ? t('play.readyDeal') : t('play.waitDeal')}</p>{/snippet}</Table>
   {/if}
 
   <Callout {room} />
@@ -152,6 +152,7 @@
 {/if}
 
 <style>
+  .predeal { margin: 0; height: 100%; display: grid; place-items: center; padding: 0 12px; text-align: center; color: var(--cream, #f3e9d2); font: 600 var(--step-0)/1.3 var(--font-ui); text-wrap: balance; }
   .summary :global(.finished .centre), .summary :global(.pk .felt), .summary :global(.ps .reveal), .summary :global(.pd .reveal) { visibility: hidden; }
   .result-total { flex: none; text-align: center; font: 900 clamp(18px, 3cqh, 28px) var(--font-display); line-height: 1.1; padding: 4px 10px; color: #ffe0a2; background: #082a22; border-radius: 8px; animation: total-rise .4s ease-out; }
   .result-total.loss { color: #d8d9e2; }

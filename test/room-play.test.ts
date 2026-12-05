@@ -59,7 +59,7 @@ describe('create with computers', () => {
     let s = make({ bots: ['easy'] });
     s = ok(applyMessage(s, host(s), { t: 'addBot', level: 'hard' }, T0));
     expect(s.players).toHaveLength(3);
-    expect(s.players[2]).toMatchObject({ bot: 'hard', name: 'Computer 2' });
+    expect(s.players[2]).toMatchObject({ bot: 'hard', name: 'AI 2' });
     const j = joinRoom(s, H.a, 'B', T0);
     expect(j.ok).toBe(true);
     const bad = applyMessage(s, actorFor(s, H.a), { t: 'addBot', level: 'easy' }, T0);
@@ -75,7 +75,7 @@ describe('review fixes', () => {
     expect(parseClientMessage({ t: 'addPlayer', name: 'Ghost' })).toBeNull();
   });
   it('creation never gives two players the same name', () => {
-    const s = make({ hostName: 'Computer 1', bots: ['easy', 'hard'] });
+    const s = make({ hostName: 'AI 1', bots: ['easy', 'hard'] });
     const names = s.players.map((p) => p.name.toLowerCase());
     expect(new Set(names).size).toBe(names.length);
   });
@@ -135,7 +135,7 @@ describe('renaming', () => {
     const s = make();
     expect(applyMessage(s, host(s), { t: 'rename', name: '   ' }, T0).ok).toBe(false);
     expect(applyMessage(s, host(s), { t: 'rename', name: 'x'.repeat(25) }, T0).ok).toBe(false);
-    const dup = applyMessage(s, host(s), { t: 'rename', name: 'computer 1' }, T0);
+    const dup = applyMessage(s, host(s), { t: 'rename', name: 'ai 1' }, T0);
     expect(dup.ok ? '' : dup.code).toBe('name_taken');
     // renaming to your own current name (different case) is fine
     expect(applyMessage(s, host(s), { t: 'rename', name: 'ANN' }, T0).ok).toBe(true);
