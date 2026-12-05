@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { CARD_RATIO } from '../src/web/lib/card-layout';
 import { fitMelds, flatHand, foreignLayoffs } from '../src/web/lib/table-layout';
 
 describe('straight overlapping hands', () => {
   it.each([[540, 116], [640, 135], [810, 140], [1120, 246]])('keeps full height at %i by %i', (w, h) => {
     const p = flatHand(w, h, 13, 200);
-    expect(p.width * 1.4536).toBeGreaterThan(h * .84);
+    expect(p.width * CARD_RATIO).toBeGreaterThan(h * .84);
     expect(p.width + p.step * 12).toBeLessThanOrEqual(w);
     expect(p.width).toBeGreaterThanOrEqual(44);
   });
@@ -28,7 +29,7 @@ describe('melds fit the space by their owner', () => {
       if (used && used + 6 + width > 150) { rows++; used = 0; }
       used += (used ? 6 : 0) + width;
     }
-    expect(rows * cw * 1.4536 + (rows - 1) * 6).toBeLessThanOrEqual(100);
+    expect(rows * cw * CARD_RATIO + (rows - 1) * 6).toBeLessThanOrEqual(100);
   });
 });
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { cardBackSvg, cardFaceSvg } from '../lib/card-art';
   import { cardMinimum, CARD_RATIO, stageBasis } from '../lib/card-layout';
   import { orientation, toStage } from '../lib/orientation.svelte';
   import type { PlayEnvelope, RoomView } from '../../shared/protocol';
@@ -41,13 +42,15 @@
     hand: '.ti .hand, .pd .hand, .ps .hand, .pk .hole',
     melds: '.ti .melds', played: '.pd .mat', board: '.pk .board',
     pot: '.potbox, .pk .pot, .pd .mat, .ps .reveal',
-    reveal: '.ps .reveal, .ti .reveal, .pd .reveal, .pk .reveal',
+    reveal: '.ps .reveal, .ti .reveal, .pd .reveal',
   };
   function find(name: string): Element | null {
     if (name.startsWith('meld:')) return [...document.querySelectorAll('[data-animation-meld]')].find(el => el.getAttribute('data-animation-meld') === name.slice(5)) ?? null;
     if (name.startsWith('seat:')) return [...document.querySelectorAll('[data-animation-seat]')].find(el => el.getAttribute('data-animation-seat') === name.slice(5)) ?? null;
+    if (name.startsWith('reveal:')) return [...document.querySelectorAll('[data-animation-reveal]')].find(el => el.getAttribute('data-animation-reveal') === name.slice(7)) ?? null;
     return document.querySelector(selectors[name] ?? '');
   }
+  const isReveal = (to: string) => to === 'reveal' || to.startsWith('reveal:');
   function center(el: Element | null): { x: number; y: number } | null {
     if (!el) return null;
     const r = el.getBoundingClientRect();
@@ -82,16 +85,19 @@
     node.className = coin ? 'moving-coin' : 'moving-card';
     if (coin) node.textContent = String(m.coin);
     else {
-      const role = m.to === 'hand' || m.to.startsWith('seat:') ? 'hand' : m.to === 'reveal' || m.to === 'melds' ? 'result' : 'table';
+      const role = m.to === 'hand' || m.to.startsWith('seat:') ? 'hand' : isReveal(m.to) || m.to === 'melds' ? 'result' : 'table';
       const width = toStage(target.getBoundingClientRect(), orientation.rotated, orientation.viewportWidth).width;
       node.style.width = `${target.hasAttribute('data-animation-card') ? width : cardMinimum(orientation.height, role, stageBasis(orientation))}px`;
       node.style.height = `${parseFloat(node.style.width) * CARD_RATIO}px`;
     }
     // Cards turned over at a showdown or on the board travel face-down and flip half-way.
     const draw = m.from === 'stock' && m.to === 'hand' && !m.deal;
-    const flip = !coin && m.card != null && (draw || m.deal || m.to === 'board' || m.to === 'reveal');
-    const facePos = (el: HTMLElement) => { el.style.backgroundPosition = `${((m.card! % 13) * 100) / 12}% ${Math.floor(m.card! / 13) * 100 / 3}%`; };
-    if (!coin && m.card != null && !flip) { node.classList.add('face'); facePos(node); }
+    const flip = !coin && m.card != null && (draw || m.deal || m.to === 'board' || isReveal(m.to));
+    const svg = (art: string) => {
+      const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 134" width="100%" height="100%">${art}</svg>`;
+      return document.importNode(new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement, true);
+    };
+    if (!coin) node.append(svg(m.card != null && !flip ? cardFaceSvg(m.card % 13 + 1, Math.floor(m.card / 13)) : cardBackSvg()));
     root.append(node);
     const release = !coin && m.card != null && target instanceof HTMLElement && target.hasAttribute('data-animation-card') ? conceal(target) : () => {};
     // Timings follow what four commercial apps do (60 fps measurement, 2026-12-03): a dealt card flies about 0.35-0.45 s, a draw about
@@ -154,7 +160,7 @@
       // seeked animation always shows the right side of the card.
       const layer = document.createElement('span');
       layer.className = 'face-layer';
-      facePos(layer);
+      layer.append(svg(cardFaceSvg(m.card! % 13 + 1, Math.floor(m.card! / 13))));
       node.append(layer);
       const swap = layer.animate([{ opacity: 0 }, { opacity: 0, offset: edge - .001 }, { opacity: 1, offset: edge }, { opacity: 1 }], { duration, delay, fill: 'both' });
       effects.add(swap);
@@ -253,9 +259,8 @@
   :global(.animation-highlight) { outline: 3px solid var(--brass-soft, #e3c77f) !important; outline-offset: 2px; }
   .motion-layer { position: absolute; inset: 0; pointer-events: none; z-index: 40; overflow: hidden; }
   .motion-layer :global(.action-cue) { position: absolute; left: 0; top: 0; white-space: nowrap; padding: 3px 9px; font-size: .8rem; line-height: 1.2; border: 1px solid var(--brass-soft); border-radius: 999px; background: var(--felt-950); color: var(--cream); font-weight: 800; box-shadow: 0 3px 12px #0009; }
-  .motion-layer :global(.moving-card) { position: absolute; left: 0; top: 0;  border: 2px solid #f8efd8; border-radius: 4px; box-shadow: 0 2px 6px #0008; background: repeating-linear-gradient(45deg,#b18c47 0 2px,#164535 2px 6px); }
-  .motion-layer :global(.moving-card .face-layer) { position: absolute; inset: 0; border-radius: 2px; background-image: url('/cards/deck.webp'); background-size: 1300% 400%; background-repeat: no-repeat; background-color: white; opacity: 0; }
-  .motion-layer :global(.moving-card.face) { background-image: url('/cards/deck.webp'); background-size: 1300% 400%; background-repeat: no-repeat; background-color: white; }
+  .motion-layer :global(.moving-card) { position: absolute; left: 0; top: 0; border-radius: 8%; overflow: hidden; box-shadow: 0 2px 6px #0008; }
+  .motion-layer :global(.moving-card .face-layer) { position: absolute; inset: 0; opacity: 0; }
   .motion-layer :global(.gold-spark) { position: absolute; left: 0; top: 0; width: 5px; height: 5px; background: #ffe2a0; box-shadow: 0 0 6px #ffce65; clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%); }
-  .motion-layer :global(.moving-coin) { position: absolute; left: 0; top: 0; min-width: 32px; height: 32px; padding: 0 4px; border-radius: 50%; border: 2px solid #ffe4a0; background: #a67419; box-shadow: 0 2px 7px #0009; color: white; display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+  .motion-layer :global(.moving-coin) { position: absolute; left: 0; top: 0; min-width: 32px; height: 32px; padding: 0 4px; background: url(/art/coin.webp) center / 100% 100% no-repeat; color: #1d1608; display: grid; place-items: center; font-size: 11px; font-weight: 900; text-shadow: 0 0 2px #ffeeb7, 0 0 3px #ffeeb7, 0 0 4px #ffeeb7; pointer-events: none; user-select: none; }
 </style>

@@ -1,0 +1,11 @@
+Use case: UI sprite sheet for a Filipino card-game score app (night-time Manila card table mood).
+A 3x2 grid of six separate objects, each centred in its own equal cell with wide even gutters, none touching or overlapping each other or the edges, all on a perfectly flat solid pure magenta #ff00ff background (flat chroma key, no gradient, no shadow on the background, no floor line).
+Objects, left to right, top row then bottom row:
+1. A thick pile of about twelve face-down playing cards squared up in a neat stack, seen from slightly above, showing the card backs.
+2. A small fan of three face-down playing cards held like a hand, fanned upward, showing the card backs, as an icon for 'cards left in hand'.
+3. One single face-down playing card standing upright, showing the card back.
+4. A round brass dealer button: a flat brass disc with a thick raised rim and a plain empty centre (no letter or numeral on it).
+5. A small brass crown with three points and three round pearl-cream jewels, for a winner marker.
+6. A small brass trophy cup with two handles on a short base, plain, no text.
+Every card back shows the same pattern: deep green field, a thin brass border, and a centred repeating capiz-shell scale pattern in brass lines with one small brass diamond in the middle. Card corners rounded, thin cream edge.
+Style: flat hand-made screen-print illustration with confident simple shapes, thick deep-green #06241c outlines and a faint paper grain, matching a set of medallion emblems. Strictly limited palette: brass gold #d4a548 with a darker brass #8f6a1f for shading, capiz-pearl cream #f1ead8, jeepney enamel red #e0533a, deep felt green #0b3b2e and #06241c. Hard-edged two-tone shading only. No gradients, no glow, no gloss, no 3D render, no photoreal detail, no text, no letters, no numerals, no logos, no watermark. Do NOT use any magenta, pink or purple anywhere in the objects.

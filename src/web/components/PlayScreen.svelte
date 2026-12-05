@@ -127,7 +127,7 @@
 <div class="screen">
   <div class="base" inert={menuOpen}>
   <header>
-    <h1 class="title"><strong>{room.name}</strong> <small class="dim"><span class="gname"><span class="full">{t(`game.${room.gameId}`)}</span><span class="short">{t(`game.${room.gameId}.short`)}</span></span> · <span class="code">{room.code}</span></small></h1>
+    <h1 class="title"><strong>{room.name}</strong> <small class="dim"><span class="gname"><span class="full">{t(`game.${room.gameId}`)}</span><span class="short">{t(`game.${room.gameId}.short`)}</span></span> <span class="code" aria-label={`${t('room.codeLabel')}: ${room.code.split('').join(' ')}`}>{room.code}</span></small></h1>
     <div class="banner">
       {#if !live}<span class="status" role="status">{t('room.status.reconnecting')}</span>
       {:else if banner.notice}<span class="notice" role={banner.notice.kind === 'error' ? 'alert' : 'status'}>{banner.notice.text}</span>{#if banner.notice.action && isHost}<button type="button" class="ghost notice-action" onclick={banner.notice.action.onclick}>{banner.notice.action.label}</button>{/if}
@@ -136,7 +136,7 @@
     </div>
     {#if banner.lastHand}{@render banner.lastHand()}{/if}
     {#if youId}<VoiceButton header /><button type="button" class="ghost icon" aria-label={t('react.open')} aria-expanded={reactOpen} onclick={() => (reactOpen = !reactOpen)}><Icon name="smile" /></button>{/if}
-    {#if points}<button type="button" class="ghost pts" bind:this={pointsBtn} onclick={() => openMenu('points')} aria-label={t('room.pointsCount', { n: room.rounds.length })}>{t('room.pointsOpen')}</button>{/if}
+    {#if points}<button type="button" class="ghost icon" bind:this={pointsBtn} onclick={() => openMenu('points')} aria-label={t('room.pointsCount', { n: room.rounds.length })}><Icon name="cards" /></button>{/if}
     <button type="button" class="ghost icon" aria-label={t('room.menu')} bind:this={menuBtn} onclick={() => openMenu('menu')}><Icon name="menu" /></button>
   </header>
 
@@ -210,19 +210,18 @@
   .gname .short { display: none; }
   @container stage (width < 700px) { .gname .full { display: none; } .gname .short { display: inline; } }
   .gname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .code { flex: none; }
+  .code { flex: none; padding: 0 4px; border: 1px solid var(--line); border-radius: 5px; font-family: monospace; letter-spacing: .04em; }
   .title strong { font-family: var(--font-display); font-variation-settings: 'SOFT' 100; font-weight: 800; font-size: var(--step-1); color: var(--accent); text-shadow: var(--sign-shadow); }
-  .title small { font-size: var(--step--2); font-weight: 500; }
+  .title small { font-size: var(--step--2); font-weight: 500; color: var(--cream-dim); }
   /* the banner is one line: text ellipsizes before anything overlaps, and the header never grows past its 44 px */
   .banner :global(.status) { flex: 0 1 auto; min-width: 0; max-height: 44px; overflow: hidden; }
   .banner :global(.status .msg) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .banner { container-type: inline-size; flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .banner { container-type: inline-size; flex: 1 0 auto; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
   /* a narrow banner gives up the "?" first: the rules are also in the menu */
   @container (width < 250px) { .banner :global(.help) { display: none; } }
   .status { flex: none; font-size: .75rem; color: #ffb79e; white-space: nowrap; }
   .status::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--coral, #e4572e); margin-right: 4px; vertical-align: middle; }
-  .pts { min-height: 44px; padding: 0 12px; border-radius: 12px; color: var(--accent); white-space: nowrap; }
-  .icon { min-height: 44px; min-width: 44px; padding: 0; border-radius: 12px; display: inline-grid; place-items: center; color: var(--accent); }
+  .icon { flex: none; width: 44px; height: 44px; min-height: 44px; min-width: 44px; padding: 0; border-radius: 12px; display: inline-grid; place-items: center; color: var(--accent); }
   /* a pop-over under the header, so opening it never pushes the game down */
   .react { position: absolute; z-index: 8; top: calc(var(--safe-top) + 46px); left: 10px; right: 10px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg, #0b2f25); box-shadow: 0 8px 20px rgba(0,0,0,.45); }
   .notice { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cream); }
@@ -254,6 +253,9 @@
   :global(.stage[data-large]) .play { overflow: visible; flex: none; min-height: 0; justify-content: flex-start; }
   :global(.stage[data-large]) .sheet-head { flex: none; gap: 8px; }
   @container (width < 280px) { .banner :global(.phase-hint) { display: none; } }
+  .banner :global(.status), .banner :global(.status.mine), .banner :global(.status.yourturn) { border: 0; background: transparent; padding: 0; }
   /* wide stages give the title room for the full game name (after the base rule, or it never wins) */
+  /* the banner is size-contained, so it never asks for room: on the narrowest stages the title gives up width so the header buttons do not spill over it */
+  @container stage (width < 620px) { .title { flex-basis: 102px; } }
   @container stage (width >= 700px) { .title { flex: 0 1 300px; } }
 </style>

@@ -125,6 +125,10 @@ export interface PkSeatView {
   folded: boolean;
   allIn: boolean;
   dealer: boolean;
+  /** Present after the hand: null keeps a folded hand private. */
+  shown?: Card[] | null;
+  winner?: boolean;
+  handName?: number | null;
 }
 
 export interface PkView {
@@ -143,15 +147,6 @@ export interface PkView {
   raise: { min: number; max: number } | null;
   blinds: { sb: number; bb: number };
   done: boolean;
-  /**
-   * At the end, the cards that were turned up, in seat order. At a showdown only the winners and the last player to
-   * bet or raise show; everyone else mucks (see `mucked`) and folded hands stay hidden. If everyone else folded, the
-   * remaining player shows. `cat` is the best hand with the board (null when fewer than three board cards were
-   * dealt); `showed` marks the players who went to the showdown.
-   */
-  reveal?: { id: string; hole: Card[]; cat: number | null; showed: boolean }[];
-  /** Players who reached a showdown but did not have to show (they lost and were not the last to bet or raise). */
-  mucked?: string[];
   /** At a showdown: the cards (hole and board) that make the winners' best hands, so the screen can outline them. */
   best?: Card[];
   wins?: PkWin[];
@@ -399,7 +394,7 @@ function viewFor(s: PkState, pid: string | null): PkView {
   const view: PkView = {
     you: pid,
     players: s.players,
-    hole: me && mine ? [...mine.hole] : [],
+    hole: me && mine && !(over && mine.folded) ? [...mine.hole] : [],
     board: s.board,
     street: s.street,
     pot: potOf(s),
@@ -411,23 +406,27 @@ function viewFor(s: PkState, pid: string | null): PkView {
     done: over,
   };
   if (over) {
-    // Once the hand is over the winner turns their cards up, even if everyone folded to them. Folded and mucked hands
-    // are never shown.
-    // At a showdown only the winners and the last to bet or raise show; saved hands from before this rule show everyone.
-    const turnedUp = s.shown ?? live(s);
-    view.reveal = s.players
-      .filter((id) => !(s.seats[id] as PkSeat).folded && turnedUp.includes(id))
-      .map((id) => {
-        const seat = s.seats[id] as PkSeat;
-        const shown = s.showdown.find((x) => x.id === id);
-        const cat = shown ? shown.cat : s.board.length >= 3 ? bestOf([...seat.hole, ...s.board]).cat : null;
-        return { id, hole: [...seat.hole], cat, showed: shown !== undefined };
-      });
+    const showdown = (s.showdown ?? []).length > 1 && s.board.length === 5;
+    // Older saves may not have potWinners; recover contested pot winners from the stored bets and cards.
+    const winners = showdown ? (s.potWinners ?? (() => {
+      const folded = new Set(s.players.filter((id) => (s.seats[id] as PkSeat).folded));
+      const totals = Object.fromEntries(s.players.map((id) => [id, (s.seats[id] as PkSeat).total]));
+      return [...new Set(buildPots(totals, folded).filter((pot) => pot.eligible.length > 1).flatMap((pot) => {
+        const keys = pot.eligible.map((id) => bestOf([...(s.seats[id] as PkSeat).hole, ...s.board]).key);
+        const best = Math.max(...keys);
+        return pot.eligible.filter((_, i) => keys[i] === best);
+      }))];
+    })()) : live(s);
+    for (const id of s.players) {
+      const player = s.seats[id] as PkSeat;
+      const winner = winners.includes(id);
+      view.seat[id] = { ...view.seat[id]!, shown: player.folded ? null : [...player.hole], winner,
+        handName: winner && showdown ? bestOf([...player.hole, ...s.board]).cat : null };
+    }
     view.wins = s.wins;
-    view.mucked = s.players.filter((id) => !(s.seats[id] as PkSeat).folded && !turnedUp.includes(id));
-    if (s.showdown.length > 1 && s.board.length === 5) {
-      const winners = (s.potWinners ?? s.wins.map((w) => w.id)).filter((id) => turnedUp.includes(id));
-      view.best = [...new Set(winners.flatMap((id) => bestFive([...(s.seats[id] as PkSeat).hole, ...s.board])))];
+    if (showdown) {
+      view.best = [...new Set(winners.filter((id) => s.seats[id] && !s.seats[id]!.folded)
+        .flatMap((id) => bestFive([...(s.seats[id] as PkSeat).hole, ...s.board])))];
     }
   }
   return view;

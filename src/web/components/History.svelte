@@ -86,7 +86,7 @@
               <ul>
                 {#each room.players as p (p.id)}
                   {@const v = r.delta[p.id] ?? 0}
-                  <li><span class="grow">{displayName(p.name)}</span><span class="num" class:pos={v > 0} class:neg={v < 0}>{fmt(v)}</span></li>
+                  <li><span class="grow">{displayName(p.name)}</span><span class="num score" class:pos={v > 0} class:neg={v < 0} aria-label={fmt(v)}>{plain(Math.abs(v))}</span></li>
                 {/each}
               </ul>
               {/if}
@@ -136,6 +136,9 @@
 {/if}
 
 <style>
+  .score.pos::before, .score.neg::before { content: ""; display: inline-block; margin-right: 3px; border-inline: 4px solid transparent; vertical-align: middle; }
+  .score.pos::before { border-bottom: 6px solid var(--pos); }
+  .score.neg::before { border-top: 6px solid var(--neg); }
   .head { align-items: center; }
   ol { list-style: none; margin: 0; padding: 0; }
   ol > li { border-bottom: 1px solid color-mix(in srgb, var(--line) 40%, transparent); }

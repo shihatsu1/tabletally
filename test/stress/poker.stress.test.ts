@@ -244,21 +244,13 @@ describe('Poker stress', () => {
             f.check(end[id] === want, () => `${ctx}: payout for ${id} is ${end[id]}, oracle says ${want} (totals ${JSON.stringify(totals)}, folded ${[...folded]}, board ${s!.board})`);
           }
           if (s.showdown.length > 1) showdowns++;
-          // Showdown: the winners and the last to bet or raise show, the other contenders muck, folded hands never show.
-          // Uncontested: the one player left is shown.
+          // Every contender shows; folded cards never enter the public result.
           const v = E.viewFor(s, null);
-          const shown = (v.reveal ?? []).map((x) => x.id).sort();
-          const mucked = (v.mucked ?? []).slice().sort();
-          const alive = ids.filter((id) => !folded.has(id)).sort();
-          f.check(same([...shown, ...mucked].sort(), alive), () => `${ctx}: shown and mucked are not exactly the players who did not fold`);
-          f.check(shown.every((id) => !mucked.includes(id)), () => `${ctx}: a player is both shown and mucked`);
-          if (s.showdown.length > 1) {
-            f.check(s.wins.filter((w) => s!.showdown.some((y) => y.id === w.id)).every((w) => shown.includes(w.id)), () => `${ctx}: a winner is missing from the reveal`);
-            f.check(!s.aggressor || !alive.includes(s.aggressor) || shown.includes(s.aggressor), () => `${ctx}: the last bettor or raiser is missing from the reveal`);
-          } else {
-            f.check(same(shown, alive) && mucked.length === 0, () => `${ctx}: an uncontested winner must be shown and nobody mucks`);
+          for (const id of ids) {
+            const result = v.seat[id]!;
+            f.check(folded.has(id) ? result.shown === null : same(result.shown ?? [], holeAtStart[id]!), () => `${ctx}: incorrect shown cards for ${id}`);
+            f.check(result.winner === (s!.showdown.length > 1 ? (s!.potWinners ?? s!.wins.map((w) => w.id)) : ids.filter((p) => !folded.has(p))).includes(id), () => `${ctx}: incorrect winner flag for ${id}`);
           }
-          f.check((v.reveal ?? []).every((x) => x.showed === s!.showdown.some((y) => y.id === x.id)), () => `${ctx}: showed flag is wrong`);
           // the ledger accepts it
           const input = E.result(s);
           const problems = poker.validate(setup, ids, input as never);

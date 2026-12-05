@@ -69,6 +69,22 @@
     --safe-top: env(safe-area-inset-right); --safe-right: env(safe-area-inset-bottom); --safe-bottom: env(safe-area-inset-left); --safe-left: env(safe-area-inset-top); }
 
 
+  /* Home is a table in either system colour scheme. Keep its overlays in the stage. */
+  .stage:has(:global(.home)) {
+    --bg: var(--felt-800); --bg-raised: var(--felt-700); --bg-deep: var(--felt-900);
+    --text: var(--cream); --text-dim: var(--cream-dim); --line: var(--brass);
+    --accent: var(--brass-soft); --sign-shadow: 2px 2px 0 var(--felt-950);
+    color-scheme: dark; color: var(--cream);
+    border: 8px solid var(--brass-deep); border-radius: 22px / 20px;
+    background: radial-gradient(ellipse at 50% 25%, color-mix(in srgb, var(--felt-600) 93%, transparent), color-mix(in srgb, var(--felt-800) 95%, transparent)), url('/art/felt.webp') center / 256px repeat;
+    box-shadow: inset 0 0 0 2px var(--brass-soft);
+  }
+  .stage:has(:global(.home)) .tog { border: 1px solid var(--brass); border-radius: 24px; background: var(--felt-900); color: var(--cream); }
+  .stage:has(:global(.home)) footer { color: var(--cream-dim); }
+  /* the stage is its own query container, so it cannot be sized by a container query: a phone is a short or a narrow viewport (the stage is turned when upright) */
+  @media (max-height: 520px), (max-width: 520px) { .stage:has(:global(.home)) { border-width: 4px; } }
+  /* a tablet is much taller than the lobby: centre it on the table instead of leaving the lower half empty */
+  @media (min-height: 700px) and (min-width: 700px) { .stage:has(:global(.home)) { display: flex; flex-direction: column; justify-content: center; } }
   main { max-width: 1180px; margin: 0 auto; padding: 10px 0 40px; }
   nav { margin-top: 6px; }
   nav a { font-family: var(--font-display); font-variation-settings: 'SOFT' 100; color: var(--accent); text-decoration: none; font-weight: 800; font-size: var(--step-1); text-shadow: var(--sign-shadow); }

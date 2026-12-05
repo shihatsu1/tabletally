@@ -34,6 +34,15 @@ describe('visible action movements', () => {
     expect(out).toContainEqual({ from: 'pot', to: 'seat:a', coin: 10 });
     expect(out).toContainEqual({ from: 'pot', to: 'seat:b', coin: 10 });
   });
+  it('turns up each shown poker hand in its own seat and never a folded one', () => {
+    const before = { you: 'a', players: ['a', 'b', 'c'], board: [1, 2, 3, 4, 5], seat: { a: {}, b: {}, c: {} }, pot: 20, done: false };
+    const after = { ...before, done: true, wins: [], seat: { a: { shown: [10, 11] }, b: { shown: [20, 21] }, c: { shown: null } } };
+    const out = movements('poker', before, after).filter(x => x.to.startsWith('reveal:'));
+    expect(out).toEqual([
+      { from: 'seat:a', to: 'reveal:a', card: 10 }, { from: 'seat:a', to: 'reveal:a', card: 11 },
+      { from: 'seat:b', to: 'reveal:b', card: 20 }, { from: 'seat:b', to: 'reveal:b', card: 21 },
+    ]);
+  });
   it('sends a cleared Pusoy Dos trick to the player who led it', () => {
     const before = { you: 'a', players: ['a', 'b', 'c'], lead: { by: 'b', cards: [5, 6] }, passed: ['a', 'c'], done: false };
     const after = { ...before, lead: null, passed: [] };

@@ -122,7 +122,7 @@ try {
         return !hit || !el.contains(hit);
       }).map(el => el.getAttribute('aria-label') || el.textContent.trim()));
       check(`${tag}: enabled controls can be tapped`, covered.length === 0, covered.join(', '));
-      check(`${tag}: real card faces are drawn`, (await page.locator('.art').count()) >= 2);
+      check(`${tag}: card faces are drawn`, (await page.locator('.card svg').count()) >= 2);
       if (size.width > size.height && (gameId === 'tong-its' || size.height >= 700)) {
         const heights = await page.locator('.hand .card, .holefan .card').evaluateAll(els => els.map(el => el.getBoundingClientRect().height));
         const minimum = size.height * (size.height >= 700 ? .22 : size.height <= 340 ? .27 : .30);

@@ -53,7 +53,7 @@ export function movements(game: string, before: View, after: View): Movement[] {
       if (paid > 0) out.push({ from: `seat:${id}`, to: 'pot', coin: paid });
       if (!old.folded && next.folded) out.push({ from: seat(id, you), to: 'stock', card: null });
     }
-    if (!before.done && after.done) for (const reveal of after.reveal ?? []) for (const card of reveal.hole ?? []) out.push({ from: `seat:${reveal.id}`, to: 'reveal', card });
+    if (!before.done && after.done) for (const id of players) for (const card of (after.seat[id]?.shown ?? []) as number[]) out.push({ from: `seat:${id}`, to: `reveal:${id}`, card });
     if (!before.done && after.done) for (const win of after.wins ?? []) if (win.amount > 0) out.push({ from: 'pot', to: `seat:${win.id}`, coin: win.amount });
   } else if (game === 'pusoy') {
     for (const id of players) if (before.waiting.includes(id) && !after.waiting.includes(id)) out.push({ from: seat(id, you), to: `seat:${id}`, card: null });

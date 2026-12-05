@@ -1,5 +1,6 @@
 export type CardRole = 'hand' | 'table' | 'result';
-export const CARD_RATIO = 1.4536;
+import { CARD_RATIO } from './card-art';
+export { CARD_RATIO } from './card-art';
 
 /**
  * Card width as a fraction of the stage height, measured from four commercial card apps (2026-12-03): a hand card is about
@@ -25,6 +26,6 @@ export function cardMinimum(stageHeight: number, role: CardRole, basis = stageHe
 export function cardRow(availableWidth: number, availableHeight: number, count: number, maxWidth: number, stageHeight: number, role: CardRole, interactive = false, basis = stageHeight): { width: number; step: number } {
   const minimum = cardMinimum(stageHeight, role, basis);
   const strip = interactive ? 24 : minimum * .24;
-  const width = Math.max(minimum, Math.min(maxWidth, (availableHeight - 4) / (CARD_RATIO + (interactive ? .2 : 0)), availableWidth - Math.max(0, count - 1) * strip));
+  const width = Math.max(minimum, Math.min(maxWidth, (availableHeight - 4) / (CARD_RATIO * (interactive ? 1.1376 : 1)), availableWidth - Math.max(0, count - 1) * strip));
   return { width, step: count > 1 ? Math.max(strip, Math.min(width * .7, (availableWidth - width) / (count - 1))) : 0 };
 }

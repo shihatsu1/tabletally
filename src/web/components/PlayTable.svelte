@@ -96,10 +96,6 @@
 </div>
 
 {#snippet afterRow()}
-  <!-- Pusoy: the reveal shows each total once the rows are compared, so the chip would give the result away early -->
-  {#if callouts.result && room.gameId !== 'pusoy'}
-    <span class="result-total" class:loss={callouts.result.amount < 0} aria-live="polite">{callouts.result.amount > 0 ? '+' : ''}{callouts.result.amount} {callouts.result.unit}</span>
-  {/if}
   {#if session.you?.playerId && phrasesReady}
     <div class="phrases" role="group" aria-label={t('callout.phrases')}>
       {#each PHRASES[winner === session.you.playerId ? 'win' : 'loss'] as phrase (phrase)}
@@ -154,10 +150,6 @@
 <style>
   .predeal { margin: 0; height: 100%; display: grid; place-items: center; padding: 0 12px; text-align: center; color: var(--cream, #f3e9d2); font: 600 var(--step-0)/1.3 var(--font-ui); text-wrap: balance; }
   .summary :global(.finished .centre), .summary :global(.pk .felt), .summary :global(.ps .reveal), .summary :global(.pd .reveal) { visibility: hidden; }
-  .result-total { flex: none; text-align: center; font: 900 clamp(18px, 3cqh, 28px) var(--font-display); line-height: 1.1; padding: 4px 10px; color: #ffe0a2; background: #082a22; border-radius: 8px; animation: total-rise .4s ease-out; }
-  .result-total.loss { color: #d8d9e2; }
-  @keyframes total-rise { from { transform: translateY(8px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .result-total { animation: none; } }
   .phrases { flex: 1 1 auto; display: flex; justify-content: center; gap: 4px; min-width: 0; }
   .phrasebtn { display: none; min-width: 44px; min-height: 44px; padding: 0; border-radius: 999px; font-size: 1.2rem; }
   .phrasesheet { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -169,9 +161,9 @@
   .lastview { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; gap: 6px; background: var(--bg, #0b2f25); border-radius: 12px; }
   .lasthead { display: flex; justify-content: space-between; align-items: center; }
   /* hand-over actions in the header centre */
-  .ho { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
-  .optbtn { min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; }
-  .dealbtn { min-height: 44px; padding: 0 16px; border-radius: 22px; white-space: nowrap; font-weight: 800; }
+  .ho { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+  .optbtn { flex: none; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; }
+  .dealbtn { flex: none; min-height: 44px; padding: 0 16px; border-radius: 22px; white-space: nowrap; font-weight: 800; }
   .dealbtn .short { display: none; }
   @container stage (width < 700px) { .dealbtn .long { display: none; } .dealbtn .short { display: inline; } .optword { display: none; } }
   .wait { font-size: var(--step--1); line-height: 1.2; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }

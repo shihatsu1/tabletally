@@ -112,8 +112,7 @@ button.primary, a.btn.primary { background: var(--brass-soft); box-shadow: inset
 button.go { background: var(--go-bg); color: var(--go-fg); border-color: var(--go-line); font-weight: 680; }
 button.stop { background: var(--stop-bg); color: var(--stop-fg); border-color: var(--stop-line); font-weight: 680; }
 button.go:hover, button.stop:hover { border-color: var(--text); }
-button.go:disabled, button.stop:disabled { opacity: .7; filter: saturate(.8); }
-button:disabled { opacity: .5; cursor: not-allowed; }
+button:disabled, button.go:disabled, button.stop:disabled { opacity: 1; filter: none; background: var(--felt-900); color: var(--cream-dim); border: 1px solid color-mix(in srgb, var(--cream) 35%, transparent); box-shadow: none; cursor: not-allowed; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 3px solid var(--brass-soft); outline-offset: 2px; }
 input, select {
   width: 100%;

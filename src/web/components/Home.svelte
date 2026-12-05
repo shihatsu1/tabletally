@@ -88,7 +88,7 @@
   <h2>{t('home.create')}</h2>
 
   <fieldset class="games"><legend class="sr-only">{t('home.game')}</legend>
-    {#each gameList as g (g.id)}<button type="button" class="game-choice" aria-pressed={gameId === g.id} aria-label={t(`game.${g.id}`)} onclick={() => (gameId = g.id)}><img src={`/brand/${g.id}.webp`} alt="" /><span>{t(`game.${g.id}.short`)}</span></button>{/each}
+    {#each gameList as g (g.id)}<button type="button" class="game-choice" aria-pressed={gameId === g.id} aria-label={t(`game.${g.id}`)} onclick={() => (gameId = g.id)}><img src={`/art/emblem-${g.id}.webp`} alt="" /><span>{t(`game.${g.id}.short`)}</span></button>{/each}
   </fieldset>
 
   <div class="seat-options" class:expanded={counts.length > 3 || playerCount > 4}>
@@ -119,6 +119,15 @@
 
 <style>
   .home { min-width: 0; display: grid; gap: 0 14px; }
+  .home > .card, .join-pane > .card { background: var(--felt-800); border: 2px solid var(--brass); color: var(--cream); }
+  .home label, .home .lbl, .home .dim { color: var(--cream-dim); }
+  .home h2 { color: var(--brass-soft); }
+  .home input { background: var(--felt-900); color: var(--cream); border-color: var(--brass); }
+  .home input::placeholder { color: var(--cream-dim); opacity: 1; }
+  .home button.ghost { background: var(--felt-900); color: var(--cream); border-color: var(--brass); }
+  .home button.ghost[aria-pressed='true'] { background: var(--brass); color: var(--felt-950); }
+  /* disabled = quiet, solid, still readable; dashes are reserved for empty slots */
+  .home button:disabled { opacity: 1; border-style: solid; border-color: color-mix(in srgb, var(--cream-dim) 40%, transparent); color: var(--cream-dim); }
   .home > .card, .join-pane > .card { margin: 10px 0; }
   .join-pane { min-width: 0; }
   .hero { margin: 20px 0; }
@@ -128,17 +137,19 @@
   .code { text-transform: uppercase; letter-spacing: .28em; font-family: var(--font-display); font-weight: 700; font-variant-numeric: lining-nums; font-size: var(--step-1); min-width: 0; }
   .code::placeholder { letter-spacing: normal; font-size: var(--step-0); font-weight: 420; font-family: var(--font-ui); text-transform: none; }
   .games { border: 0; padding: 0; margin: 4px 0 8px; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .game-choice { padding: 0; overflow: hidden; text-align: center; background: var(--bg-deep); border: 2px solid var(--line); min-width: 44px; min-height: 44px; }
-  .game-choice[aria-pressed='true'] { border-color: var(--brass-soft); box-shadow: 0 0 0 2px var(--brass); }
-  .game-choice img { display: block; width: 100%; aspect-ratio: 1.7; object-fit: cover; }
-  .game-choice span { display: block; padding: 6px 2px; min-height: 32px; font-family: var(--font-display); font-size: var(--step--1); line-height: 1.15; }
+  .game-choice { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: start; gap: 2px; padding: 2px; min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--cream); }
+  .game-choice img { display: block; width: clamp(56px, 10cqh, 96px); max-width: 100%; aspect-ratio: 1; object-fit: contain; border: 2px solid transparent; border-radius: 50%; opacity: .85; }
+  .game-choice[aria-pressed='true'] img { border-color: var(--brass-soft); box-shadow: 0 0 0 2px var(--brass), 0 0 12px var(--brass); opacity: 1; }
+  .game-choice[aria-pressed='true']::after { content: '✓'; position: absolute; top: 0; right: max(0px, calc(50% - 48px)); display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--brass-soft); color: var(--felt-950); font-size: 13px; font-weight: 800; }
+  .game-choice span { display: block; font-family: var(--font-display); font-size: var(--step--1); line-height: 1.15; }
   .seat-options { display: flex; flex-wrap: wrap; gap: 4px 12px; }
   .seat-options .line { display: grid; gap: 4px; align-content: start; }
   .seat-options .lbl { flex-basis: auto; }
   .line { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
   .lbl { flex: 0 0 5.2em; font-size: var(--step--1); color: var(--text-dim); line-height: 1.2; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .chips button { min-width: 48px; padding: .5em .7em; }
+  .chips button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 3px; border: 3px solid var(--brass); border-radius: 50%; box-shadow: inset 0 0 0 3px var(--felt-900), inset 0 0 0 5px color-mix(in srgb, var(--brass) 55%, transparent); }
+  .chips button.solo { width: auto; min-width: 44px; border-radius: 24px; }
   .chips .solo { font-size: var(--step--1); }
   .name-field { margin: 0; min-width: 0; }
   .name-field input { display: block; }
@@ -148,6 +159,10 @@
   .go-btn { white-space: nowrap; }
   .warn { margin: 10px 0 0; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--neg); font-size: .85rem; }
 
+  /* Decoration uses its own space below the join card. */
+  @container stage (width >= 700px) and (height >= 360px) {
+    .join-pane::after { content: ''; display: block; width: 64px; height: 56px; margin-left: 12px; background: url('/art/stock-pile.webp') center / contain no-repeat; pointer-events: none; }
+  }
   /* Landscape (every phone held sideways, tablets): Join on the left, Start on the right. */
   @container stage (aspect-ratio > 1) {
     .home { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); align-items: start; }
@@ -172,7 +187,7 @@
     .seat-options.expanded .chips { flex-wrap: wrap; min-width: 0; }
     .seat-options.expanded .line { align-items: flex-start; }
     .lbl { flex-basis: 68px; font-size: var(--step--2); }
-    .chips { gap: 2px; flex-wrap: nowrap; }
+    .chips { gap: 2px; flex-wrap: wrap; }
     .chips button { min-width: 44px; min-height: 44px; padding: 4px; }
     .finish { gap: 6px; }
     .finish button { min-height: 44px; padding: 6px 8px; font-size: var(--step--1); }
@@ -180,13 +195,15 @@
     .finish { margin-top: 2px; align-items: end; }
     .join label { margin: 0 0 2px; }
     .games { margin: 0 0 2px; }
-    .game-choice img { max-height: 40px; }
-    .game-choice span { padding: 3px 2px; min-height: 26px; font-size: var(--step--2); }
+    .game-choice img { width: 56px; }
+    .game-choice span { font-size: var(--step--2); }
     .scan { margin-top: 6px; }
     .warn { margin-top: 6px; padding: 6px 10px; font-size: .75rem; }
   }
   @container stage (aspect-ratio > 1) and (height <= 340px) {
     .tag { display: none; }
+    .games { gap: 2px; }
+    .line { margin: 0; }
     .home > .card, .join-pane > .card { padding: 6px 8px; }
     .name-field { display: flex; align-items: center; gap: 4px; }
     .name-field input { flex: 1; width: 0; }

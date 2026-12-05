@@ -34,7 +34,7 @@
   .turn-ring.big { inset: 0; }
   /* inside an avatar circle: the ring sits on the avatar's border and the seconds replace the initial */
   .turn-ring.inside { inset: 0; }
-  .inside .secs { background: none; min-width: 0; padding: 0; font-size: .95rem; line-height: 1; color: var(--cream, #f3e9d2); }
+  .inside .secs { background: rgba(6, 36, 28, .94); min-width: 22px; padding: 2px; font-size: .95rem; line-height: 1; color: var(--cream, #f3e9d2); }
   .inside svg { stroke-width: 5; }
   .inside .track { opacity: .35; }
   .secs { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 22px; padding: 0 3px; border-radius: 999px; background: var(--felt-950); color: var(--cream); text-align: center; font: 800 .8rem/1.35 var(--font-ui); font-variant-numeric: tabular-nums; }

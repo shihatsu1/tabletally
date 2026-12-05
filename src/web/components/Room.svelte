@@ -49,13 +49,13 @@
       if (r.gameId === 'pusoy') setTimeout(() => celebrateRound(won), 4600);
       else celebrateRound(won);
       const nameOf = (id: string) => displayName(r.players.find((p) => p.id === id)?.name ?? id);
-      if (last) showResult({ handNo: session.play?.handNo ?? n, winner, mine: winner !== null && winner === session.you?.playerId, amount: last.delta[session.you?.playerId ?? ''] ?? 0, unit: r.unit, details: r.gameId === 'pusoy' });
+      if (last) showResult({ handNo: session.play?.handNo ?? n, winner, mine: winner !== null && winner === session.you?.playerId, amount: last.delta[session.you?.playerId ?? ''] ?? 0, unit: r.unit, details: r.gameId === 'pusoy' || r.gameId === 'poker' });
       if (last) {
         const items = gameUis[r.gameId]?.banners(last, r.setup, nameOf, t) ?? [];
         callouts.special = items.slice(1).map(item => item.text).join(' · ') || null;
         if (r.gameId === 'poker') {
-          const v = session.play?.view as { reveal?: { cat: number | null }[] } | undefined;
-          if (v?.reveal?.some(entry => entry.cat !== null)) callouts.special = t('callout.showdown');
+          const v = session.play?.view as { seat?: Record<string, { handName?: number | null }> } | undefined;
+          if (Object.values(v?.seat ?? {}).some(entry => entry.handName != null)) callouts.special = t('callout.showdown');
         }
         if (r.gameId === 'pusoy') {
           const v = session.play?.view as { reveal?: Record<string, { natural: string | null }> } | undefined;

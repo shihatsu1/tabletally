@@ -19,7 +19,7 @@ Every third-party asset, font or runtime library the app uses, with its source a
 
 ## Playing cards
 
-`public/cards/deck.webp` is one sprite of the 52 card faces from **Vector Playing Cards** by Byron Knoll, as collected at <https://github.com/notpeter/Vector-Playing-Cards>. The project states: "These images, scripts and their output … are released into the public domain, or optionally licensed under the WTFPL in jurisdictions where the public domain is not a recognized legal concept." The original artwork was released into the public domain on Google Code (vector-playing-cards). The SVGs were rendered at 280 x 407 px per card and packed into a 13 x 4 WebP sprite (rows spades, hearts, diamonds, clubs; columns A to K). Card backs are drawn in CSS.
+Playing cards: drawn in-house as SVG in src/web/lib/card-art.ts; no third-party artwork.
 
 ## Sounds
 
@@ -32,6 +32,10 @@ Generated with Codex imagegen for this project; the prompts are saved in `assets
 - `assets/generated/brand/app-icon-1024.png`: the app icon. Web copies (`public/icons/`, including a maskable version and a 32 px favicon) are resized from it.
 - `public/brand/logo-lockup.webp`: the logo lockup (concept 1), resized for the home page.
 - `public/brand/og.jpg`: the share preview, made from the logo with Georgia text (rendered into the image; Georgia is not shipped).
+- `public/art/avatar-1.webp` through `avatar-8.webp`: seat portraits; prompts in `assets/generated/ui/`.
+- `public/art/emblem-pusoy-dos.webp`, `emblem-pusoy.webp`, `emblem-tong-its.webp`, `emblem-poker.webp`: game emblems used on Home; prompts in `assets/generated/ui/`.
+- `public/art/pot.webp`, `coin.webp`, `chips-1.webp`, `chips-2.webp`, `chips-3.webp`, `coins-heap.webp`, `cards-left.webp`, `dealer.webp`, `crown.webp`, `trophy.webp`, `stock-pile.webp`, `card-back.webp`: generated with Codex imagegen on 2026-12-06 from `assets/generated/ui/money.prompt.txt` and `cards.prompt.txt`, cut out by `assets/generated/ui/make_sprites.py`; own work, no third-party licence. `stock-pile.webp` also decorates Home; `card-back.webp` is available for future use.
+- `public/art/felt.webp`: felt texture; prompt in `assets/generated/ui/`.
 - Concept art from the design phase stays out of the repository (it is listed in `.gitignore`); only its prompts are kept.
 
 ## Build and test tooling (not shipped)

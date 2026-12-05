@@ -18,8 +18,8 @@ describe('readable card sizing', () => {
   it('keeps tablet hands large and empty/single rows finite', () => {
     expect(cardRow(900, 220, 13, 200, 820, 'hand').width).toBeGreaterThanOrEqual(123);
   });
-  it('sizes a hand card to about 0.22 of the stage height tall on every screen', () => {
-    for (const h of [320, 375, 430, 820]) expect((cardMinimum(h, 'hand') * CARD_RATIO) / h).toBeGreaterThanOrEqual(0.21);
+  it('sizes a hand card according to the stage share and card ratio on every screen', () => {
+    for (const h of [320, 375, 430, 820]) expect((cardMinimum(h, 'hand') * CARD_RATIO) / h).toBeGreaterThanOrEqual(0.151 * CARD_RATIO);
     expect(cardRow(900, 220, 0, 200, 820, 'hand').step).toBe(0);
     expect(cardRow(900, 220, 1, 200, 820, 'hand').step).toBe(0);
   });

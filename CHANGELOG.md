@@ -1,4 +1,33 @@
+## Poker result on short screens
+
+- On stages 360 px tall or less, each Poker result tile puts name, cards and score in one band, the pot sits beside the board, and the winner tag shows the hand name only; the header title yields width below 620 px so the buttons no longer cover it. Delete the four unused game thumbnails in `public/brand/`.
+
+## Home as the felt table
+
+- Restyle the lobby as a brass-rimmed felt table with game emblems and poker-chip controls.
+
+## Illustrated pot, coins, chips, cards-left, dealer, crown, trophy
+
+- Use generated illustrations for game pots, chips, seat indicators and moving coins.
+
+## Seat avatars, felt art, result pills, Pusoy strip
+
+- Add stable seat portraits and subtle felt artwork; keep Poker result deltas clear of cards and improve Pusoy reveal labels and controls.
+
+## Result moment, disabled style, header, score triangles
+
+- Clarify the in-game header and result scores, and use solid low-emphasis disabled controls.
+
 # Changes
+
+## 3D table (2026-12-06)
+
+- Give the felt a gently tapered brass rim, deeper front edge and soft ground shadow while keeping game content flat.
+- Soften the taper and round the corners; keep Pusoy, expanded and large-text tables rectangular for their denser layouts.
+
+## In-house SVG deck (2026-12-05)
+
+- Replace the raster sprite with an in-house SVG deck for faces and backs, including animated cards. The old deck and its public-domain credit are retired.
 
 - New Pusoy tables default to royalties paid only by opponents beaten in that row; existing table settings are preserved.
 

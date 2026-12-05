@@ -44,7 +44,7 @@
         later(() => { medal = null; lastCard = null; medalCards = []; }, 2600);
       }
     } else if (room.gameId === 'poker') {
-      if (!before.done && after.done && after.reveal?.some((r: Record<string, any>) => r.cat !== null)) pushBanners([{ text: t('callout.showdown'), tone: 'info' }]);
+      if (!before.done && after.done && Object.values(after.seat ?? {}).some((s: any) => s.handName != null)) pushBanners([{ text: t('callout.showdown'), tone: 'info' }]);
       else if (after.players.some((id: string) => !before.seat[id]?.allIn && after.seat[id]?.allIn)) pushBanners([{ text: t('callout.allin'), tone: 'bad' }]);
     } else if (room.gameId === 'pusoy-dos') {
       for (const id of after.players) if (before.counts[id] !== 1 && after.counts[id] === 1) pushBanners([{ text: `${nameOf(id)} / ${t('callout.lastCard')}`, tone: 'info' }]);

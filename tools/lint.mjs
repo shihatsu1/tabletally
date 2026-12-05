@@ -19,7 +19,7 @@ const problems = [];
 const rules = [
   { test: /eslint-disable/, why: 'no ESLint here: remove the suppression or explain the code in a comment' },
   { test: /console\.log\(/, why: 'use console.warn/error for diagnostics, or remove the log' },
-  { test: /\{@html/, why: 'raw HTML is only allowed for the QR code (Invite.svelte)', allow: /Invite\.svelte$/ },
+  { test: /\{@html/, why: 'raw HTML is only allowed for the QR code and in-house card art', allow: /(?:Invite|PlayingCard)\.svelte$/ },
   { test: /\bstyle="[^"{]*"/, why: 'static inline style: use a class (inline styles are for computed geometry only)', only: /\.svelte$/ },
   { test: /innerHTML/, why: 'never write innerHTML' },
 ];

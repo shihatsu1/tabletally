@@ -1,12 +1,14 @@
+import { CARD_RATIO } from './card-layout';
+
 /** A flat hand keeps its card height when the row gets narrow, overlapping further instead of shrinking. */
 export function flatHand(width: number, height: number, count: number, maxWidth: number): { width: number; step: number } {
-  const cw = Math.max(0, Math.min(maxWidth, width, (height - 4) / 1.6536));
+  const cw = Math.max(0, Math.min(maxWidth, width, (height - 4) / (CARD_RATIO * 1.1376)));
   return { width: cw, step: count > 1 ? Math.min(cw * .62, Math.max(0, (width - cw - 4) / (count - 1))) : 0 };
 }
 
 /** Largest card width whose overlapping melds wrap inside an owner's available felt. */
 export function fitMelds(counts: readonly number[], width: number, height: number): number {
-  for (let cw = Math.min(110, height / 1.4536); cw > 0; cw -= .5) {
+  for (let cw = Math.min(110, height / CARD_RATIO); cw > 0; cw -= .5) {
     let rows = 1, used = 0;
     let fits = true;
     for (const n of counts) {
@@ -15,7 +17,7 @@ export function fitMelds(counts: readonly number[], width: number, height: numbe
       if (used && used + 6 + w > width) { rows++; used = 0; }
       used += (used ? 6 : 0) + w;
     }
-    if (fits && rows * cw * 1.4536 + (rows - 1) * 6 <= height) return cw;
+    if (fits && rows * cw * CARD_RATIO + (rows - 1) * 6 <= height) return cw;
   }
   return 0;
 }

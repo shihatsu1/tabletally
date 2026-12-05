@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CARD_RATIO } from '../../lib/card-layout';
   import { reasoned } from '../../lib/reason';
   import { tick } from 'svelte';
   import Table from '../../components/Table.svelte';
@@ -168,7 +169,7 @@
   <span class="help-slot" class:corner><HowToPlay title={t('pusoy.play.rulesTitle')} items={RULES.map((k) => t(k))} /></span>
 {/snippet}
 <!-- The help button sits in a row of its own controls while your hand is on screen, so it never covers the row labels. -->
-<div class="ps">
+<div class="ps" style="--card-ratio: {CARD_RATIO}">
   <Table {room} finished={revealing} expandedHand={!revealing} after={revealing && active !== null ? legend : undefined}>
     {#snippet plaque()}
       <div class="status">
@@ -220,22 +221,18 @@
       {#if !revealing}
         {#if settled && view.mine}
           {@const mine = view.mine as Arrangement}
-          <div class="hand"><HeldRows maxW={orientation.height >= 700 ? orientation.height * .25 / 1.4536 : undefined} rows={[mine.front, mine.middle, mine.back]} labels={labelsOf(mine)} label={t('play.yourHand')} /></div>
+          <div class="hand"><HeldRows maxW={orientation.height >= 700 ? orientation.height * .25 / CARD_RATIO : undefined} rows={[mine.front, mine.middle, mine.back]} labels={labelsOf(mine)} label={t('play.yourHand')} /></div>
         {:else if !settled && view.you !== null && layout.length === 13}
-          <div class="hand"><HeldRows maxW={orientation.height >= 700 ? orientation.height * .25 / 1.4536 : undefined} rows={[rows.front, rows.middle, rows.back]} labels={labelsOf(rows)} selected={sel} onpick={pick} bad={touched && problem === 'order'} label={t('play.yourHand')} /></div>
+          <div class="hand"><HeldRows maxW={orientation.height >= 700 ? orientation.height * .25 / CARD_RATIO : undefined} rows={[rows.front, rows.middle, rows.back]} labels={labelsOf(rows)} selected={sel} onpick={pick} bad={touched && problem === 'order'} label={t('play.yourHand')} /></div>
         {/if}
-      {/if}
-    {/snippet}
-    {#snippet tools()}
-      {#if !revealing && !settled && view.you !== null && layout.length === 13}
-        <button type="button" class="swap-tool" aria-label={t('pusoy.play.swapRows')} title={t('pusoy.play.swapRows')} onclick={swapRows}>⇅ <span>{t('pusoy.play.swapRows')}</span></button>
       {/if}
     {/snippet}
     {#snippet actions()}
       {#if !revealing && !settled && view.you !== null && layout.length === 13}
-        <div class="acts">
+        <div class="acts" class:has-natural={view.eligible.length > 0}>
           {#each view.eligible as key (key)}<button type="button" class="nat-btn" onclick={() => onmove({ t: 'natural', key })}>{t('pusoy.play.declare', { name: t(`pusoy.n.${key}`), n: view.naturalValues[key] ?? 0 })}</button>{/each}
-          <button type="button" class="primary" {...reasoned(problem === null ? null : t(problem === 'order' ? 'pusoy.play.order' : 'reason.placeCards'))} onclick={confirm}>{t('pusoy.play.confirm')}</button>
+          <button type="button" class="go" {...reasoned(problem === null ? null : t(problem === 'order' ? 'pusoy.play.order' : 'reason.placeCards'))} onclick={confirm}>{t('pusoy.play.confirm')}</button>
+          <button type="button" class="swap-tool" onclick={swapRows}>{t('pusoy.play.swapRows')}</button>
         </div>
       {/if}
     {/snippet}
@@ -244,7 +241,6 @@
 
 <style>
   .swap-tool { min-height: 44px; border-radius: 999px; }
-  @container stage (width < 700px) { .swap-tool { min-width: 44px; padding-inline: 10px; } .swap-tool span { display: none; } }
   .ps { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 1 1 auto; max-height: 100%; }
   .help-slot { flex: none; display: grid; place-items: center; }
   .help-slot.corner { position: absolute; right: 0; top: -4px; z-index: 6; }
@@ -252,8 +248,9 @@
   .status .small { flex: 1; }
   .hand { flex: 1 1 0; padding-right: 2px; }
   .nat-btn { width: 100%; }
-  .acts { flex: 0 1 auto; display: flex; gap: 6px; align-items: center; min-width: 0; }
-  .acts button { flex: 0 1 auto; min-width: 44px; min-height: 44px; padding: 6px 12px; line-height: 1.15; font-size: .8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .acts { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; }
+  .acts.has-natural .nat-btn { flex: 1 0 100%; }
+  .acts button { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 6px 8px; line-height: 1.15; font-size: .8125rem; white-space: normal; overflow-wrap: anywhere; }
   /* wrong row order: one red mark instead of a sentence (the rows are outlined and the full rule is its tooltip and the ? help) */
   .warn { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #9f232b; color: #fff; animation: warn-shake .4s ease-out; }
   @keyframes warn-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
@@ -278,10 +275,10 @@
   @media (prefers-reduced-motion: reduce) { .cell.on, .mk > span[aria-hidden] { animation: none; } }
   .cell { display: flex; flex-direction: column; align-items: stretch; min-height: 0; min-width: 0; position: relative; z-index: var(--k); }
   /* the hand name sits on its own line above the cards and wraps instead of clipping */
-  .mk { flex: none; width: auto; padding-right: 4px; font-size: .72rem; line-height: 1.15; color: var(--text-dim); white-space: normal; overflow-wrap: anywhere; }
+  .mk { flex: none; width: auto; padding-inline: 6px; font-size: .72rem; line-height: 1.15; color: var(--text-dim); white-space: normal; overflow-wrap: anywhere; }
   .mk.w { color: var(--pos); }
   .mk.l { color: var(--neg); }
-  .mk > span[aria-hidden] { font-weight: 800; margin-right: 3px; }
+  .mk > span[aria-hidden] { font-weight: 800; width: 1em; text-align: center; margin-right: 3px; }
   /* the fan fills whatever height is left in the box, so the cards always stay inside it */
   :global(.stage[data-large]) .reveal { overflow: visible; grid-template-rows: auto; }
   :global(.stage[data-large]) .ps { max-height: none; }
@@ -294,7 +291,7 @@
     .reveal.stack .mk { flex: none; width: 5.6rem; }
     .reveal.stack .mini { align-self: stretch; }
   }
-  .mini { flex: none; height: calc(clamp(30px, 8cqh, 56px) * 1.4536 + 2px); min-width: 0; position: relative; }
+  .mini { flex: none; height: calc(clamp(30px, 8cqh, 56px) * var(--card-ratio) + 2px); min-width: 0; position: relative; }
   .mini > :global(.fan) { position: absolute; inset: 0; min-height: 0; }
   .nat { color: var(--brass-soft, var(--brass)); font-size: .85rem; }
   .hand { min-height: 0; height: 100%; }

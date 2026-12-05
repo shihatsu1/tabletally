@@ -26,7 +26,7 @@
   let { cards, selected = [], hinted = [], onpick, maxW = 200, cardRole = 'hand', label, groups = [], dimmed = [], aceTag }: Props = $props();
 
   // Every hand and reveal is a level row. The legacy spread/gaps props are accepted for callers.
-  const LIFT = .2;
+  const LIFT = CARD_RATIO * .1376;
   let W = $state(0);
   let H = $state(0);
   const n = $derived(cards.length);

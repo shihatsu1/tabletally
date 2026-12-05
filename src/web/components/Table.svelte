@@ -67,6 +67,8 @@
     </div>
 
   <div class="felt">
+    <div class="table-art" aria-hidden="true"></div>
+    <img class="emblem" src={`/art/emblem-${room.gameId}.webp`} alt="" aria-hidden="true" />
     <div class="centre">{@render centre?.()}{@render children?.()}{#if expandedHand}{@render hand?.()}{/if}</div>
   </div>
 
@@ -98,6 +100,7 @@
     --share: .22;           /* hand card height as a share of the stage height */
     --bleed: 0;             /* how much of the hand may run off the bottom edge (never more than .22) */
     --rim: 8px;
+    --taper: 3.5%; --far-radius: 16px; --near-radius: 12px;
     --ch: calc(var(--share) * 100cqh);
     --lift: calc(var(--ch) * .1376);
     --hand: calc(var(--ch) * (1 - var(--bleed)) + var(--lift));
@@ -115,6 +118,7 @@
   }
   .table.finished { grid-template-areas: 'opps' 'felt' 'strip'; grid-template-rows: minmax(var(--opp), auto) minmax(0, 1fr) minmax(var(--strip), auto); }
   .table.bare, .table.arrange { grid-template-areas: 'felt' 'strip'; grid-template-rows: minmax(0, 1fr) minmax(var(--strip), auto); }
+  .table[data-game='pusoy'], .table.bare, .table.arrange, :global(.stage[data-large]) .table { --taper: 0%; --far-radius: 22px; --near-radius: 20px; }
 
   /* zone 2: one row of seat tiles, clockwise from the player after me */
   /* above the felt: a tile's rising +/- delta and its reaction bubble hang below the tile and must paint over the felt, not under it */
@@ -125,19 +129,45 @@
   .opps.one .cell { max-width: 220px; }
   .cell :global(.seat) { flex: 1; }
 
-  /* zone 3: the felt; the brass rim is its own border, so nothing can sit across it */
+  /* zone 3: retain the rim's layout space; only the decoration is in perspective. */
   .felt {
     grid-area: felt; position: relative; min-width: 0; min-height: 0; container-type: size;
-    border: var(--rim) solid var(--brass-deep); border-radius: 22px / 20px;
-    box-shadow: inset 0 0 0 2px var(--brass), 0 4px 0 var(--felt-950), 0 7px 8px #0006;
-    background: repeating-linear-gradient(12deg, #f1ead805 0 1px, transparent 1px 4px), radial-gradient(ellipse at 50% 25%, var(--felt-600), var(--felt-800));
+    border: var(--rim) solid transparent;
   }
-  .centre { position: absolute; inset: 0; padding: 3px 8px; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+  .table-art { position: absolute; inset: calc(-1 * var(--rim)); pointer-events: none; background: radial-gradient(ellipse 47% 6% at 50% 96%, #0009, transparent); }
+  .table-art::before, .table-art::after { content: ''; position: absolute; }
+  .table-art::before {
+    inset: 0 0 3px;
+    clip-path: polygon(
+      calc(var(--taper) + var(--far-radius)) 0, calc(100% - var(--taper) - var(--far-radius)) 0,
+      calc(100% - var(--taper) - var(--far-radius) * .29) calc(var(--far-radius) * .29), calc(100% - var(--taper)) var(--far-radius),
+      100% calc(100% - var(--near-radius)), calc(100% - var(--near-radius) * .29) calc(100% - var(--near-radius) * .29), calc(100% - var(--near-radius)) 100%,
+      var(--near-radius) 100%, calc(var(--near-radius) * .29) calc(100% - var(--near-radius) * .29), 0 calc(100% - var(--near-radius)),
+      var(--taper) var(--far-radius), calc(var(--taper) + var(--far-radius) * .29) calc(var(--far-radius) * .29)
+    );
+    background: linear-gradient(to bottom, var(--brass) 0, var(--brass-deep) 80%, var(--brass-soft) 90%, var(--brass-deep) 92%, #59420e 100%);
+  }
+  .table-art::after {
+    inset: var(--rim) var(--rim) calc(var(--rim) * 1.6 + 3px);
+    clip-path: polygon(
+      calc(var(--taper) + var(--far-radius)) 0, calc(100% - var(--taper) - var(--far-radius)) 0,
+      calc(100% - var(--taper) - var(--far-radius) * .29) calc(var(--far-radius) * .29), calc(100% - var(--taper)) var(--far-radius),
+      100% calc(100% - var(--near-radius)), calc(100% - var(--near-radius) * .29) calc(100% - var(--near-radius) * .29), calc(100% - var(--near-radius)) 100%,
+      var(--near-radius) 100%, calc(var(--near-radius) * .29) calc(100% - var(--near-radius) * .29), 0 calc(100% - var(--near-radius)),
+      var(--taper) var(--far-radius), calc(var(--taper) + var(--far-radius) * .29) calc(var(--far-radius) * .29)
+    );
+    background: radial-gradient(ellipse at 50% 25%, #1b6a53ed, #0b3b2ef2), url(/art/felt.webp) center / 256px repeat;
+  }
+  .emblem { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: 26%; width: auto; opacity: .12; filter: grayscale(1) sepia(1); pointer-events: none; }
+  .table[data-game="pusoy"] .emblem { opacity: .03; }
+  .centre { position: absolute; z-index: 1; inset: 0; padding: 3px 8px; min-width: 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 
   /* zone 4: my status | actions | tools */
   .strip { grid-area: strip; display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 0; z-index: 3; }
   .mine { flex: 0 0 clamp(172px, 30cqw, 212px); min-width: 0; display: flex; align-self: stretch; container-type: inline-size; }
   .mine.compact { flex: 0 0 84px; }
+  /* a Poker result tile holds the winner tag, the score and two shown cards: give it the room */
+  .table.finished .mine:has(:global(.pokerResult)) { flex-basis: clamp(212px, 42cqw, 300px); }
   .mine :global(.seat) { flex: 1; }
   .actions { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; align-items: center; }
   .actions :global(.row) { justify-content: center; flex-wrap: nowrap; gap: 6px; margin: 0; }
@@ -146,8 +176,8 @@
   .actions.decision > :global(*) { flex: 1; }
   /* the strip sits on the page, which is cream in light mode: plain buttons carry their own felt fill so their cream text is always readable */
   .strip :global(button:not(.go):not(.stop):not(.primary):not(:disabled)) { background: var(--felt-700); color: var(--cream); border: 1px solid var(--brass); }
-  /* disabled actions are opaque and dashed, never see-through over the felt, and keep readable text (>= 8:1) */
-  .actions :global(button:disabled), .tools :global(button:disabled), .strip :global(button[aria-disabled='true']) { opacity: 1; background: var(--felt-900); color: var(--cream-dim); border: 2px dashed color-mix(in srgb, var(--cream-dim) 55%, transparent); box-shadow: none; cursor: not-allowed; }
+  /* Disabled actions remain opaque and readable over the felt. */
+  .actions :global(button:disabled), .tools :global(button:disabled), .strip :global(button[aria-disabled='true']) { opacity: 1; background: var(--felt-900); color: var(--cream-dim); border: 1px solid color-mix(in srgb, var(--cream) 35%, transparent); box-shadow: none; cursor: not-allowed; }
   .tools { flex: none; display: flex; align-items: center; gap: 6px; }
   .tools:empty { display: none; }
   .after { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px 10px; }
@@ -194,21 +224,21 @@
     :global(.stage:not([data-large])) .table.arrange:not(.finished) .centre { inset: 3% 12% 18%; }
     /* Poker's top seat badge has three lines (name, chips, score): keep the board clear of it on the shortest phones */
     :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .centre { top: max(15%, 62px); }
-    :global(.stage:not([data-large])) .table:not(.finished) .opps:not(.ghost) { position: absolute; inset: 0 0 auto; height: 50px; display: block; }
-    :global(.stage:not([data-large])) .table:not(.finished) .cell { position: absolute; left: calc(7% + var(--seat-x) * .86); top: 12px; transform: translateX(calc(var(--seat-x) * -1)); width: min(clamp(122px, 19cqw, 152px), calc(100% / var(--opponents) - 2px)); display: block; }
+    :global(.stage:not([data-large])) .table:not(.finished) .opps:not(.ghost) { position: absolute; inset: 0 var(--taper) auto; height: 50px; display: block; }
+    :global(.stage:not([data-large])) .table:not(.finished) .cell { position: absolute; left: calc(7% + var(--seat-x) * .86); top: 12px; transform: translateX(calc(var(--seat-x) * -1)); width: min(clamp(122px, 19cqw, 152px), calc((100% + 2 * var(--taper)) / var(--opponents) - 2px)); display: block; }
     /* up to three opponents there is room for a wider tile, so names in capitals fit whole */
-    :global(.stage:not([data-large])) .table:not(.finished) .opps.few .cell { width: min(clamp(136px, 19cqw, 152px), calc(100% / var(--opponents) - 2px)); }
+    :global(.stage:not([data-large])) .table:not(.finished) .opps.few .cell { width: min(clamp(136px, 19cqw, 152px), calc((100% + 2 * var(--taper)) / var(--opponents) - 2px)); }
     :global(.stage:not([data-large])) .table:not(.finished) .strip { position: absolute; inset: 0; display: block; pointer-events: none; }
     :global(.stage:not([data-large])) .table:not(.finished) .strip > * { pointer-events: auto; }
     :global(.stage:not([data-large])) .table:not(.finished) .mine { position: absolute; left: 0; bottom: 0; width: 56px; display: block; }
     :global(.stage:not([data-large])) .table:not(.finished) .actions { position: absolute; left: 15%; right: 15%; bottom: calc(var(--hand) - 5px); }
     :global(.stage:not([data-large])) .table.arrange:not(.finished) .actions { bottom: 4%; }
-    :global(.stage:not([data-large])) .table.arrange:not(.finished) .actions { right: 30%; }
-    :global(.stage:not([data-large])) .table:not(.finished) .tools { position: absolute; right: 0; bottom: 0; display: flex; flex-direction: column; }
+    :global(.stage:not([data-large])) .table.arrange:not(.finished) .actions { right: 15%; }
+    :global(.stage:not([data-large])) .table:not(.finished) .tools { position: absolute; right: var(--taper); bottom: 0; display: flex; flex-direction: column; }
     :global(.stage:not([data-large])) .table:not(.finished) .tools :global(.handtools) { flex-direction: column; }
     :global(.stage:not([data-large])) .table:not(.finished) .held { position: absolute; left: 12%; right: max(12%, 84px); bottom: 0; height: var(--hand); }
     :global(.stage:not([data-large])) .table[data-game='pusoy-dos']:not(.finished) .held { right: 20%; }
-    :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .actions:not(.decision) { left: auto; right: 0; bottom: 0; }
+    :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .actions:not(.decision) { left: auto; right: var(--taper); bottom: 0; }
     :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .actions:not(.decision) :global(.row) { flex-direction: column; align-items: stretch; gap: 2px; }
     :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .held { right: 20%; }
   }

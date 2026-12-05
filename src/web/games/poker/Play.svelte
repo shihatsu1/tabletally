@@ -18,9 +18,7 @@
   }
   let { view, nameOf, onmove, room }: Props = $props();
 
-  const KINDS = ['high', 'pair', 'twoPair', 'trips', 'straight', 'flush', 'fullHouse', 'quads', 'straightFlush'];
   const board = $derived(cardMinimum(orientation.height, 'table', stageBasis(orientation)));
-  const resultSize = $derived(cardMinimum(orientation.height, 'result', stageBasis(orientation)));
   const me = $derived(view.you);
   const myTurn = $derived(me !== null && view.toAct === me && !view.done);
   const mySeat = $derived(me ? view.seat[me] : undefined);
@@ -62,9 +60,6 @@
   });
   const slots = [0, 1, 2, 3, 4];
   const RULES = ['poker.rule.deal', 'poker.rule.act', 'poker.rule.win', 'poker.rule.chips'];
-  // At the end the cards that were turned up show: the winners and the last to bet or raise (yours stay in your hand below).
-  const shown = $derived(view.done && view.reveal ? view.reveal : []);
-  const wonBy = (id: string): number => (view.wins ?? []).filter((w) => w.id === id).reduce((a, w) => a + w.amount, 0);
 </script>
 
 <div class="pk">
@@ -78,9 +73,9 @@
   {#snippet centre()}
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex: showdown results can scroll on short screens -->
-  <div class="felt" class:done={view.done} style="--board-width: {board * 5 + 16}px" role="region" aria-label={t('poker.board')} tabindex="0">
+  <div class="felt" class:done={view.done} role="region" aria-label={t('poker.board')} tabindex="0">
     <div class="info">
-      <span class="pot">{t('poker.pot')} <strong>{view.pot}</strong></span>
+      <span class="pot"><img class="pot-art" src="/art/pot.webp" alt="" aria-hidden="true" width="36" height="36" decoding="async" /><span>{t('poker.pot')} <strong>{view.pot}</strong></span><img class="chip-stack" src={view.pot <= 2 * view.blinds.bb ? '/art/coins-heap.webp' : view.pot <= 6 * view.blinds.bb ? '/art/chips-1.webp' : view.pot <= 15 * view.blinds.bb ? '/art/chips-2.webp' : '/art/chips-3.webp'} alt="" aria-hidden="true" width="42" height="42" decoding="async" /></span>
       <span class="dim small">{t(`poker.street.${view.street}`)} · {blindLine}</span>
     </div>
     <div class="board" role="group" aria-label={t('poker.board')}>
@@ -88,23 +83,7 @@
         {#if view.board[i] !== undefined}<PlayingCard card={view.board[i] as number} size={board} hint={view.best?.includes(view.board[i] as number) ?? false} />{:else}<span class="empty" style="width: {board}px; height: {Math.round(board * 1.4)}px"></span>{/if}
       {/each}
     </div>
-    {#if view.done && (view.mucked?.length ?? 0) > 0}
-      <p class="dim small mucked">{t('poker.mucked', { names: (view.mucked ?? []).map(nameOf).join(', ') })}</p>
-    {/if}
-    {#if shown.length > 0}
-      <div class="reveal" class:two={shown.length > 3} role="list" aria-label={t('poker.allHands')}>
-        {#each shown as r (r.id)}
-          {@const won = wonBy(r.id)}
-          <div class="rv" class:won={won > 0} role="listitem">
-            <span class="cards">{#each r.hole as c (c)}<PlayingCard card={c} size={resultSize} hint={view.best?.includes(c) ?? false} />{/each}</span>
-            <span class="who">
-              <span class="nm">{nameOf(r.id)}{#if won > 0}<b>+{won}</b>{/if}</span>
-              <span class="kd">{r.cat !== null ? t(`pusoy.play.hand.${KINDS[r.cat]}`) : ''}</span>
-            </span>
-          </div>
-        {/each}
-      </div>
-    {/if}
+
   </div>
 
   {/snippet}
@@ -168,22 +147,14 @@
   .status.mine { border-color: var(--brass); background: color-mix(in srgb, var(--brass) 14%, transparent); }
   .felt { padding: 8px; border-radius: 14px; border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 40%, var(--felt-600, #1b6a50), var(--felt-700, #135340) 60%, var(--felt-900, #0b2f25)); display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .info { display: flex; gap: 10px; align-items: baseline; color: var(--cream, #f3e9d2); }
+  .pot { display: inline-flex; align-items: center; gap: 4px; }
+  .pot img { flex: none; object-fit: contain; pointer-events: none; user-select: none; }
+  .pot-art { width: clamp(30px, 9cqh, 36px); height: clamp(30px, 9cqh, 36px); }
+  .chip-stack { width: clamp(30px, 10cqh, 42px); height: clamp(30px, 10cqh, 42px); }
   .pot strong { font-family: var(--font-display); font-weight: 800; font-size: var(--step-2); font-variant-numeric: lining-nums; text-shadow: var(--sign-shadow); }
   .board { display: flex; gap: 4px; justify-content: center; }
   .empty { border-radius: 6px; border: 1px dashed rgba(243,233,210,.35); }
-  .reveal { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; width: 100%; color: var(--cream, #f3e9d2); }
-  .reveal.two { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 6px; }
-  .rv { display: flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; padding: 1px 4px; border-radius: 8px; border: 1px solid transparent; }
-  .rv.won { border-color: var(--brass-soft); background: rgba(0,0,0,.18); }
-  .cards { display: inline-flex; flex: none; }
-  .cards { gap: 0; }
-  .cards :global(.card + .card) { margin-left: -12px; }
-  .who { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
-  .nm, .kd { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .nm { font-size: .75rem; }
   :global(.stage[data-large]) .pk { max-height: none; }
-  .nm b { margin-left: .35em; color: var(--brass-soft); }
-  .kd { font-size: .68rem; opacity: .8; }
   .hole { display: flex; flex-direction: column; gap: 2px; align-items: center; }
   .small { font-size: .75rem; }
   .row { display: flex; gap: 8px; }
@@ -195,26 +166,17 @@
   /* a phone on its side: the table and your cards on the left, the actions on the right, so nothing is pushed off screen */
   .hole { min-height: 0; max-height: none; height: 100%; }
   .status { min-height: 44px; padding: 0 8px; background: var(--bg); }
-  .reveal { min-height: 0; }
   .felt { min-height: 0; padding: 0; border: 0; background: none; }
-  .reveal, .reveal.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 2px; }
   .raise { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; }
   .raise .quick { flex: 0 0 auto; }
   .raise .quick button { flex: 0 0 auto; min-width: 44px; padding-inline: 8px; }
   .raise input[type='range'] { flex: 1 1 80px; min-width: 60px; }
   .raise .row { flex: 0 0 auto; flex-direction: row; flex-wrap: nowrap; }
   .row button { min-height: 44px; padding: 6px 12px; }
-  @container stage (height <= 460px) {
-    .felt.done { display: grid; grid-template-columns: var(--board-width) minmax(0, 1fr); gap: 4px; }
-    .done .info { grid-column: 1; grid-row: 1; }
-    .done .board { grid-column: 1; grid-row: 2; }
-    .done .reveal { grid-column: 2; grid-row: 1 / 3; }
-    .done .pot strong { font-size: 1rem; }
-  }
   /* short felts: the pot and street sit beside the board instead of above it, so the cards keep their full size inside the rim */
   @container stage (height <= 400px) {
-    .felt:not(.done) { flex-direction: row; justify-content: center; align-items: center; gap: 14px; }
-    .felt:not(.done) .info { flex-direction: column; align-items: flex-start; gap: 0; }
-    .felt:not(.done) .pot strong { font-size: 1.35rem; }
+    .felt { flex-direction: row; justify-content: center; align-items: center; gap: 14px; }
+    .felt .info { flex-direction: column; align-items: flex-start; gap: 0; }
+    .felt .pot strong { font-size: 1.35rem; }
   }
 </style>

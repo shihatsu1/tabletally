@@ -7,7 +7,7 @@
   import { getItem, setItem } from '../../lib/storage';
   import Melds from './Melds.svelte';
   import { session } from '../../lib/session.svelte';
-  import { cardMinimum, stageBasis } from '../../lib/card-layout';
+  import { CARD_RATIO, cardMinimum, stageBasis } from '../../lib/card-layout';
   import { selectHandCard, sortLooseCards } from '../../lib/hand-selection';
   import { foreignLayoffs } from '../../lib/table-layout';
   import type { RoomView } from '../../../shared/protocol';
@@ -204,12 +204,12 @@
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (pileOpen = false)} />
-<div class="ti" class:finished={view.done}>
+<div class="ti" class:finished={view.done} style="--card-ratio: {CARD_RATIO}">
   {#if pileOpen}
     <div class="pilelist" role="dialog" aria-label={t('tong.play.pileTitle', { n: view.discards.length })}>
       <div class="pilehead"><strong>{t('tong.play.pileTitle', { n: view.discards.length })} <span class="dim small">· {t('tong.play.pileOrder')}</span></strong><button type="button" class="ghost" onclick={() => (pileOpen = false)}>{t('room.closeMenu')}</button></div>
       <!-- the same big, overlapped row as my hand (oldest left, newest right) -->
-      <div class="pilefan" style="--floor: {Math.ceil(cardMinimum(orientation.height, 'hand', stageBasis(orientation)) * 1.4536) + 6}px"><div class="pilescroll" use:newestInView style="min-width: {pileNeed}px"><CardFan cards={view.discards} maxW={200} label={t('tong.play.pileTitle', { n: view.discards.length })} /></div></div>
+      <div class="pilefan" style="--floor: {Math.ceil(cardMinimum(orientation.height, 'hand', stageBasis(orientation)) * CARD_RATIO) + 6}px"><div class="pilescroll" use:newestInView style="min-width: {pileNeed}px"><CardFan cards={view.discards} maxW={200} label={t('tong.play.pileTitle', { n: view.discards.length })} /></div></div>
     </div>
   {/if}
   <Table {room} finished={view.done} decision={fightDecision} hideTools={fightDecision && myTurn}>
@@ -217,9 +217,8 @@
   <div class="status" class:yourturn={myTurn} aria-live="polite">
     {#if pot}
       <span class="potbox" class:hot={contender !== null} role="img" aria-label={`${t('tong.play.potIs', { n: pot.value, unit: pot.unit, chips: pot.chips })}. ${contender ? t('tong.streak', { name: nameOf(contender) }) : t('tong.noContender')}. ${t('tong.play.potDeals', { n: potDealsSince(room.rounds) + 1 })}`}>
+        <img class="pot-art" src="/art/pot.webp" alt="" aria-hidden="true" width="34" height="34" decoding="async" />
         <span class="potwindow"><strong><AnimatedNumber value={pot.value} initial={pot.value - (room.setup as TongItsSetup).potAnte * view.players.length * stake} signed={false} /></strong> <small>{pot.unit}</small></span>
-        <span class="streak" title={t('tong.play.streakCaption', { n: contender ? 1 : 0 })} aria-hidden="true">{t('tong.play.streakCaption', { n: contender ? 1 : 0 })}</span>
-        <span class="potdeals" title={t('tong.play.dealsCaption', { n: potDealsSince(room.rounds) + 1 })} aria-hidden="true">{t('tong.play.dealsCaption', { n: potDealsSince(room.rounds) + 1 })}</span>
       </span>
     {/if}
     <span class="msg">{#if !view.done && !myTurn && view.phase !== 'fight'}<strong>{nameOf(view.toAct ?? view.turn)}</strong> <span class="phase-hint">{t('play.thinkingSuffix')}</span>{:else if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}<span class="phase-hint"> · {status}</span>{/if}{:else}{status}{/if}</span>
@@ -259,7 +258,7 @@
               <button type="button" class="dtop unavailable" aria-label={t('tong.play.seePile', { n: view.discards.length })} onclick={() => (pileOpen = true)}><PlayingCard card={top} size={pileSize} /></button>
             {/if}
           </span>
-        {:else}<span class="dim">—</span>{/if}
+        {:else}<span class="dpile slot" role="img" aria-label={t('tong.play.discard') + ': 0'}></span>{/if}
       </span>
 
     </div>
@@ -377,22 +376,20 @@
   .dpile { flex: none; }
   .cap { font: 600 .72rem/1 var(--font-ui); color: var(--cream); white-space: nowrap; }
   .cap b { font-weight: 800; }
-  .stock { position: relative; display: block; width: calc(var(--ps) + 8px); height: calc(var(--ps) * 1.4536 + 8px); padding: 0; min-height: 44px; min-width: 44px; border: 0; background: none; }
+  .stock { position: relative; display: block; width: calc(var(--ps) + 8px); height: calc(var(--ps) * var(--card-ratio) + 8px); padding: 0; min-height: 44px; min-width: 44px; border: 0; background: none; }
   .layer { position: absolute; left: calc(var(--k) * 2px); top: calc(8px - var(--k) * 2px); }
-  .dpile { position: relative; width: calc(var(--ps) + 84px); height: calc(var(--ps) * 1.4536 + 8px); }
-  .under { position: absolute; left: calc(var(--k) * 5px); top: 3px; }
-  .dtop { position: absolute; left: 10px; top: 0; padding: 0; min-width: 44px; min-height: 44px; border: 0; border-radius: 5px; background: none; }
+  .dpile { position: relative; width: calc(var(--ps) + 14px); height: calc(var(--ps) * var(--card-ratio) + 8px); }
+  .under { position: absolute; left: calc(var(--k) * 5px); top: 5px; }
+  /* an empty discard pile is an empty slot (dashed), the size and place of a real card so the caption lines up with the stock */
+  .dpile.slot::after { content: ''; position: absolute; left: 10px; top: 2px; width: var(--ps); height: calc(var(--ps) * var(--card-ratio)); box-sizing: border-box; border: 2px dashed color-mix(in srgb, var(--cream) 45%, transparent); border-radius: calc(var(--ps) * .08); }
+  .dtop { position: absolute; left: 10px; top: 2px; padding: 0; min-width: 44px; min-height: 44px; border: 0; border-radius: 5px; background: none; }
   .unavailable :global(.card) { filter: brightness(.65); }
   .dtop.on { transform: translateY(-4px); }
-  .potbox { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px; border: 2px solid #a97842; border-radius: 7px; background: repeating-linear-gradient(3deg, #79502f 0 3px, #684124 3px 6px); box-shadow: 0 2px 2px #0008; color: #ffe8a4; font-size: .72rem; line-height: 1.2; }
-  .potwindow { background: #24180f; border: 1px solid #c69556; text-align: center; border-radius: 3px; }
+  .potbox { flex: none; display: inline-flex; align-items: center; gap: 4px; color: #ffe8a4; font-size: .72rem; line-height: 1.2; }
+  .pot-art { width: clamp(30px, 9cqh, 34px); height: clamp(30px, 9cqh, 34px); flex: none; object-fit: contain; pointer-events: none; user-select: none; }
+  .potwindow { text-align: center; }
   .potwindow :global(.num) { color: inherit; }
   .potwindow small { font-size: .6rem; }
-  .streak { display: inline-flex; align-items: center; gap: 2px; padding-left: 4px; }
-  .potbox.hot { border-color: #ff9a78; background: #772f24; box-shadow: 0 0 10px #f3654e88; }
-  .potdeals { font-weight: 800; color: #efce7a; }
-  /* a narrow header slot: keep the pot amount whole and drop the extras instead of clipping it */
-  @container (width < 330px) { .streak, .potdeals { display: none; } }
   @container (width < 120px) { .status .msg { display: none; } }
   .pilelist { position: absolute; z-index: 25; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(86%, 980px); display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--brass); background: var(--felt-900); color: var(--cream); box-shadow: 0 8px 24px #0008; }
   .pilelist p { margin: 0; }
@@ -420,16 +417,18 @@
     .owner-area.own { grid-column: 2; grid-row: 1; }
     .piles { grid-column: 3; gap: 2px; }
     .right-owner { grid-column: 4; }
-    .dpile { width: calc(var(--ps) + 84px); }
+    .dpile { width: calc(var(--ps) + 14px); }
 
     .rail-controls { gap: 3px; }
     .row button { font-size: .7rem; padding: 4px 6px; }
   }
   @container stage (height <= 400px) {
-    .stock { height: calc(var(--ps) * 1.4536); }
+    .stock { height: calc(var(--ps) * var(--card-ratio)); }
     .layer { top: 0; left: calc(var(--k) * 2px); }
-    .dpile { height: calc(var(--ps) * 1.4536); }
+    .dpile { height: calc(var(--ps) * var(--card-ratio)); }
     .under { top: 0; }
+    .dtop { top: 0; }
+    .dpile.slot::after { top: 0; }
     .piles { gap: 6px; }
   }
   /* tall stages (tablets): one player per row, so the revealed cards are large instead of three thin columns */

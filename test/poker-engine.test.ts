@@ -92,8 +92,11 @@ describe('a hand of hold\'em', () => {
     expect(s.street).toBe('over');
     expect(s.endStacks).toEqual({ A: 100, B: 99, C: 101 });
     // nobody had to show; the winner still turns their cards up, the folded hands stay hidden
-    const rv = E.viewFor(s, 'A').reveal!;
-    expect(rv).toEqual([{ id: 'C', hole: s.seats.C!.hole, cat: null, showed: false }]);
+    const v = E.viewFor(s, 'A');
+    expect(v.seat.A!.shown).toBeNull();
+    expect(v.seat.B!.shown).toBeNull();
+    expect(v.hole).toEqual([]);
+    expect(v.seat.C).toMatchObject({ shown: s.seats.C!.hole, winner: true, handName: null });
   });
   it('rejects illegal actions: out of turn, check facing a bet, too small a raise, more chips than you have', () => {
     const s = hand(P3, { button: 0 });
@@ -138,11 +141,11 @@ describe('a hand of hold\'em', () => {
     expect(s.street).toBe('over');
     expect(s.board).toHaveLength(5);
     expect(s.endStacks).toEqual({ A: 102, B: 98 }); // the pot is the two 2-chip bets
-    // A check-around has no bettor, so only the winner has to show; the loser mucks.
-    expect(E.viewFor(s, 'B').reveal!.map((r) => r.id)).toEqual(['A']);
-    expect(E.viewFor(s, 'B').mucked).toEqual(['B']);
+    const v = E.viewFor(s, 'B');
+    expect(v.seat.A).toMatchObject({ shown: s.seats.A!.hole, winner: true, handName: 1 });
+    expect(v.seat.B).toMatchObject({ shown: s.seats.B!.hole, winner: false });
   });
-  it('a showdown shows the winner and the last player to bet or raise, even when that player loses', () => {
+  it('a showdown shows every player still in the hand', () => {
     let s = hand(['A', 'B', 'C'], {
       button: 0,
       holes: { A: [C('S', 1), C('H', 1)], B: [C('S', 7), C('H', 8)], C: [C('S', 4), C('H', 6)] },
@@ -157,18 +160,17 @@ describe('a hand of hold\'em', () => {
     const bettor = s.aggressor!;
     while (s.street === 'flop') s = act(s, E.toAct(s)!, { t: 'call' });
     while (s.street !== 'over') s = act(s, E.toAct(s)!, { t: 'check' });
-    const shown = E.viewFor(s, null).reveal!.map((r) => r.id);
+    const shown = s.players.filter((id) => E.viewFor(s, null).seat[id]!.shown !== null);
     const winners = s.wins.map((w) => w.id);
     expect(shown).toEqual(expect.arrayContaining([bettor, ...winners]));
-    for (const id of E.viewFor(s, null).mucked!) expect(shown).not.toContain(id);
-    expect(new Set([...shown, ...E.viewFor(s, null).mucked!])).toEqual(new Set(['A', 'B', 'C']));
+    expect(new Set(shown)).toEqual(new Set(['A', 'B', 'C']));
   });
   it('when everyone else folds, the last player left still shows and nobody mucks', () => {
     let s = hand(['A', 'B'], { button: 0, holes: { A: [C('S', 1), C('H', 1)], B: [C('S', 7), C('H', 8)] }, board: [C('D', 2), C('C', 5), C('D', 9), C('S', 12), C('H', 3)] });
     s = act(s, 'A', { t: 'raise', to: 10 });
     s = act(s, 'B', { t: 'fold' });
-    expect(E.viewFor(s, 'B').reveal!.map((r) => r.id)).toEqual(['A']);
-    expect(E.viewFor(s, 'B').mucked).toEqual([]);
+    expect(E.viewFor(s, 'B').seat.A).toMatchObject({ shown: s.seats.A!.hole, winner: true, handName: null });
+    expect(E.viewFor(s, 'B').seat.B!.shown).toBeNull();
   });
   it('a saved hand from before the rule still shows everyone', () => {
     let s = hand(['A', 'B'], { button: 0, holes: { A: [C('S', 1), C('H', 1)], B: [C('S', 7), C('H', 8)] }, board: [C('D', 2), C('C', 5), C('D', 9), C('S', 12), C('H', 3)] });
@@ -177,7 +179,9 @@ describe('a hand of hold\'em', () => {
     for (let i = 0; i < 3; i++) { s = act(s, 'B', { t: 'check' }); s = act(s, 'A', { t: 'check' }); }
     const old = { ...s } as PkState;
     delete old.shown;
-    expect(E.viewFor(old, null).reveal!.map((r) => r.id).sort()).toEqual(['A', 'B']);
+    delete old.potWinners;
+    expect(E.viewFor(old, null).seat.A!.winner).toBe(true);
+    expect(old.players.map((id) => E.viewFor(old, null).seat[id]!.shown)).toEqual([old.seats.A!.hole, old.seats.B!.hole]);
   });
   it('all-in against several stacks pays main and side pots to the right winners', () => {
     // A (100) has the best hand, B (200) the second best, C (400) the worst; all go all in preflop
@@ -320,7 +324,7 @@ describe('hands in a row and the ledger', () => {
     expect(v.hole).toEqual(s.seats.A!.hole);
     expect(JSON.stringify(v)).not.toContain(JSON.stringify(s.seats.B!.hole));
     expect(E.viewFor(s, null).hole).toEqual([]);
-    expect(v.reveal).toBeUndefined();
+    expect(v.seat.A!.shown).toBeUndefined();
   });
 });
 

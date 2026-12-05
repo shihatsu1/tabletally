@@ -37,7 +37,7 @@
     {#each seats as p, i (p?.id ?? `free-${i}`)}
       <div class="seatcell"><div class="seat" class:free={!p} class:mine={p?.id === youId}>
         {#if p}
-          <span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
+          <span class="avatar" aria-hidden="true"><span class="initial">{p.name.slice(0, 1).toUpperCase()}</span><img src={`/art/avatar-${1 + room.players.findIndex(player => player.id === p.id) % 8}.webp`} alt="" width="160" height="160" loading="eager" decoding="async" onload={(e) => e.currentTarget.classList.add('loaded')} /></span>
           <span class="details"><span class="name">{displayName(p.name)}</span>{#if p.id === youId}<span class="tag">{t('room.you')}</span>{/if}<span class="sub">{p.bot ? t('bot.tag', { level: t(`level.${p.bot}`) }) : t(p.connected ? 'room.status.live' : 'room.offline')}</span></span>
           {#if canRename(p) || voice.latest[p.id]}<div class="seat-controls"><VoiceClip playerId={p.id} name={displayName(p.name)} />{#if canRename(p)}<button type="button" class="pen" aria-label={t('room.renameFor', { name: displayName(p.name) })} onclick={() => { editing = p.id; draft = p.name; }}><Icon name="pen" /></button>{/if}</div>{/if}
           {#each session.reactions.filter((r) => r.from === p.id) as r (r.id)}<span class="react" aria-hidden="true">{r.phrase ? t(`phrase.${r.phrase}`) : r.emoji}</span>{/each}
@@ -60,6 +60,10 @@
   .seat.mine { border-width: 2px; }
   .seat.free { border-style: dashed; display: flex; justify-content: center; }
   .avatar { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border: 2px solid var(--brass); border-radius: 50%; background: var(--felt-700); font-family: var(--font-display); font-weight: 800; }
+  .avatar { position: relative; }
+  .avatar img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; visibility: hidden; }
+  .avatar img:global(.loaded) { visibility: visible; }
+  .avatar:has(img:global(.loaded)) .initial { visibility: hidden; }
   .details { min-width: 0; flex: 1; }
   .name, .sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75rem; }
   .name { font-weight: 700; }

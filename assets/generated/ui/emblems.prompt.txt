@@ -1,0 +1,7 @@
+Use case: UI icon set for a Filipino card-game score app (night-time Manila card table mood).
+A 2x2 grid of four circular medallion emblems, identical size, wide even gutters, on a flat solid #06241c background. Each medallion has a thick brass ring and a deep green field with a simple bold centrepiece:
+(top-left) Pusoy Dos: three overlapping playing cards fanned upward, the tallest topped with a small brass crown.
+(top-right) Pusoy: three rows of cards laid in a 3-5-5 pyramid on a woven rattan banig mat pattern.
+(bottom-left) Tong-its: a short stack of face-down cards beside one discard card and a set of three matching cards fanned out beside them.
+(bottom-right) Poker: a tall stack of brass chips with one playing card leaning against it.
+Cards are blank cream rectangles with simple suit symbols only, no letters or numbers. Flat hand-made screen-print illustration with confident simple shapes and a faint paper grain. Strictly limited palette: deep felt green #0b3b2e and #06241c, brass gold #d4a548, capiz-pearl cream #f1ead8, jeepney enamel red #e0533a. No gradients, no glow, no gloss, no 3D render, no photoreal detail, no text, no letters, no numerals, no logos, no watermark.

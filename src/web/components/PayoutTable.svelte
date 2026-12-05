@@ -35,6 +35,9 @@
   thead th:not(:first-child) { white-space: normal; line-height: 1.15; vertical-align: bottom; }
   .player { display: inline; overflow-wrap: anywhere; }
   .crown { color: var(--brass); margin-left: 2px; }
+  td.pos::before, td.neg::before { content: ""; display: inline-block; margin-right: 3px; border-inline: 4px solid transparent; vertical-align: middle; }
+  td.pos::before { border-bottom: 6px solid var(--pos); }
+  td.neg::before { border-top: 6px solid var(--neg); }
   .total { font-weight: 700; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>

@@ -1,0 +1,10 @@
+Use case: UI sprite sheet for a Filipino card-game score app (night-time Manila card table mood).
+A 3x2 grid of six separate objects, each centred in its own equal cell with wide even gutters, none touching or overlapping each other or the edges, all on a perfectly flat solid pure magenta #ff00ff background (flat chroma key, no gradient, no shadow on the background, no floor line).
+Objects, left to right, top row then bottom row:
+1. A brass cooking pot (palayok style, round belly, two small side handles) heaped to overflowing with gold coins and a few round poker chips, seen from slightly above.
+2. One single gold coin standing on its edge slightly tilted, with a simple raised sun-and-rays emblem and a plain rim, no letters or numerals.
+3. A short stack of four round poker chips seen from the front, chips alternating enamel red and cream with brass edge stripes.
+4. A medium stack of seven round poker chips seen from the front, same red, cream and brass scheme.
+5. A tall stack of eleven round poker chips seen from the front, same red, cream and brass scheme, with one loose chip leaning on its base.
+6. A small loose heap of gold coins (about eight coins, scattered pile) seen from slightly above.
+Style: flat hand-made screen-print illustration with confident simple shapes, thick deep-green #06241c outlines and a faint paper grain, matching a set of medallion emblems. Strictly limited palette: brass gold #d4a548 with a darker brass #8f6a1f for shading, capiz-pearl cream #f1ead8, jeepney enamel red #e0533a, deep felt green #0b3b2e and #06241c for outlines. Hard-edged two-tone shading only. No gradients, no glow, no gloss, no 3D render, no photoreal detail, no text, no letters, no numerals, no logos, no watermark. Do NOT use any magenta, pink or purple anywhere in the objects.
