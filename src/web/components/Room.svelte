@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { displayName } from '../lib/format';
   import { onDestroy, onMount } from 'svelte';
   import { getEngine } from '../../games/engines';
   import { gameUis } from '../games';
@@ -47,7 +48,7 @@
       // Pusoy compares its rows one at a time (about 4.5 s), so the cheer waits for the last row
       if (r.gameId === 'pusoy') setTimeout(() => celebrateRound(won), 4600);
       else celebrateRound(won);
-      const nameOf = (id: string) => r.players.find((p) => p.id === id)?.name ?? id;
+      const nameOf = (id: string) => displayName(r.players.find((p) => p.id === id)?.name ?? id);
       if (last) showResult({ handNo: session.play?.handNo ?? n, winner, mine: winner !== null && winner === session.you?.playerId, amount: last.delta[session.you?.playerId ?? ''] ?? 0, unit: r.unit, details: r.gameId === 'pusoy' });
       if (last) {
         const items = gameUis[r.gameId]?.banners(last, r.setup, nameOf, t) ?? [];
@@ -186,7 +187,7 @@
       {/if}
       {#each room.players.filter((p) => p.id !== session.you?.playerId) as p (p.id)}
         <div class="row item">
-          <span class="grow">{p.name}{#if p.bot} · {t(`level.${p.bot}`)}{/if}</span>
+          <span class="grow">{displayName(p.name)}{#if p.bot} · {t(`level.${p.bot}`)}{/if}</span>
           {#if !p.bot}<button type="button" class="ghost" disabled={!live} onclick={() => send({ t: 'makeHost', playerId: p.id })}>{t('room.makeHost')}</button>{/if}
           <button type="button" class="ghost" disabled={!live} onclick={() => send(p.bot ? { t: 'removeBot', playerId: p.id } : { t: 'removePlayer', playerId: p.id })}>{t('room.removeBot')}</button>
         </div>

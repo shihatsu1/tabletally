@@ -1,5 +1,8 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { displayName } from '../lib/format';
+  import PayoutTable from './PayoutTable.svelte';
+  import { payoutLabels, payoutRows } from '../lib/payout';
+  import { tick, untrack } from 'svelte';
   import type { RoomView } from '../../shared/protocol';
   import { gameUis } from '../games';
   import type { ExplainItem } from '../../core/game';
@@ -15,7 +18,7 @@
   let { room, canVoid }: Props = $props();
 
   const gameUi = $derived(gameUis[room.gameId]);
-  const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? id;
+  const nameOf = (id: string) => displayName(room.players.find((p) => p.id === id)?.name ?? id);
   const live = $derived(session.status === 'live');
 
   /** Fill an explanation line in: ids become names, amounts get separators (and a sign where a gain or loss is meant). */
@@ -34,7 +37,7 @@
       ? (['front', 'middle', 'back'] as const).map((row) => ({ row, v: Number(item.params?.[row] ?? 0) }))
       : [];
 
-  let open = $state<string | null>(null);
+  let open = $state<string | null>(untrack(() => room.rounds.at(-1)?.id ?? null));
   let confirming = $state(false);
   let cancelButton = $state<HTMLButtonElement>();
   let opener: HTMLElement | null = null;
@@ -76,13 +79,17 @@
 
           {#if open === r.id}
             <div id="round-{r.id}" class="detail">
+              {#if r.explain && payoutRows(r.explain, room.players.map((p) => p.id), r.delta, (key) => payoutLabels[key]).reconciled}
+                <PayoutTable {room} round={r} {words} />
+              {:else}
               <p class="dim sub">{t('room.roundTotals')}</p>
               <ul>
                 {#each room.players as p (p.id)}
                   {@const v = r.delta[p.id] ?? 0}
-                  <li><span class="grow">{p.name}</span><span class="num" class:pos={v > 0} class:neg={v < 0}>{fmt(v)}</span></li>
+                  <li><span class="grow">{displayName(p.name)}</span><span class="num" class:pos={v > 0} class:neg={v < 0}>{fmt(v)}</span></li>
                 {/each}
               </ul>
+              {/if}
 
               <p class="dim sub how">{t('room.pointsHow')}</p>
               {#if r.explain}
@@ -135,7 +142,8 @@
   ol > li:last-child { border-bottom: 0; }
   .log { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 10px; padding: 12px 4px; min-height: 52px; }
   .log:hover { background: color-mix(in srgb, var(--brass) 10%, transparent); }
-  .n { white-space: nowrap; }
+  .n { flex: 0 0 6.5em; white-space: nowrap; }
+  .what { min-width: 0; overflow-wrap: anywhere; }
   .chev { color: var(--accent); flex: none; transition: transform .15s ease; }
   .chev.open { transform: rotate(90deg); }
   .detail { margin: 0 4px 12px; padding: 12px; background: var(--bg-deep); border-radius: 12px; }

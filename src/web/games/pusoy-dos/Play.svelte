@@ -192,6 +192,7 @@
   @container stage (height <= 460px) {
     .mat { padding: 0; border: 0; gap: 0; overflow: visible; }
     .by, .mat > .small { font-size: .625rem; line-height: 1; }
+    .by { margin-top: 6px; }
   }
   @container stage (height > 460px) {
     .reveal { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); flex: 1 1 0; gap: 8px; padding: 22px 14px 6px; }

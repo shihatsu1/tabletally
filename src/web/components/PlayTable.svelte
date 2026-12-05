@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { displayName } from '../lib/format';
   import { getContext, setContext, type Snippet } from 'svelte';
   import type { BannerSlot } from '../lib/banner.svelte';
   import Sheet from './Sheet.svelte';
@@ -27,7 +28,7 @@
     const timer = setTimeout(() => (phrasesReady = true), 4600);
     return () => clearTimeout(timer);
   });
-  const nameOf = (id: string) => room.players.find((p) => p.id === id)?.name ?? id;
+  const nameOf = (id: string) => displayName(room.players.find((p) => p.id === id)?.name ?? id);
 
   // svelte-ignore state_referenced_locally
   const stakeCfg = gameUis[room.gameId]?.stake;

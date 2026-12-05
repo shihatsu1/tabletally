@@ -41,6 +41,8 @@ describe('seats around your table', () => {
     }
   });
   it('uses the first seat as the viewpoint for spectators and handles empty rooms', () => {
+    // counter-clockwise (Tong-its): the player after me is on my right
+    expect(seatPlacement(['a', 'b', 'c'], 'a', true).map(p => [p.id, p.edge])).toEqual([['b', 'right'], ['c', 'left'], ['a', 'mine']]);
     expect(seatPlacement([], null)).toEqual([]);
     expect(seatPlacement(['a', 'b'], null)).toEqual(seatPlacement(['a', 'b'], 'a'));
   });

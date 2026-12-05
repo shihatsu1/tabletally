@@ -38,8 +38,11 @@
   const inSheet = getContext<boolean | undefined>('tt-in-sheet') === true;
   const afterCtx = getContext<{ snippet: Snippet | null } | undefined>('tt-after');
   const afterSnippet = $derived(after ?? afterCtx?.snippet ?? null);
-  const placements = $derived(seatPlacement(room.players.map(p => p.id), youId));
-  const opponents = $derived(placements.filter(p => p.edge !== 'mine'));
+  // Tong-its is played counter-clockwise: the player after me sits on my right
+  const counterClockwise = $derived(room.gameId === 'tong-its');
+  const placements = $derived(seatPlacement(room.players.map(p => p.id), youId, counterClockwise));
+  /** Left to right as drawn: turn order, or its reverse when play runs counter-clockwise. */
+  const opponents = $derived(counterClockwise ? placements.filter(p => p.edge !== 'mine').reverse() : placements.filter(p => p.edge !== 'mine'));
   /** Pusoy's result shows three rows per player and needs the whole height, so its opponents row goes; my own tile (with my Score) stays in the strip. Every other result keeps all the tiles and their rising +/- deltas. */
   const bare = $derived(finished && room.gameId === 'pusoy');
 
@@ -59,7 +62,7 @@
 </script>
 
 <div class="table" data-game={room.gameId} class:finished class:bare class:arrange={expandedHand} style="--opponents: {opponents.length}">
-    <div class="opps" class:ghost={bare || expandedHand} class:one={opponents.length === 1} class:two={opponents.length === 2} aria-label={bare || expandedHand ? undefined : room.name} aria-hidden={bare || expandedHand ? "true" : undefined} inert={bare || expandedHand}>
+    <div class="opps" class:ghost={bare || expandedHand} class:one={opponents.length === 1} class:two={opponents.length === 2} class:few={opponents.length <= 3} aria-label={bare || expandedHand ? undefined : room.name} aria-hidden={bare || expandedHand ? "true" : undefined} inert={bare || expandedHand}>
       {#each opponents as p, i (p.id)}<div class="cell" data-edge={p.edge} style="--seat-x: {opponents.length === 1 ? 50 : i * 100 / (opponents.length - 1)}%"><SeatAvatar {room} {youId} playerId={p.id} tableBadge={!finished} /></div>{/each}
     </div>
 
@@ -190,7 +193,9 @@
     :global(.stage:not([data-large])) .table:not(.finished) .centre { inset: max(15%, 46px) 9% calc(var(--hand) + 40px); padding: 0; }
     :global(.stage:not([data-large])) .table.arrange:not(.finished) .centre { inset: 3% 12% 18%; }
     :global(.stage:not([data-large])) .table:not(.finished) .opps:not(.ghost) { position: absolute; inset: 0 0 auto; height: 50px; display: block; }
-    :global(.stage:not([data-large])) .table:not(.finished) .cell { position: absolute; left: var(--seat-x); top: 0; transform: translateX(calc(var(--seat-x) * -1)); width: min(clamp(122px, 19cqw, 152px), calc(100% / var(--opponents) - 2px)); display: block; }
+    :global(.stage:not([data-large])) .table:not(.finished) .cell { position: absolute; left: calc(7% + var(--seat-x) * .86); top: 12px; transform: translateX(calc(var(--seat-x) * -1)); width: min(clamp(122px, 19cqw, 152px), calc(100% / var(--opponents) - 2px)); display: block; }
+    /* up to three opponents there is room for a wider tile, so names in capitals fit whole */
+    :global(.stage:not([data-large])) .table:not(.finished) .opps.few .cell { width: min(clamp(136px, 19cqw, 152px), calc(100% / var(--opponents) - 2px)); }
     :global(.stage:not([data-large])) .table:not(.finished) .strip { position: absolute; inset: 0; display: block; pointer-events: none; }
     :global(.stage:not([data-large])) .table:not(.finished) .strip > * { pointer-events: auto; }
     :global(.stage:not([data-large])) .table:not(.finished) .mine { position: absolute; left: 0; bottom: 0; width: 56px; display: block; }

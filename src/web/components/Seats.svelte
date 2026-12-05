@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { displayName } from '../lib/format';
   import type { Snippet } from 'svelte';
   import type { RoomView } from '../../shared/protocol';
   import { t } from '../lib/i18n.svelte';
@@ -37,15 +38,15 @@
       <div class="seat" class:free={!p} class:mine={p?.id === youId}>
         {#if p}
           <span class="avatar" aria-hidden="true">{p.name.slice(0, 1).toUpperCase()}</span>
-          <span class="details"><span class="name">{p.name}</span>{#if p.id === youId}<span class="tag">{t('room.you')}</span>{/if}<span class="sub">{p.bot ? t('bot.tag', { level: t(`level.${p.bot}`) }) : t(p.connected ? 'room.status.live' : 'room.offline')}</span></span>
-          {#if canRename(p) || voice.latest[p.id]}<div class="seat-controls"><VoiceClip playerId={p.id} name={p.name} />{#if canRename(p)}<button type="button" class="pen" aria-label={t('room.renameFor', { name: p.name })} onclick={() => { editing = p.id; draft = p.name; }}><Icon name="pen" /></button>{/if}</div>{/if}
+          <span class="details"><span class="name">{displayName(p.name)}</span>{#if p.id === youId}<span class="tag">{t('room.you')}</span>{/if}<span class="sub">{p.bot ? t('bot.tag', { level: t(`level.${p.bot}`) }) : t(p.connected ? 'room.status.live' : 'room.offline')}</span></span>
+          {#if canRename(p) || voice.latest[p.id]}<div class="seat-controls"><VoiceClip playerId={p.id} name={displayName(p.name)} />{#if canRename(p)}<button type="button" class="pen" aria-label={t('room.renameFor', { name: displayName(p.name) })} onclick={() => { editing = p.id; draft = p.name; }}><Icon name="pen" /></button>{/if}</div>{/if}
           {#each session.reactions.filter((r) => r.from === p.id) as r (r.id)}<span class="react" aria-hidden="true">{r.phrase ? t(`phrase.${r.phrase}`) : r.emoji}</span>{/each}
         {:else}<span>{t('room.freeSeat')}</span>{/if}
       </div>
     {/each}
   </div>
-  {#if editingPlayer}<Sheet title={t('room.renameFor', { name: editingPlayer.name })} onclose={() => (editing = null)}>
-    <form onsubmit={(e) => { e.preventDefault(); saveRename(); }}><label for="rename-input">{t('room.renameFor', { name: editingPlayer.name })}</label><div class="row"><input id="rename-input" bind:value={draft} maxlength="24" autocomplete="off" /><button type="submit" class="primary" disabled={draft.trim() === ''}>{t('room.renameSave')}</button><button type="button" class="ghost" onclick={() => (editing = null)}>{t('room.renameCancel')}</button></div></form>
+  {#if editingPlayer}<Sheet title={t('room.renameFor', { name: displayName(editingPlayer.name) })} onclose={() => (editing = null)}>
+    <form onsubmit={(e) => { e.preventDefault(); saveRename(); }}><label for="rename-input">{t('room.renameFor', { name: displayName(editingPlayer.name) })}</label><div class="row"><input id="rename-input" bind:value={draft} maxlength="24" autocomplete="off" /><button type="submit" class="primary" disabled={draft.trim() === ''}>{t('room.renameSave')}</button><button type="button" class="ghost" onclick={() => (editing = null)}>{t('room.renameCancel')}</button></div></form>
   </Sheet>{/if}
 </section>
 

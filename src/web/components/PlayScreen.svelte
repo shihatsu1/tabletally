@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { displayName } from '../lib/format';
   import { onMount, setContext, tick, untrack, type Snippet } from 'svelte';
   import { createBannerSlot, showNotice, clearNotice } from '../lib/banner.svelte';
-  import TurnClock from './TurnClock.svelte';
   import type { RoomView } from '../../shared/protocol';
   import { fx, reducedMotion, setSound } from '../lib/effects.svelte';
   import { t, ui, setLargeText } from '../lib/i18n.svelte';
   import { send, session } from '../lib/session.svelte';
+  import TurnClock from './TurnClock.svelte';
   import VoiceButton from './VoiceButton.svelte';
   import { voice, setVoice } from '../lib/voice.svelte';
   import Icon from './Icon.svelte';
@@ -129,13 +130,13 @@
     <h1 class="title"><strong>{room.name}</strong> <small class="dim"><span class="gname"><span class="full">{t(`game.${room.gameId}`)}</span><span class="short">{t(`game.${room.gameId}.short`)}</span></span> · <span class="code">{room.code}</span></small></h1>
     <div class="banner">
       {#if !live}<span class="status" role="status">{t('room.status.reconnecting')}</span>
-      {:else if banner.notice}<TurnClock /><span class="notice" role={banner.notice.kind === 'error' ? 'alert' : 'status'}>{banner.notice.text}</span>{#if banner.notice.action && isHost}<button type="button" class="ghost notice-action" onclick={banner.notice.action.onclick}>{banner.notice.action.label}</button>{/if}
+      {:else if banner.notice}<span class="notice" role={banner.notice.kind === 'error' ? 'alert' : 'status'}>{banner.notice.text}</span>{#if banner.notice.action && isHost}<button type="button" class="ghost notice-action" onclick={banner.notice.action.onclick}>{banner.notice.action.label}</button>{/if}
       {:else if banner.handover}{@render banner.handover()}
-      {:else if banner.plaque}<TurnClock />{@render banner.plaque()}{/if}
+      {:else if banner.plaque}{#if room.gameId === 'pusoy' && !(youId && session.play?.pending?.includes(youId))}<TurnClock />{/if}{@render banner.plaque()}{/if}
     </div>
     {#if banner.lastHand}{@render banner.lastHand()}{/if}
     {#if youId}<VoiceButton header /><button type="button" class="ghost icon" aria-label={t('react.open')} aria-expanded={reactOpen} onclick={() => (reactOpen = !reactOpen)}><Icon name="smile" /></button>{/if}
-    {#if points}<button type="button" class="ghost pts" bind:this={pointsBtn} onclick={() => openMenu('points')}>{t('room.pointsOpen')}{#if room.rounds.length > 0} <span class="dim">· {room.rounds.length}</span>{/if}</button>{/if}
+    {#if points}<button type="button" class="ghost pts" bind:this={pointsBtn} onclick={() => openMenu('points')} aria-label={t('room.pointsCount', { n: room.rounds.length })}>{t('room.pointsOpen')}</button>{/if}
     <button type="button" class="ghost icon" aria-label={t('room.menu')} bind:this={menuBtn} onclick={() => openMenu('menu')}><Icon name="menu" /></button>
   </header>
 
@@ -151,7 +152,7 @@
         <strong>{t(sheetKind === 'points' ? 'room.pointsTitle' : 'room.menu')}</strong>
         <button type="button" class="ghost" bind:this={closeBtn} onclick={closeMenu}>{t('room.closeMenu')}</button>
       </div>
-      <div class="sheet-body">
+      <div class="sheet-body" class:points-body={sheetKind === 'points'}>
         {#if errorText}<p class="error" role="alert">{errorText}</p>{/if}
         {#if sheetKind === 'points' && points}
           {@render points()}
@@ -168,7 +169,7 @@
           <h2>{t('room.players')}</h2>
           {#each room.players as p (p.id)}
             <div class="row prow">
-              <span class="grow">{p.name}{#if p.bot} <small class="dim">· {t(`level.${p.bot}`)}</small>{/if}</span>
+              <span class="grow">{displayName(p.name)}{#if p.bot} <small class="dim">· {t(`level.${p.bot}`)}</small>{/if}</span>
               {#if canRename(p)}<button type="button" class="ghost" onclick={() => startRename(p)}>{t('room.rename')}</button>{/if}
               {#if isHost && !p.bot && p.id !== youId}<button type="button" class="ghost" disabled={!live} onclick={() => send({ t: 'makeHost', playerId: p.id })}>{t('room.makeHost')}</button>{/if}
             </div>
@@ -228,14 +229,18 @@
   .notice-action { flex: none; min-height: 44px; }
   .sheet-body > .error { grid-column: 1 / -1; margin: 0; }
   .play.offline { opacity: .55; filter: grayscale(.4); }
-  .play { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: hidden; padding-top: 0; /* room for the 24 px "Last hand" pill above the table */ }
+  .play { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: visible; /* clipped at the sides and top, but a bleeding hand may run on through the bottom safe-area band to the screen edge */ clip-path: inset(0 0 calc(-1 * (var(--safe-bottom, 0px) + 4px)) 0); padding-top: 0; /* room for the 24 px "Last hand" pill above the table */ }
   .sheet { position: absolute; inset: 0; width: 100%; margin: auto; z-index: 30; display: flex; flex-direction: column; background: var(--bg, #0b2f25); padding: calc(var(--safe-top) + 6px) 10px 10px; }
   .sheet-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; }
   .sheet-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
   .sheet-body :global(.row) { flex-wrap: wrap; min-width: 0; }
   .sheet-body :global(.card) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
   .sheet-body :global(input) { min-width: 0; }
-  @container stage (aspect-ratio > 1) { .sheet-body { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .points-body { scrollbar-width: auto; scrollbar-color: var(--brass) var(--bg-deep); padding-bottom: 26px; }
+  /* a fade at the bottom edge: more rounds below, scroll */
+  .points-body::after { content: ''; position: sticky; bottom: -26px; display: block; height: 34px; margin-top: -34px; background: linear-gradient(to bottom, transparent, var(--bg-deep, #0a2a20) 85%); pointer-events: none; }
+  .points-body :global(.card) { width: min(900px, 100%); margin-inline: auto; }
+  @container stage (aspect-ratio > 1) { .sheet-body:not(.points-body) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .prow { align-items: center; margin: 4px 0; }
   .rename { margin-top: 8px; }
   :global(.stage[data-large]) .base { overflow-y: auto; }

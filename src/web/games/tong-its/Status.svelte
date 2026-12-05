@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { displayName } from '../../lib/format';
   import type { TongItsSetup } from '../../../games/tong-its';
   import type { RoomView } from '../../../shared/protocol';
   import { t } from '../../lib/i18n.svelte';
@@ -10,7 +11,7 @@
   const chips = $derived(deals * setup.potAnte * room.players.length);
 
   const contender = $derived(potContender(room.rounds));
-  const streak = $derived(room.players.find((p) => p.id === contender)?.name ?? null);
+  const streak = $derived(contender ? displayName(room.players.find((p) => p.id === contender)?.name ?? contender) : null);
 </script>
 
 {#if streak}<p class="streak">{t('tong.streak', { name: streak })}</p>{/if}

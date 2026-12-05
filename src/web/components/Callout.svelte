@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { displayName } from '../lib/format';
   import { onMount } from 'svelte';
   import type { PlayEnvelope, RoomView } from '../../shared/protocol';
   import { fightReplies } from '../lib/action-animations';
@@ -11,7 +12,7 @@
 
   let { room }: { room: RoomView } = $props();
   const view = $derived(session.play?.view as Record<string, any> | null);
-  const nameOf = (id: string) => room.players.find(p => p.id === id)?.name ?? id;
+  const nameOf = (id: string) => displayName(room.players.find(p => p.id === id)?.name ?? id);
   const initials = (id: string) => nameOf(id).split(/\s+/).slice(0, 2).map(w => Array.from(w)[0]).join('');
   let lastCard = $state<number | null>(null);
   let medal = $state<string | null>(null);

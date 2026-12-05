@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { displayName } from '../lib/format';
   import { onDestroy } from 'svelte';
   import type { RoomView } from '../../shared/protocol';
   import { gameUis } from '../games';
@@ -47,10 +48,10 @@
     {@const total = room.totals[p.id] ?? 0}
     {@const info = view ? gameUi?.seat?.(view, p.id, t) ?? null : null}
     <div class="seat" data-animation-seat={p.id} class:turn={pending.has(p.id)} class:mine={p.id === youId} class:out={info?.out} role="listitem"
-      aria-label={`${p.name}${p.id === youId ? `, ${t('room.you')}` : ''}: ${fmt(total)} ${room.unit}${info?.cards !== undefined ? `, ${t('play.cardsLeft', { n: info.cards })}` : ''}${info?.text ? `, ${info.text}` : ''}${room.gameId === 'tong-its' && crown === p.id ? `, ${t('tong.streak', { name: p.name })}` : ''}`}>
+      aria-label={`${displayName(p.name)}${p.id === youId ? `, ${t('room.you')}` : ''}: ${fmt(total)} ${room.unit}${info?.cards !== undefined ? `, ${t('play.cardsLeft', { n: info.cards })}` : ''}${info?.text ? `, ${info.text}` : ''}${room.gameId === 'tong-its' && crown === p.id ? `, ${t('tong.streak', { name: displayName(p.name) })}` : ''}`}>
       <span class="top">
-        {#if crown === p.id}<span class="crown" title={room.gameId === 'tong-its' ? t('tong.streak', { name: p.name }) : undefined} aria-label={room.gameId === 'tong-its' ? t('tong.streak', { name: p.name }) : undefined}><Icon name="crown" size={12} /></span>{/if}
-        <span class="name">{p.name}</span>
+        {#if crown === p.id}<span class="crown" title={room.gameId === 'tong-its' ? t('tong.streak', { name: displayName(p.name) }) : undefined} aria-label={room.gameId === 'tong-its' ? t('tong.streak', { name: displayName(p.name) }) : undefined}><Icon name="crown" size={12} /></span>{/if}
+        <span class="name">{displayName(p.name)}</span>
         {#if info?.dealer}<span class="dealer" title={t('poker.dealer')}>D</span>{/if}
         <span class="dot" class:on={p.connected}></span>
       </span>
@@ -67,7 +68,7 @@
       </span>
       <span class="total num" class:pos={total > 0} class:neg={total < 0} aria-hidden="true"><AnimatedNumber value={total} /></span>
       {#if deltas[p.id]}<span class="delta num" class:pos={deltas[p.id]! > 0} class:neg={deltas[p.id]! < 0} aria-hidden="true">{fmt(deltas[p.id]!)}</span>{/if}
-      <VoiceClip playerId={p.id} name={p.name} small />
+      <VoiceClip playerId={p.id} name={displayName(p.name)} small />
       {#each session.reactions.filter((r) => r.from === p.id) as r (r.id)}<span class="react" aria-hidden="true">{r.phrase ? t(`phrase.${r.phrase}`) : r.emoji}</span>{/each}
     </div>
   {/each}

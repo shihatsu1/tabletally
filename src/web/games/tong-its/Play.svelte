@@ -18,6 +18,7 @@
   import { t } from '../../lib/i18n.svelte';
   import { callouts, pushBanners } from '../../lib/banners.svelte';
   import CardFan from '../../components/CardFan.svelte';
+  import { seatPlacement } from '../../lib/seat-placement';
   import PlayingCard from '../../components/PlayingCard.svelte';
   import HowToPlay from '../../components/HowToPlay.svelte';
 
@@ -79,8 +80,10 @@
   const canTakeNow = $derived(myTurn && view.phase === 'draw' && canTake);
   const useWith = $derived(canTakeNow && top !== undefined ? [...new Set(meldsContaining(view.hand, top).flat())].filter((c) => c !== top) : []);
   let pileOpen = $state(false);
+  /** Width a pile row needs at the hand's card floor and strip; wider than the dialog means it scrolls. */
+  const pileNeed = $derived.by(() => { const w = cardMinimum(orientation.height, 'hand', stageBasis(orientation)); return Math.ceil(w + Math.max(0, view.discards.length - 1) * w * .24 + 4); });
+  function newestInView(node: HTMLElement) { const box = node.parentElement; if (box) box.scrollLeft = box.scrollWidth; }
   const pileSize = $derived(cardMinimum(orientation.height, 'table', stageBasis(orientation)));
-  const resultSize = $derived(cardMinimum(orientation.height, 'result', stageBasis(orientation)));
   let sortOrder = $state<'rank' | 'suit'>(getItem('tt.tong.sort') === 'suit' ? 'suit' : 'rank');
   function changeSort() {
     sortOrder = sortOrder === 'rank' ? 'suit' : 'rank';
@@ -196,17 +199,17 @@
   const RULES = ['tong.rule.draw', 'tong.rule.meld', 'tong.rule.sapaw', 'tong.rule.discard', 'tong.rule.draw2', 'tong.rule.stock', 'tong.rule.tongits', 'tong.rule.helper'];
   const selectedGroup = $derived(held.melds.find(m => m.every(c => picked.includes(c))));
   const byOwner = $derived(view.players.map((id) => ({ id, melds: view.melds.filter((m) => m.owner === id) })));
-  const opponents = $derived(view.players.filter(id => id !== me));
+  // the same seats the table draws (counter-clockwise: the player after me is on my right)
+  const edgeOf = $derived(new Map(seatPlacement(view.players, me, true).map(p => [p.id, p.edge])));
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (pileOpen = false)} />
 <div class="ti" class:finished={view.done}>
   {#if pileOpen}
-    <div class="pilelist" style="--result-size: {resultSize}px" role="dialog" aria-label={t('tong.play.pileTitle', { n: view.discards.length })}>
-      <strong>{t('tong.play.pileTitle', { n: view.discards.length })}</strong>
-      <p class="dim small">{t('tong.play.pileOrder')}</p>
-      <div class="pilecards">{#each view.discards as c (c)}<PlayingCard card={c} size={resultSize} />{/each}</div>
-      <button type="button" class="ghost" onclick={() => (pileOpen = false)}>{t('room.closeMenu')}</button>
+    <div class="pilelist" role="dialog" aria-label={t('tong.play.pileTitle', { n: view.discards.length })}>
+      <div class="pilehead"><strong>{t('tong.play.pileTitle', { n: view.discards.length })} <span class="dim small">· {t('tong.play.pileOrder')}</span></strong><button type="button" class="ghost" onclick={() => (pileOpen = false)}>{t('room.closeMenu')}</button></div>
+      <!-- the same big, overlapped row as my hand (oldest left, newest right) -->
+      <div class="pilefan" style="--floor: {Math.ceil(cardMinimum(orientation.height, 'hand', stageBasis(orientation)) * 1.4536) + 6}px"><div class="pilescroll" use:newestInView style="min-width: {pileNeed}px"><CardFan cards={view.discards} maxW={200} label={t('tong.play.pileTitle', { n: view.discards.length })} /></div></div>
     </div>
   {/if}
   <Table {room} finished={view.done} decision={fightDecision} hideTools={fightDecision && myTurn}>
@@ -215,8 +218,8 @@
     {#if pot}
       <span class="potbox" class:hot={contender !== null} role="img" aria-label={`${t('tong.play.potIs', { n: pot.value, unit: pot.unit, chips: pot.chips })}. ${contender ? t('tong.streak', { name: nameOf(contender) }) : t('tong.noContender')}. ${t('tong.play.potDeals', { n: potDealsSince(room.rounds) + 1 })}`}>
         <span class="potwindow"><strong><AnimatedNumber value={pot.value} initial={pot.value - (room.setup as TongItsSetup).potAnte * view.players.length * stake} signed={false} /></strong> <small>{pot.unit}</small></span>
-        <span class="streak" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v7a5 5 0 0 1-10 0zM7 5H3v3a4 4 0 0 0 4 4m10-7h4v3a4 4 0 0 1-4 4M12 15v5m-4 1h8" fill="none" stroke="currentColor" stroke-width="2" /></svg>{contender ? 1 : 0}</span>
-        <span class="potdeals" aria-hidden="true">★×{potDealsSince(room.rounds) + 1}</span>
+        <span class="streak" title={t('tong.play.streakCaption', { n: contender ? 1 : 0 })} aria-hidden="true">{t('tong.play.streakCaption', { n: contender ? 1 : 0 })}</span>
+        <span class="potdeals" title={t('tong.play.dealsCaption', { n: potDealsSince(room.rounds) + 1 })} aria-hidden="true">{t('tong.play.dealsCaption', { n: potDealsSince(room.rounds) + 1 })}</span>
       </span>
     {/if}
     <span class="msg">{#if !view.done && !myTurn && view.phase !== 'fight'}<strong>{nameOf(view.toAct ?? view.turn)}</strong> <span class="phase-hint">{t('play.thinkingSuffix')}</span>{:else if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}<span class="phase-hint"> · {status}</span>{/if}{:else}{status}{/if}</span>
@@ -227,7 +230,7 @@
 
   <div class="mat">
     {#each byOwner as o (o.id)}
-      <section class="owner-area melds" class:own={o.id === me} class:left-owner={o.id === opponents[0]} class:right-owner={o.id === opponents[1]} aria-label={nameOf(o.id)}>
+      <section class="owner-area melds" class:own={o.id === me} class:left-owner={edgeOf.get(o.id) === 'left'} class:right-owner={edgeOf.get(o.id) === 'right'} aria-label={nameOf(o.id)}>
         <Melds melds={o.melds} blocked={view.drawBlocked.includes(o.id)} {gold} {newest} {canAdd} {layoff} label={m => `${t('tong.play.layoff')}: ${nameOf(o.id)}, ${m.cards.map(short).join(' ')}`} />
       </section>
     {/each}
@@ -255,7 +258,6 @@
             {:else}
               <button type="button" class="dtop unavailable" aria-label={t('tong.play.seePile', { n: view.discards.length })} onclick={() => (pileOpen = true)}><PlayingCard card={top} size={pileSize} /></button>
             {/if}
-            <button type="button" class="dcount" aria-label={t('tong.play.seePile', { n: view.discards.length })} onclick={() => (pileOpen = true)}>{view.discards.length}</button>
           </span>
         {:else}<span class="dim">—</span>{/if}
       </span>
@@ -314,13 +316,14 @@
         <button type="button" class="ghost" onclick={() => { choosing = false; picked = []; }}>{t('tong.play.cancel')}</button>
       </div>
     {:else if myTurn && view.phase === 'draw'}
-      <div class="row">
-        <button type="button" class="ghost" {...reasoned(canFight ? null : t('reason.cannotDraw'))} aria-label={t('tong.play.callDraw')} onclick={() => { if (!canFight) return; send({ t: 'fight' }); }}>{t('tong.play.drawFight')}</button>
-        {#if canTakeNow}<button type="button" onclick={tapDiscard} aria-label={t('tong.play.takeDiscard')}>{t('tong.play.take')}</button>{/if}
-      </div>
+      <!-- Draw / Fight only exists when it can be called (you have shown a meld and nobody laid off onto it); Take only when the top discard makes a meld -->
+      {#if canFight || canTakeNow}<div class="row">
+        {#if canFight}<button type="button" class="ghost" aria-label={t('tong.play.callDraw')} onclick={() => send({ t: 'fight' })}>{t('tong.play.drawFight')}</button>{/if}
+        {#if canTakeNow}<button type="button" onclick={tapDiscard} aria-label={t('tong.play.takeDiscard')}>{t('tong.play.take')}</button>
+        <button type="button" class="ghost" aria-label={t('tong.play.seePile', { n: view.discards.length })} onclick={() => (pileOpen = true)}>{t('tong.play.pileBtn')}</button>{/if}
+      </div>{/if}
     {:else if myTurn && view.phase === 'play'}
       <div class="row">
-        <button type="button" class="ghost" {...reasoned(canFight ? null : t('reason.cannotDraw'))} aria-label={t('tong.play.callDraw')} onclick={() => { if (!canFight) return; send({ t: 'fight' }); }}>{t('tong.play.drawFight')}</button>
         {#if meldOk}<button type="button" class="primary" onclick={() => send({ t: 'meld', cards: chosen })}>{t('tong.play.meld')}</button>{/if}
         {#if kind === 'set' && chosen.length === 4 && meldOk}<button type="button" aria-label={t('tong.play.meldSecret')} onclick={() => send({ t: 'meld', cards: chosen, hidden: true })}>{t('tong.play.secretBtn')}</button>{/if}
         <!-- laying off is optional: a card that fits a meld can still be discarded -->
@@ -347,7 +350,7 @@
   @keyframes fight-flash { 0%, 100% { opacity: 0; } 25%, 75% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .fight-flash { animation: none; } }
   .fight-actions span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .fight-actions button { min-height: 44px; }
+  .fight-actions button { min-height: 44px; min-width: 44px; }
   .rail-controls, .row { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .rail-controls { justify-content: center; }
   .row { flex: 0 1 auto; }
@@ -381,7 +384,6 @@
   .dtop { position: absolute; left: 10px; top: 0; padding: 0; min-width: 44px; min-height: 44px; border: 0; border-radius: 5px; background: none; }
   .unavailable :global(.card) { filter: brightness(.65); }
   .dtop.on { transform: translateY(-4px); }
-  .dcount { position: absolute; top: 50%; right: 0; transform: translateY(-50%); z-index: 4; width: 44px; height: 44px; min-height: 44px; padding: 0; border-radius: 50%; color: var(--cream); background: var(--felt-900); border: 1px solid var(--brass); font-size: .75rem; }
   .potbox { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 7px; border: 2px solid #a97842; border-radius: 7px; background: repeating-linear-gradient(3deg, #79502f 0 3px, #684124 3px 6px); box-shadow: 0 2px 2px #0008; color: #ffe8a4; font-size: .72rem; line-height: 1.2; }
   .potwindow { background: #24180f; border: 1px solid #c69556; text-align: center; border-radius: 3px; }
   .potwindow :global(.num) { color: inherit; }
@@ -389,9 +391,16 @@
   .streak { display: inline-flex; align-items: center; gap: 2px; padding-left: 4px; }
   .potbox.hot { border-color: #ff9a78; background: #772f24; box-shadow: 0 0 10px #f3654e88; }
   .potdeals { font-weight: 800; color: #efce7a; }
-  .pilelist { position: absolute; z-index: 25; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(540px, 90%); height: 95%; display: flex; flex-direction: column; padding: 12px; border-radius: 12px; border: 1px solid var(--brass); background: var(--felt-900); color: var(--cream); box-shadow: 0 8px 24px #0008; }
-  .pilecards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); justify-items: center; gap: 0 6px; margin: 4px 0; flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); padding-bottom: calc(var(--result-size) * 1.4536); }
-  .pilelist > button { min-height: 44px; }
+  /* a narrow header slot: keep the pot amount whole and drop the extras instead of clipping it */
+  @container (width < 330px) { .streak, .potdeals { display: none; } }
+  @container (width < 120px) { .status .msg { display: none; } }
+  .pilelist { position: absolute; z-index: 25; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(86%, 980px); display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--brass); background: var(--felt-900); color: var(--cream); box-shadow: 0 8px 24px #0008; }
+  .pilelist p { margin: 0; }
+  .pilehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .pilehead strong { min-width: 0; }
+  .pilefan { flex: none; height: max(var(--hand, 150px), var(--floor)); position: relative; overflow-x: auto; overflow-y: hidden; }
+  .pilescroll { height: 100%; position: relative; }
+  .pilelist button { min-height: 44px; flex: none; }
   .reveal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 0; gap: 4px; }
   .ti.finished :global(.centre > .mat) { display: none; }
   .rv { padding: 6px; border: 1px solid var(--line); border-radius: 10px; }
@@ -431,7 +440,8 @@
     :global(.stage:not([data-large])) .ti:not(.finished) .mat { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, .6fr); }
     :global(.stage:not([data-large])) .ti:not(.finished) .left-owner { grid-column: 1; grid-row: 1; }
     :global(.stage:not([data-large])) .ti:not(.finished) .right-owner { grid-column: 3; grid-row: 1; }
-    :global(.stage:not([data-large])) .ti:not(.finished) .owner-area.own { grid-column: 1; grid-row: 2; }
-    :global(.stage:not([data-large])) .ti:not(.finished) .piles { grid-column: 2; grid-row: 1 / 3; }
+    /* my melds get the whole row under the piles, so they sit in one row instead of piling up in a corner */
+    :global(.stage:not([data-large])) .ti:not(.finished) .owner-area.own { grid-column: 1 / -1; grid-row: 2; }
+    :global(.stage:not([data-large])) .ti:not(.finished) .piles { grid-column: 2; grid-row: 1; }
   }
 </style>

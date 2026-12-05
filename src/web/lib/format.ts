@@ -21,3 +21,6 @@ export function formatCompact(n: number): string {
   const rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
   return `${sign}${rounded}${units[unit]}`;
 }
+
+/** Player names are formatted for display only. */
+export const displayName = (name: string): string => name.toLocaleUpperCase('en-US');

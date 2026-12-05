@@ -11,6 +11,19 @@
 
 All notable changes to TableTally. Dates are in Asia/Tokyo. Codes in brackets are the findings of the 2026-11-14 pre-release audit.
 
+## Tong-its screen fixes, payout details, counter-clockwise seats (unreleased, 2026-12-05, later)
+
+- **Scores** on seat tiles show the number only; green is up, red is down (no + or -). Screen readers still hear the signed total.
+- **Turn timer** moved from the header into the avatar circle of the player whose turn it is (digits replace the initial; with no limit just the ring). The turn light is a bright pulsing gold ring that no longer clips at the stage edge.
+- **Draw / Fight** is shown only when it can be called (a meld shown, nobody laid off onto it, start of the turn); Take only when the top discard makes a meld; the discard-count circle is gone (the Pile button or a tap on the top card opens the pile).
+- **Melds** never collapse into a "+N" chip: every meld is shown, wrapping onto overlapping rows (a fixed visible strip per card, the full index incl. "10" readable); an area too short for all rows scrolls. The draw-blocked lock is a badge inside its own meld.
+- **Discard pile** view is the same big overlapped row as the hand, scrolling sideways if very long.
+- **Payout details**: every round in the Points sheet opens with a table (categories as rows, players as columns, Total row; green/red, crown on the winner), newest round open first, available for all rounds. Rounds without a breakdown keep the old totals list. `src/web/lib/payout.ts`, `PayoutTable.svelte`, `test/payout.test.ts`.
+- **Names are shown in capitals** everywhere (display only; stored names are unchanged).
+- **Tong-its is counter-clockwise** (Pagat: "play is counterclockwise"): the player after you sits on your right (`seatPlacement(..., counterClockwise)`); the other games are unchanged.
+- Header pot chip captions ("Streak", "Deals"), Points button no longer shows an unlabelled round count, Points sheet uses the full width with aligned rows and a scroll fade, the hand runs on through the bottom safe-area band, seat text clears the rim, Pusoy keeps a header countdown while it waits for others.
+- Layout checker: scores are expected without a sign; sideways scrollers and the bleeding hand are not flagged.
+
 ## Table-first layout (unreleased, 2026-12-05)
 
 The play screen of all four games is now table-first: the felt fills the screen, opponents are corner badges (avatar left, name, status and score beside it), my own badge is the avatar, a YOU tag and my score, the action buttons sit on the table rim, and the hand is flush to the bottom edge. The in-hand screen is dark in both colour schemes. Below 640 px wide the tools column rides above the hand so a 13-card hand keeps its width. Large text mode, result screens and narrow upright windows keep the earlier flow layout. A loser who folds a challenged Tong-its Draw now pays the ordinary win amount, not the challenge premium. Pusoy royalties default to row losers only for new tables.
