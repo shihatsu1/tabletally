@@ -98,7 +98,7 @@ export function payoutMovements(delta: Record<string, number>): Movement[] {
 export function fightReplies(before: View, after: View): Record<string, 'fold' | 'challenge'> {
   const replies: Record<string, 'fold' | 'challenge'> = { ...(after.fight?.replies ?? before.fight?.replies ?? {}) };
   if (!after.done || !before.fight || !before.toAct) return replies;
-  if (after.end?.ending === 'normal') replies[before.toAct] = 'fold';
+  if (after.end?.ending === 'normal' || after.end?.folded?.includes(before.toAct)) replies[before.toAct] = 'fold';
   else if (after.end?.ending === 'challenge' && (!Object.values(replies).includes('challenge') || after.end.winner === before.toAct)) replies[before.toAct] = 'challenge';
   return replies;
 }

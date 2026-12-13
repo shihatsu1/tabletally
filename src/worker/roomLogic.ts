@@ -622,15 +622,19 @@ export function playEnvelope(s: RoomState, playerId: string | null): PlayEnvelop
   const engine = getEngine(s.gameId);
   if (!engine || !s.play) return null;
   const who = engine.toAct(s.play.state);
+  const view = engine.viewFor(s.play.state, playerId);
+  const visibleActor = engine.visibleActor ? engine.visibleActor(view) : who;
+  const privateActor = who !== null && visibleActor === null;
   return {
-    view: engine.viewFor(s.play.state, playerId),
+    view,
     revision: s.play.moves,
     transitions: (s.play.animationHistory ?? []).map((transition) => ({ revision: transition.revision, before: engine.viewFor(transition.before, playerId), after: engine.viewFor(transition.after, playerId) })),
     stake: s.play.stake,
     handNo: s.play.handNo,
-    toAct: who,
-    pending: pendingOf(s),
-    turnEndsAt: s.play.turnStartedAt !== null && s.play.turnMs > 0 ? s.play.turnStartedAt + turnLimitMs(s) : null,
+    toAct: visibleActor,
+    ...(privateActor ? { waitingForReply: true } : {}),
+    pending: privateActor ? [] : pendingOf(s),
+    turnEndsAt: !privateActor && s.play.turnStartedAt !== null && s.play.turnMs > 0 ? s.play.turnStartedAt + turnLimitMs(s) : null,
     unscored: s.play.unscored === true,
   };
 }

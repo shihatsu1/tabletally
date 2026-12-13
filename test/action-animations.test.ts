@@ -89,4 +89,6 @@ it('recovers a terminal fight answer only when the public outcome identifies it'
   expect(fightReplies(before, { done: true, end: { winner: 'c', ending: 'challenge' } })).toEqual({ b: 'fold', c: 'challenge' });
   const challenged = { ...before, fight: { caller: 'a', replies: { b: 'challenge' } } };
   expect(fightReplies(challenged, { done: true, end: { winner: 'a', ending: 'challenge' } })).toEqual({ b: 'challenge' });
+  const concealedChallenge = { ...before, fight: { caller: 'a', replies: {} } };
+  expect(fightReplies(concealedChallenge, { done: true, end: { winner: 'b', ending: 'challenge', folded: ['c'] } })).toEqual({ c: 'fold' });
 });

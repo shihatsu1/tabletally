@@ -5,7 +5,7 @@
   import Sheet from './Sheet.svelte';
   import InSheet from './InSheet.svelte';
   import Callout from './Callout.svelte';
-  import { PHRASES } from '../../shared/protocol';
+  import { isPlayRunning, PHRASES } from '../../shared/protocol';
   import { callouts } from '../lib/banners.svelte';
   import Table from './Table.svelte';
   import { gameUis } from '../games';
@@ -19,7 +19,7 @@
   const gameUi = $derived(gameUis[room.gameId]);
   const play = $derived(session.play);
   const winner = $derived(room.rounds.length ? gameUi?.winnerOf(room.rounds.at(-1)!, room.setup) : null);
-  const over = $derived(play !== null && play.toAct === null);
+  const over = $derived(play !== null && !isPlayRunning(play));
   // Pusoy: the win/loss phrases would give the result away before the rows are compared
   let phrasesReady = $state(true);
   $effect(() => {

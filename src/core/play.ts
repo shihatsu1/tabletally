@@ -27,6 +27,8 @@ export interface PlayEngine<Setup = any, State = any, Move = any, View = any> {
   stakeless?: boolean;
   /** Who must act now, or null when the hand is over. For simultaneous games, the first player still to act. */
   toAct(state: State): string | null;
+  /** Optional viewer-facing actor. Return null to keep the actor private while the hand continues. */
+  visibleActor?(view: View): string | null;
   /** Simultaneous games (everyone acts at once, in secret): everyone who still has to act. Default: just `toAct`. */
   pending?(state: State): string[];
   /**

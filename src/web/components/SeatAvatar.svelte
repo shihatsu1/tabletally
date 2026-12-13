@@ -5,7 +5,7 @@
   import type { PkView } from '../../games/poker/engine';
   import { displayName } from '../lib/format';
   import { onDestroy } from 'svelte';
-  import type { RoomView } from '../../shared/protocol';
+  import { isPlayRunning, type RoomView } from '../../shared/protocol';
   import { gameUis } from '../games';
   import { fmt, formatCompact } from '../lib/format';
   import { t } from '../lib/i18n.svelte';
@@ -29,7 +29,7 @@
     return top > 0 && tied.length === 1 ? tied[0]!.id : null;
   });
 
-  const handWinner = $derived(session.play?.toAct === null && room.rounds.length ? gameUi?.winnerOf(room.rounds.at(-1)!, room.setup) : null);
+  const handWinner = $derived(session.play !== null && !isPlayRunning(session.play) && room.rounds.length ? gameUi?.winnerOf(room.rounds.at(-1)!, room.setup) : null);
   const crown = $derived(room.gameId === 'tong-its' ? potContender(room.rounds) : leader);
 
   // After a hand is recorded, show each seat's gain or loss for a moment.

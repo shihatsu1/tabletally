@@ -270,6 +270,39 @@ describe('how a hand ends', () => {
     expect(E.validate(s, 'A', { t: 'fight' })[0]).toMatch(/after showing a meld/);
   });
 
+  it.each([true, false])('lets a player with only a concealed four answer a Draw (challenge: %s)', (challenge) => {
+    const secret = [C('S', 7), C('H', 7), C('D', 7), C('C', 7)];
+    const responderHand = [...secret, C('H', 4)];
+    const melds = [{ id: 1, owner: 'A', kind: 'set' as const, cards: [C('S', 2), C('H', 2), C('D', 2)], hidden: false }];
+    let s = base({ hands: {
+      A: [C('S', 9)],
+      B: [C('S', 3), C('H', 3), C('D', 3), C('C', 1)],
+      C: responderHand,
+    }, melds, nextMeld: 2 });
+    expect(E.validate({ ...s, turn: 'C' }, 'C', { t: 'fight' })[0]).toMatch(/after showing a meld/);
+
+    s = ok(s, 'A', { t: 'fight' });
+    expect(E.toAct(s)).toBe('C');
+    const callerView = E.viewFor(s, 'A');
+    expect(callerView).toMatchObject({ phase: 'fight', toAct: null, hand: [C('S', 9)], opened: ['A'] });
+    expect(E.viewFor(s, 'C').toAct).toBe('C');
+    expect(callerView.melds).toHaveLength(1);
+    expect(callerView.hands).toBeUndefined();
+    expect(E.validate(s, 'B', { t: 'respond', challenge: true })[0]).toMatch(/not your turn/);
+
+    s = ok(s, 'C', { t: 'respond', challenge });
+    if (challenge) {
+      expect(s.end).toEqual({ winner: 'C', ending: 'challenge', folded: ['B'] });
+      expect(E.result(s)).toMatchObject({ winner: 'C', burned: ['B'], secrets: 1 });
+      expect(E.viewFor(s, 'A').hands?.C).toEqual(responderHand);
+    } else {
+      expect(s.end).toEqual({ winner: 'A', ending: 'normal', folded: ['B', 'C'] });
+      expect(E.result(s)).toMatchObject({ winner: 'A', burned: ['B'] });
+      expect(E.viewFor(s, 'A').hands?.C).toBeUndefined();
+      expect(E.viewFor(s, 'C').hands).toEqual({ C: responderHand });
+    }
+  });
+
   it('a challenge: lowest hand total wins, ties go to the challenger', () => {
     const melds = [
       { id: 1, owner: 'A', kind: 'set' as const, cards: [C('S', 2), C('H', 2), C('D', 2)], hidden: false },

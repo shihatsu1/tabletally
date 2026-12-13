@@ -2,6 +2,7 @@
   import { displayName } from '../lib/format';
   import { onDestroy, onMount } from 'svelte';
   import { getEngine } from '../../games/engines';
+  import { isPlayRunning } from '../../shared/protocol';
   import { gameUis } from '../games';
   import { showResult, resetCallouts, callouts } from '../lib/banners.svelte';
   import { celebrateRound } from '../lib/effects.svelte';
@@ -80,7 +81,7 @@
   let hostBack = $state(false);
   const keyOk = $derived(/^[A-Z2-9]{12}$/.test(keyText.replace(/[\s-]/g, '').toUpperCase()));
   const reclaim = () => send({ t: 'reclaim', key: keyText.replace(/[\s-]/g, '').toUpperCase() });
-  const handRunning = $derived(session.play !== null && session.play.toAct !== null);
+  const handRunning = $derived(isPlayRunning(session.play));
   const levels = ['easy', 'normal', 'hard'] as const;
   // Hands that start from the last hand's chips (poker) cannot be voided.
   const linked = $derived(room !== null && getEngine(room.gameId)?.linkedHands === true);

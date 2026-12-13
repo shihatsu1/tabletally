@@ -10,9 +10,10 @@ import {
   wakeAt,
   type RoomState,
 } from '../src/worker/roomLogic';
-import { parseClientMessage } from '../src/shared/protocol';
+import { isPlayRunning, parseClientMessage } from '../src/shared/protocol';
+import { makeCard } from '../src/games/cards';
 import type { PdView } from '../src/games/pusoy-dos/engine';
-import { meldsContaining } from '../src/games/tong-its/engine';
+import { meldsContaining, type TiState, type TiView } from '../src/games/tong-its/engine';
 import { pusoyEngine } from '../src/games/pusoy/engine';
 
 
@@ -333,12 +334,49 @@ describe('Tong-its in the app', () => {
     if (!r.ok) throw new Error(r.message);
     return r.value;
   };
-  type TiView = import('../src/games/tong-its/engine').TiView;
   const humanMove = (e: ReturnType<typeof playEnvelope>) => {
     // what the engine would do for a player who ran out of time: always legal
     const v = e!.view as TiView;
     return v.phase === 'fight' ? { t: 'respond', challenge: false } : v.phase === 'draw' ? { t: 'draw', from: 'stock' } : v.mustMeld !== null ? null : { t: 'discard', card: v.hand[0] };
   };
+
+  it('sends concealed-four fight turns and replies only to the responder', () => {
+    let room = tong([]);
+    const guest = joinRoom(room, H.a, 'B', T0);
+    if (!guest.ok) throw new Error(guest.message);
+    room = guest.value.state;
+    const third = joinRoom(room, H.b, 'C', T0);
+    if (!third.ok) throw new Error(third.message);
+    room = third.value.state;
+    room = ok(applyMessage(room, host(room), { t: 'deal', stake: 1, turnSeconds: 30 }, T0 + 10, 7));
+    const state = room.play!.state as TiState;
+    room.play!.state = {
+      ...state,
+      turn: 'p1', phase: 'draw', end: null,
+      melds: [
+        { id: 1, owner: 'p1', kind: 'set', cards: [0, 1, 2].map((suit) => makeCard(suit, 2)), hidden: false },
+        { id: 2, owner: 'p3', kind: 'set', cards: [0, 1, 2].map((suit) => makeCard(suit, 3)), hidden: false },
+      ],
+      hands: {
+        p1: [makeCard(0, 9)],
+        p2: [...[0, 1, 2, 3].map((suit) => makeCard(suit, 7)), makeCard(1, 4)],
+        p3: [makeCard(0, 8)],
+      },
+    } satisfies TiState;
+
+    room = ok(applyMessage(room, host(room), { t: 'move', move: { t: 'fight' } }, T0 + 20));
+    const publicPlay = playEnvelope(room, 'p1')!;
+    expect(publicPlay).toMatchObject({ toAct: null, pending: [], waitingForReply: true, turnEndsAt: null, view: { phase: 'fight', toAct: null } });
+    expect(isPlayRunning(publicPlay)).toBe(true);
+    expect(publicPlay.transitions?.at(-1)?.after).toMatchObject({ toAct: null });
+    expect(playEnvelope(room, 'p2')).toMatchObject({ toAct: 'p2', pending: ['p2'], turnEndsAt: T0 + 30_020, view: { toAct: 'p2' } });
+
+    room = ok(applyMessage(room, actorFor(room, H.a), { t: 'move', move: { t: 'respond', challenge: false } }, T0 + 30));
+    const nextPublicPlay = playEnvelope(room, 'p1')!;
+    expect(nextPublicPlay.toAct).toBe('p3');
+    expect((nextPublicPlay.view as TiView).fight?.replies).toEqual({});
+    expect((playEnvelope(room, 'p2')!.view as TiView).fight?.replies).toEqual({ p2: 'fold' });
+  });
 
   it('keeps the same deadline after drawing and starts a new one after discarding', () => {
     let d = ok(applyMessage(tong(), host(tong()), { t: 'deal', stake: 1, turnSeconds: 30 }, T0 + 10, 7));

@@ -6,8 +6,8 @@
  * - A turn: draw from the stock, or take the top discard if it makes a meld with your hand (you must show that
  *   meld at once). Then you may show melds (sets of 3-4 of a rank, runs of 3+ in one suit, ace low) and lay off
  *   cards onto any shown meld (sapaw). Then discard. A four-of-a-kind can be shown face down as a secret.
- * - At the start of your turn, if you have shown a meld, you may call Draw (a fight): the others fold, or the
- *   ones who have shown a meld may challenge. Lowest hand total wins; a tie goes to the challenger.
+ * - At the start of your turn, if you have shown a meld, you may call Draw (a fight). Players who have shown
+ *   a meld or hold a secret four of a kind may fold or challenge. Lowest hand total wins; a tie goes to the challenger.
  * - Using every card (melds, lay-offs, last discard) ends the hand: Tong-its.
  * - When the last stock card has been drawn and that player has discarded, the hand ends: lowest total among
  *   players who have shown a meld or still hold a secret four of a kind wins. Ties favor the last drawer,
@@ -139,7 +139,7 @@ export interface TiView {
   counts: Record<string, number>;
   turn: string;
   phase: Phase;
-  /** Who must act now (the caller's turn, or the next player who has to answer a fight). */
+  /** Who must act now. A responder with only a concealed four sees their own turn. */
   toAct: string | null;
   drew: 'stock' | 'discard' | null;
   drawnCard: Card | null;
@@ -172,7 +172,7 @@ function heldSecrets(cards: readonly Card[]): number {
 
 const safeFromBurn = (s: TiState, id: string): boolean => openedBy(s, id) || heldSecrets(s.hands[id] as Card[]) > 0;
 
-/** Who must act now: the player on turn, or the next opened player who still has to answer a fight. */
+/** Who must act now: the player on turn, or the next eligible player who still has to answer a fight. */
 function actor(s: TiState): string | null {
   if (s.phase === 'over') return null;
   if (s.phase === 'fight' && s.fight) return pendingResponder(s);
@@ -185,7 +185,7 @@ function pendingResponder(s: TiState): string | null {
   const i = s.players.indexOf(fight.caller);
   for (let k = 1; k < s.players.length; k++) {
     const id = s.players[(i + k) % s.players.length] as string;
-    if (openedBy(s, id) && fight.replies[id] === undefined) return id;
+    if (fight.replies[id] === undefined && safeFromBurn(s, id)) return id;
   }
   return null;
 }
@@ -329,7 +329,7 @@ function lowest(s: TiState, order: readonly string[]): string {
 function resolveFight(s: TiState): TiState {
   const fight = s.fight as NonNullable<TiState['fight']>;
   const challengers = s.players.filter((id) => fight.replies[id] === 'challenge');
-  // Everyone who did not challenge folded (players with no meld shown fold on their own): their cards stay hidden.
+  // Players who folded or were ineligible to answer keep their cards hidden.
   const folded = s.players.filter((id) => id !== fight.caller && fight.replies[id] !== 'challenge');
   if (challengers.length === 0) return finish(s, fight.caller, 'normal', folded);
   // A tie goes to the challenger, and between challengers to the one who answers first after the caller.
@@ -415,7 +415,6 @@ function apply(state: TiState, pid: string, move: TiMove): TiState {
     case 'fight': {
       s.phase = 'fight';
       s.fight = { caller: pid, replies: {} };
-      // Players with no meld shown cannot challenge, so they fold on their own.
       return pendingResponder(s) === null ? resolveFight(s) : s;
     }
     case 'respond': {
@@ -430,6 +429,14 @@ function apply(state: TiState, pid: string, move: TiMove): TiState {
 function viewFor(s: TiState, pid: string | null): TiView {
   const over = s.phase === 'over';
   const foldedIds = s.end?.folded ?? [];
+  const who = actor(s);
+  const opened = s.players.filter((id) => openedBy(s, id));
+  const privateResponder = s.phase === 'fight' && who !== null && who !== pid && !opened.includes(who);
+  // A reply from someone with no meld on the table would give away their concealed four.
+  const fight = s.fight && {
+    caller: s.fight.caller,
+    replies: Object.fromEntries(Object.entries(s.fight.replies).filter(([id]) => id === pid || opened.includes(id))),
+  };
   const counts: Record<string, number> = {};
   for (const id of s.players) counts[id] = (s.hands[id] as Card[]).length;
   const view: TiView = {
@@ -439,7 +446,7 @@ function viewFor(s: TiState, pid: string | null): TiView {
     counts,
     turn: s.turn,
     phase: s.phase,
-    toAct: actor(s),
+    toAct: privateResponder ? null : who,
     drew: s.drew,
     // What you drew is private to you; everyone sees only which pile it came from (`drew`).
     drawnCard: pid === s.turn ? s.drawnCard : null,
@@ -452,8 +459,8 @@ function viewFor(s: TiState, pid: string | null): TiView {
       const show = !m.hidden || m.owner === pid || (over && !foldedIds.includes(m.owner) && !(pid !== null && foldedIds.includes(pid)));
       return { id: m.id, owner: m.owner, kind: m.kind, cards: show ? m.cards : [], hidden: m.hidden, size: m.cards.length };
     }),
-    opened: s.players.filter((id) => openedBy(s, id)),
-    fight: s.fight,
+    opened,
+    fight,
     sagasa: s.sagasa,
     drawBlocked: [...(s.drawBlocked ?? [])],
     done: over,
@@ -619,6 +626,7 @@ export const tongItsEngine: PlayEngine<TongItsSetup, TiState, TiMove, TiView> & 
 } = {
   start,
   toAct: actor,
+  visibleActor: (view) => view.toAct,
   validate,
   apply,
   viewFor,

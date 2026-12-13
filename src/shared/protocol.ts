@@ -118,14 +118,20 @@ export interface PlayEnvelope {
   view: unknown;
   stake: number;
   handNo: number;
-  /** Whose turn it is, or null when the hand is over. */
+  /** Whose turn the viewer may see, or null when the actor is private or the hand is over. */
   toAct: string | null;
+  /** The hand is still active when the viewer cannot see whose turn it is. */
+  waitingForReply?: true;
   /** Everyone who still has to act (several at once in games where everyone sets a hand in secret). */
   pending: string[];
   /** When the current turn runs out (server time), or null when there is no time limit. */
   turnEndsAt: number | null;
   /** True when the finished hand could not be added to the totals. */
   unscored: boolean;
+}
+
+export function isPlayRunning(play: PlayEnvelope | null): boolean {
+  return play !== null && (play.toAct !== null || play.waitingForReply === true);
 }
 
 export type ServerMessage =

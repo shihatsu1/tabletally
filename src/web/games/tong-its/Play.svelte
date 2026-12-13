@@ -301,7 +301,7 @@
   {#if fightDecision && view.fight}
     <div class="fight-actions">
       {#if myTurn}<span class="fight-text">{t('tong.play.calledShort', { name: nameOf(view.fight.caller) })}{#if fightFlash}<strong class="fight-flash">{t('callout.fight')}</strong>{/if}</span><button type="button" class="stop fold" onclick={() => respond(false)}>{t('tong.play.fold')}</button><button type="button" class="go challenge" bind:this={challengeButton} onclick={() => respond(true)}>{t('tong.play.challenge')}</button>
-      {:else}<span class="fight-text">{t('tong.play.waitingAnswer', { name: nameOf(view.toAct ?? view.turn) })}{#if fightFlash}<strong class="fight-flash">{t('callout.fight')}</strong>{/if}</span>{/if}
+      {:else}<span class="fight-text">{view.toAct === null ? t('tong.play.waitingReplies') : t('tong.play.waitingAnswer', { name: nameOf(view.toAct) })}{#if fightFlash}<strong class="fight-flash">{t('callout.fight')}</strong>{/if}</span>{/if}
     </div>
   {:else if me !== null}
     <div class="rail-controls">
