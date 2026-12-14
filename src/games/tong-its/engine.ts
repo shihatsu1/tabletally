@@ -5,20 +5,21 @@
  * - 3 players, 52 cards. The dealer gets 13 and opens by discarding; the others get 12. The rest is the stock.
  * - A turn: draw from the stock, or take the top discard if it makes a meld with your hand (you must show that
  *   meld at once). Then you may show melds (sets of 3-4 of a rank, runs of 3+ in one suit, ace low) and lay off
- *   cards onto any shown meld (sapaw). Then discard. A four-of-a-kind can be shown face down as a secret.
+ *   cards onto any shown meld (sapaw). Then discard. A four-of-a-kind or a run of five or more is a secret: it can be
+ *   kept in hand or shown face down.
  * - At the start of your turn, if you have shown a meld, you may call Draw (a fight). Players who have shown
- *   a meld or hold a secret four of a kind may fold or challenge. Lowest hand total wins; a tie goes to the challenger.
+ *   a meld or hold a secret may fold or challenge. Lowest hand total wins; a tie goes to the challenger.
  * - Using every card (melds, lay-offs, last discard) ends the hand: Tong-its.
  * - When the last stock card has been drawn and that player has discarded, the hand ends: lowest total among
- *   players who have shown a meld or still hold a secret four of a kind wins. Ties favor the last drawer,
+ *   players who have shown a meld or still hold a secret wins. Ties favor the last drawer,
  *   then the tied player whose turn would have come next.
- * - Players who never showed a meld are burned unless they still hold a secret four of a kind at the end.
+ * - Players who never showed a meld are burned unless they still hold a secret at the end.
  */
 import type { BotLevel, PlayEngine } from '../../core/play';
 import { makeRng, rngFrom, shuffle, type Rng } from '../../core/rng';
 import type { Card } from '../cards';
 import { rankOf, suitOf } from '../cards';
-import { bestDeadwood, discardAdvice, organize, pointsOf, resultArrangement } from './hand';
+import { bestDeadwood, discardAdvice, organize, pointsOf, resultArrangement, concealedSecrets, isSecretMeld, secretMelds } from './hand';
 import type { Ending, TongItsInput, TongItsSetup } from './index';
 import { isInt } from '../../core/check';
 
@@ -139,7 +140,7 @@ export interface TiView {
   counts: Record<string, number>;
   turn: string;
   phase: Phase;
-  /** Who must act now. A responder with only a concealed four sees their own turn. */
+  /** Who must act now. A responder with only a concealed secret sees their own turn. */
   toAct: string | null;
   drew: 'stock' | 'discard' | null;
   drawnCard: Card | null;
@@ -163,14 +164,8 @@ export interface TiView {
 const without = (cards: readonly Card[], drop: readonly Card[]): Card[] => cards.filter((c) => !drop.includes(c));
 const openedBy = (s: Pick<TiState, 'melds'>, id: string): boolean => s.melds.some((m) => m.owner === id);
 
-/** Undeclared sets stay private in the hand; no move or public meld is needed. */
-function heldSecrets(cards: readonly Card[]): number {
-  const ranks = new Map<number, number>();
-  for (const card of cards) ranks.set(rankOf(card), (ranks.get(rankOf(card)) ?? 0) + 1);
-  return [...ranks.values()].filter((count) => count === 4).length;
-}
-
-const safeFromBurn = (s: TiState, id: string): boolean => openedBy(s, id) || heldSecrets(s.hands[id] as Card[]) > 0;
+// Undeclared secrets stay private in the hand; no move or public meld is needed.
+const safeFromBurn = (s: TiState, id: string): boolean => openedBy(s, id) || concealedSecrets(s.hands[id] as Card[]) > 0;
 
 /** Who must act now: the player on turn, or the next eligible player who still has to answer a fight. */
 function actor(s: TiState): string | null {
@@ -252,7 +247,7 @@ function validate(s: TiState, pid: string, raw: unknown): string[] {
       const kind = meldKind(cards);
       if (!kind) return ['those cards are not a meld'];
       if (m.hidden !== undefined && typeof m.hidden !== 'boolean') return ['bad move'];
-      if (m.hidden === true && !(kind === 'set' && cards.length === 4)) return ['only four of a kind can be shown face down'];
+      if (m.hidden === true && !isSecretMeld(kind, cards.length)) return ['only four of a kind or a run of five or more can be shown face down'];
       return keepsDiscardMeld(s.mustMeld, hand, s.melds, cards) ? [] : ['keep the cards you need to show the discard you took'];
     }
     case 'sapaw': {
@@ -432,7 +427,7 @@ function viewFor(s: TiState, pid: string | null): TiView {
   const who = actor(s);
   const opened = s.players.filter((id) => openedBy(s, id));
   const privateResponder = s.phase === 'fight' && who !== null && who !== pid && !opened.includes(who);
-  // A reply from someone with no meld on the table would give away their concealed four.
+  // A reply from someone with no meld on the table would give away their concealed secret.
   const fight = s.fight && {
     caller: s.fight.caller,
     replies: Object.fromEntries(Object.entries(s.fight.replies).filter(([id]) => id === pid || opened.includes(id))),
@@ -486,18 +481,16 @@ function result(s: TiState): Record<string, unknown> | null {
   if (ending === 'challenge' && folders.length > 0) input.folded = folders;
   const aces = [...(s.hands[winner] as Card[]), ...mine.flatMap((m) => m.cards)].filter((c) => rankOf(c) === 1).length;
   let secrets = mine.filter((m) => m.hidden).length;
-  let longRuns = mine.filter((m) => m.kind === 'run' && m.cards.length >= 5).length;
+  // A face-down run already counts as a secret, so only face-up ones count as long runs.
+  const longRuns = mine.filter((m) => !m.hidden && m.kind === 'run' && m.cards.length >= 5).length;
   // An automatic Tong-its (0 points) can end the hand while melds are still in the winner's hand. They count as
-  // if laid down: a four of a kind never shown is a secret set, and a run of five or more is a long run. Of the
+  // if laid down, and since they were never shown, a four of a kind or a run of five or more is a secret. Of the
   // ways to group the hand, the one with the most of these is used.
   const held = s.hands[winner] as Card[];
-  if (ending !== 'tongits') secrets += heldSecrets(held);
+  if (ending !== 'tongits') secrets += concealedSecrets(held);
   if (ending === 'tongits' && held.length > 0) {
     const best = resultArrangement(held, true);
-    if (best.points === 0) {
-      secrets += best.melds.filter((m) => m.kind === 'set' && m.cards.length === 4).length;
-      longRuns += best.melds.filter((m) => m.kind === 'run' && m.cards.length >= 5).length;
-    }
+    if (best.points === 0) secrets += secretMelds(best);
   }
   const sagasa = s.sagasa[winner] ?? 0;
   if (aces > 0) input.aces = aces;
@@ -593,8 +586,8 @@ function tiBot(view: TiView, level: BotLevel, seed: number): TiMove {
     const melds = exposable(view);
     const next = melds[0];
     if (next) {
-      const quad = next.length === 4 && meldKind(next) === 'set';
-      return { t: 'meld', cards: next, ...(quad && level !== 'easy' ? { hidden: true } : {}) };
+      const secret = isSecretMeld(meldKind(next) as MeldKind, next.length);
+      return { t: 'meld', cards: next, ...(secret && level !== 'easy' ? { hidden: true } : {}) };
     }
     const lay = sapawOptions(view, view.hand);
     if (lay.length > 0) {

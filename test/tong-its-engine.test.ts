@@ -3,7 +3,7 @@ import { mixSeed } from '../src/core/rng';
 import { BOT_LEVELS, type BotLevel } from '../src/core/play';
 import { makeCard } from '../src/games/cards';
 import { tongIts, type TongItsSetup } from '../src/games/tong-its';
-import { bestDeadwood, resultArrangement } from '../src/games/tong-its/hand';
+import { bestDeadwood, concealedSecrets, resultArrangement } from '../src/games/tong-its/hand';
 import { canSapaw, handPoints, keepsDiscardMeld, meldKind, meldsContaining, tongItsEngine as E, type TiMove, type TiState } from '../src/games/tong-its/engine';
 
 const C = (suit: 'S' | 'H' | 'D' | 'C', rank: number) => makeCard('SHDC'.indexOf(suit), rank);
@@ -169,16 +169,16 @@ describe('how a hand ends', () => {
     expect(E.result(n)).toMatchObject({ winner: 'B', ending: 'tongits' });
   });
 
-  it('at an automatic Tong-its, a four of a kind still in hand counts as a secret set and a 5+ run as a long run', () => {
+  it('at an automatic Tong-its, a four of a kind or a 5+ run still in hand counts as a secret', () => {
     // holding 9-9-9-9 and two aces, drawing the third ace makes 0 points
     let s = base({ hands: { A: [C('S', 9), C('H', 9), C('D', 9), C('C', 9), C('S', 1), C('H', 1)], B: [C('S', 13)], C: [C('S', 12)] }, stock: [C('D', 1)] });
     s = ok(s, 'A', { t: 'draw', from: 'stock' });
     expect(E.result(s)).toMatchObject({ winner: 'A', ending: 'tongits', secrets: 1, aces: 3 });
-    // 3-4-5-6-7 of clubs plus K-K-K: one long run, no secret
+    // 3-4-5-6-7 of clubs plus K-K-K: the run was never shown, so it is a secret, not a long run
     let r = base({ hands: { A: [C('C', 3), C('C', 4), C('C', 5), C('C', 6), C('S', 13), C('H', 13), C('D', 13)], B: [C('S', 12)], C: [C('H', 12)] }, stock: [C('C', 7)] });
     r = ok(r, 'A', { t: 'draw', from: 'stock' });
-    expect(E.result(r)).toMatchObject({ winner: 'A', ending: 'tongits', longRuns: 1 });
-    expect(E.result(r)!.secrets).toBeUndefined();
+    expect(E.result(r)).toMatchObject({ winner: 'A', ending: 'tongits', secrets: 1 });
+    expect(E.result(r)!.longRuns).toBeUndefined();
   });
 
   it('a dealt hand never starts already over unless the dealer counts 0 points', () => {
@@ -195,7 +195,8 @@ describe('how a hand ends', () => {
     expect(shown.points).toBe(0);
     expect(shown.melds.map((m) => m.cards.length).sort()).toEqual([4, 6]);
     const s = base({ hands: { A: cards, B: [C('H', 13)], C: [C('D', 13)] }, phase: 'over', end: { winner: 'A', ending: 'tongits' } });
-    expect(E.result(s)).toMatchObject({ secrets: 1, longRuns: 1 });
+    expect(E.result(s)).toMatchObject({ secrets: 2 });
+    expect(E.result(s)!.longRuns).toBeUndefined();
   });
 
   it('shows a split four as two zero-point melds when the four cannot stay together', () => {
@@ -393,6 +394,52 @@ describe('how a hand ends', () => {
     s = ok(s, 'A', { t: 'discard', card: C('S', 10) });
     expect(s.end).toEqual({ winner: 'B', ending: 'normal' });
     expect(E.result(s)).toMatchObject({ winner: 'B', burned: ['C'], secrets: 1 });
+  });
+
+  describe('a run of five or more is a secret, like a four of a kind', () => {
+    const run = [C('S', 3), C('S', 4), C('S', 5), C('S', 6), C('S', 7)];
+    const set = [{ id: 1, owner: 'A', kind: 'set' as const, cards: [C('S', 2), C('H', 2), C('D', 2)], hidden: false }];
+
+    it('counts the most secrets that share no card', () => {
+      expect(concealedSecrets(run)).toBe(1);
+      expect(concealedSecrets(run.slice(0, 4))).toBe(0);
+      expect(concealedSecrets([...run, C('H', 7), C('D', 7), C('C', 7)])).toBe(1);
+      // the run can give up its low end so that the four of a kind stays whole
+      expect(concealedSecrets([...run, C('S', 8), C('H', 3), C('D', 3), C('C', 3)])).toBe(2);
+      expect(concealedSecrets([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((r) => C('H', r)))).toBe(2);
+      expect(concealedSecrets([C('S', 11), C('S', 12), C('S', 13), C('S', 1), C('S', 2)])).toBe(0);
+    });
+
+    it.each([true, false])('lets a player holding one answer a Draw (challenge: %s)', (challenge) => {
+      let s = base({ hands: { A: [C('S', 9)], B: [C('S', 13)], C: [...run, C('H', 1)] }, melds: set, nextMeld: 2 });
+      s = ok(s, 'A', { t: 'fight' });
+      expect(E.toAct(s)).toBe('C');
+      expect(E.viewFor(s, 'A').toAct).toBeNull();
+      s = ok(s, 'C', { t: 'respond', challenge });
+      expect(E.result(s)).toMatchObject({ winner: challenge ? 'C' : 'A', burned: ['B'] });
+      expect(E.result(s)!.secrets).toBe(challenge ? 1 : undefined);
+    });
+
+    it('keeps its holder in at stock out and pays the secret bonus', () => {
+      let s = base({ hands: { A: [C('S', 9), C('S', 10)], B: [...run, C('H', 1)], C: [C('D', 13)] }, melds: set, nextMeld: 2, stock: [C('C', 4)] });
+      s = ok(s, 'A', { t: 'draw', from: 'stock' });
+      s = ok(s, 'A', { t: 'discard', card: C('S', 10) });
+      expect(E.result(s)).toMatchObject({ winner: 'B', burned: ['C'], secrets: 1 });
+    });
+
+    it('can be shown face down, takes no lay-off and is paid once', () => {
+      let s = base({ hands: { A: [...run, C('H', 13), C('D', 12)], B: [C('S', 8)], C: [C('S', 12)] }, phase: 'play', drew: 'stock' });
+      expect(E.validate({ ...s, hands: { ...s.hands, A: [...run, C('H', 13)] } }, 'A', { t: 'meld', cards: run.slice(0, 4), hidden: true })[0]).toMatch(/face down/);
+      s = ok(s, 'A', { t: 'meld', cards: run, hidden: true });
+      expect(E.viewFor(s, 'B').melds[0]).toMatchObject({ hidden: true, cards: [], size: 5 });
+      expect(E.validate({ ...s, turn: 'B' }, 'B', { t: 'sapaw', meld: 1, card: C('S', 8) })[0]).toMatch(/face-down/);
+      const done: TiState = { ...s, phase: 'over', end: { winner: 'A', ending: 'normal' } };
+      expect(E.result(done)).toMatchObject({ secrets: 1 });
+      expect(E.result(done)!.longRuns).toBeUndefined();
+      const shown: TiState = { ...done, melds: done.melds.map((m) => ({ ...m, hidden: false })) };
+      expect(E.result(shown)).toMatchObject({ longRuns: 1 });
+      expect(E.result(shown)!.secrets).toBeUndefined();
+    });
   });
 
   it('burns a player who breaks up their undeclared four of a kind before the end', () => {

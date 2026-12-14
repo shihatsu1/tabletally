@@ -9,6 +9,7 @@
  * Card points: A = 1, 2 to 10 face value, J, Q, K = 10.
  */
 import { RANK_LABELS, SUITS, cardLabel, makeCard, rankOf, suitOf, type Card } from '../cards';
+import type { MeldKind } from './engine';
 
 export { RANK_LABELS, SUITS, cardLabel, makeCard, rankOf, suitOf };
 export type { Card };
@@ -171,14 +172,7 @@ export function resultArrangement(cards: readonly Card[], tongits = false): Arra
   // Search only optimal groupings so the enumeration cap cannot leave us with a higher point total.
   const ways = organize(cards, tongits ? Infinity : 1, 0);
   if (tongits) {
-    const bonus = (a: Arrangement) => ({
-      secrets: a.melds.filter((m) => m.kind === 'set' && m.cards.length === 4).length,
-      longRuns: a.melds.filter((m) => m.kind === 'run' && m.cards.length >= 5).length,
-    });
-    ways.sort((a, b) => {
-      const x = bonus(a), y = bonus(b);
-      return y.secrets + y.longRuns - (x.secrets + x.longRuns) || y.secrets - x.secrets;
-    });
+    ways.sort((a, b) => secretMelds(b) - secretMelds(a));
   }
   return ways[0]!;
 }
@@ -188,8 +182,39 @@ export const isTongIts = (cards: readonly Card[]): boolean => cards.length > 0 &
 
 export const countAces = (cards: readonly Card[]): number => cards.filter((c) => rankOf(c) === 1).length;
 
-/** Sets of four in an arrangement: each is a "secret" when kept hidden (see the rules doc). */
-export const secretSets = (a: Arrangement): number => a.melds.filter((m) => m.kind === 'set' && m.cards.length === 4).length;
+/** A four of a kind or a run of five or more: a "secret" when kept hidden (see the rules doc). */
+export const isSecretMeld = (kind: MeldKind, size: number): boolean => (kind === 'set' ? size === 4 : size >= 5);
+
+/** Secret melds in an arrangement. */
+export const secretMelds = (a: Arrangement): number => a.melds.filter((m) => isSecretMeld(m.kind, m.cards.length)).length;
+
+/**
+ * The most secret melds held at once without sharing a card, however the rest of the hand groups. Only runs of
+ * exactly five need trying: a longer run that holds two secrets holds two separate runs of five.
+ */
+export function concealedSecrets(cards: readonly Card[]): number {
+  const held = new Set(cards);
+  const found: Card[][] = [];
+  for (let rank = 1; rank <= 13; rank++) {
+    const quad = [0, 1, 2, 3].map((suit) => makeCard(suit, rank));
+    if (quad.every((c) => held.has(c))) found.push(quad);
+  }
+  for (let suit = 0; suit < 4; suit++) {
+    for (let low = 1; low <= 9; low++) {
+      const run = [0, 1, 2, 3, 4].map((k) => makeCard(suit, low + k));
+      if (run.every((c) => held.has(c))) found.push(run);
+    }
+  }
+  const most = (from: number, used: ReadonlySet<Card>): number => {
+    let best = 0;
+    for (let i = from; i < found.length; i++) {
+      const meld = found[i] as Card[];
+      if (!meld.some((c) => used.has(c))) best = Math.max(best, 1 + most(i + 1, new Set([...used, ...meld])));
+    }
+    return best;
+  };
+  return most(0, new Set());
+}
 
 export interface Advice {
   card: Card;

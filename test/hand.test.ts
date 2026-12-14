@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bestDeadwood, cardLabel, countAces, discardAdvice, drawAdvice, isTongIts, makeCard, organize, pointsOf, rankOf, secretSets,
+  bestDeadwood, cardLabel, countAces, discardAdvice, drawAdvice, isTongIts, makeCard, organize, pointsOf, rankOf, secretMelds,
   validateHand, type Card,
 } from '../src/games/tong-its/hand';
 
@@ -147,7 +147,7 @@ describe('tong-its detection and bonuses', () => {
     expect(countAces(hand('AS', 'AH', '5D', '6C'))).toBe(2);
     const four = hand('9S', '9H', '9D', '9C', '2S', '5H');
     const withFour = organize(four, 5).find((a) => a.melds.some((m) => m.cards.length === 4));
-    expect(withFour && secretSets(withFour)).toBe(1);
+    expect(withFour && secretMelds(withFour)).toBe(1);
   });
 });
 

@@ -14,7 +14,7 @@
   import type { TongItsSetup } from '../../../games/tong-its';
   import { potContender, potDealsSince } from './pot';
   import { canSapaw, keepsDiscardMeld, meldKind, meldsContaining, type TiMove, type TiView } from '../../../games/tong-its/engine';
-  import { RANK_LABELS, bestDeadwood, organize, rankOf, resultArrangement, suitOf } from '../../../games/tong-its/hand';
+  import { RANK_LABELS, bestDeadwood, organize, rankOf, resultArrangement, suitOf, isSecretMeld, concealedSecrets, secretMelds } from '../../../games/tong-its/hand';
   import { t } from '../../lib/i18n.svelte';
   import { callouts, pushBanners } from '../../lib/banners.svelte';
   import CardFan from '../../components/CardFan.svelte';
@@ -273,12 +273,13 @@
         {:else}
         {@const cards = view.hands[id]}
         {@const tongitsWinner = view.end?.winner === id && view.end.ending === 'tongits'}
-        {@const result = resultArrangement(cards, tongitsWinner)}
+        {@const result = resultArrangement(cards, true)}
         {@const splitSecrets = tongitsWinner ? [] : RANK_LABELS.filter((_, i) => cards.filter((c) => rankOf(c) === i + 1).length === 4 && !result.melds.some((m) => m.kind === 'set' && m.cards.length === 4 && rankOf(m.cards[0]!) === i + 1))}
         <div class="rv">
           <div class="rvhead"><span class="who">{nameOf(id)}</span><span class="card-count">{t('tong.play.points', { n: result.points })}</span></div>
-          {#if splitSecrets.length > 0}<p class="rvnote dim small">{t('tong.play.resultSplitSecrets', { ranks: splitSecrets.join(', ') })}</p>{/if}
-          <div class="result-hand"><CardFan cardRole="result" maxW={110} cards={[...result.melds.flatMap(m => [...m.cards].sort(byRank)), ...result.deadwood]} groups={result.melds.map(m => m.cards)} label={`${nameOf(id)}: ${result.melds.map(m => t(m.kind === 'set' && m.cards.length === 4 ? 'tong.play.resultSecret' : 'tong.play.resultMeld')).join(', ')}`} /></div>
+          {#if splitSecrets.length > 0}<p class="rvnote dim small">{t('tong.play.resultSplitSecrets', { ranks: splitSecrets.join(', ') })}</p>
+          {:else if !tongitsWinner && concealedSecrets(cards) > secretMelds(result)}<p class="rvnote dim small">{t('tong.play.resultSplitRun')}</p>{/if}
+          <div class="result-hand"><CardFan cardRole="result" maxW={110} cards={[...result.melds.flatMap(m => [...m.cards].sort(byRank)), ...result.deadwood]} groups={result.melds.map(m => m.cards)} label={`${nameOf(id)}: ${result.melds.map(m => t(isSecretMeld(m.kind, m.cards.length) ? 'tong.play.resultSecret' : 'tong.play.resultMeld')).join(', ')}`} /></div>
         </div>
         {/if}
       {/each}
@@ -324,7 +325,7 @@
     {:else if myTurn && view.phase === 'play'}
       <div class="row">
         {#if meldOk}<button type="button" class="primary" onclick={() => send({ t: 'meld', cards: chosen })}>{t('tong.play.meld')}</button>{/if}
-        {#if kind === 'set' && chosen.length === 4 && meldOk}<button type="button" aria-label={t('tong.play.meldSecret')} onclick={() => send({ t: 'meld', cards: chosen, hidden: true })}>{t('tong.play.secretBtn')}</button>{/if}
+        {#if kind !== null && isSecretMeld(kind, chosen.length) && meldOk}<button type="button" aria-label={t('tong.play.meldSecret')} onclick={() => send({ t: 'meld', cards: chosen, hidden: true })}>{t('tong.play.secretBtn')}</button>{/if}
         <!-- laying off is optional: a card that fits a meld can still be discarded -->
         {#if targets.length > 0}<button type="button" {...reasoned(targets.length === 1 ? null : t('reason.pickMeld'))} onclick={() => { if (targets.length !== 1) return; layoff(targets[0]!.id); }}>{t('tong.play.layOffBtn')}</button>{/if}
         <button type="button" {...reasoned(view.mustMeld !== null ? t('reason.layMeld') : one === null ? t('reason.pickOne') : null)} onclick={() => { if (one === null || view.mustMeld !== null) return; send({ t: 'discard', card: one }); }}>{t('tong.play.discardBtn')}</button>

@@ -1,3 +1,7 @@
+## Tong-its: a run of five or more is a secret
+
+- A run of five or more (one suit) that was never shown face up now counts like a concealed four of a kind: its holder is not burned, can fold or challenge a Draw, counts at stock-out, and the winner is paid the secret bonus. It can also be shown face down. Face-up runs and face-up fours are ordinary melds as before. Group rule, 2026-12-14. Hands already recorded keep their scores.
+
 ## Poker result on short screens
 
 - On stages 360 px tall or less, each Poker result tile puts name, cards and score in one band, the pot sits beside the board, and the winner tag shows the hand name only; the header title yields width below 620 px so the buttons no longer cover it. Delete the four unused game thumbnails in `public/brand/`.
