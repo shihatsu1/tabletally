@@ -5,9 +5,10 @@
   import { isPlayRunning } from '../../shared/protocol';
   import { gameUis } from '../games';
   import { showResult, resetCallouts, callouts } from '../lib/banners.svelte';
-  import { celebrateRound } from '../lib/effects.svelte';
+  import { celebrateRound, playTurn } from '../lib/effects.svelte';
   import { t } from '../lib/i18n.svelte';
   import { leaveRoomIfCurrent, openRoom, roomGeneration, send, session, sitDown } from '../lib/session.svelte';
+  import { keepScreenAwake } from '../lib/wake-lock.svelte';
   import { getItem } from '../lib/storage';
   import HostKey from './HostKey.svelte';
   import History from './History.svelte';
@@ -82,6 +83,25 @@
   const keyOk = $derived(/^[A-Z2-9]{12}$/.test(keyText.replace(/[\s-]/g, '').toUpperCase()));
   const reclaim = () => send({ t: 'reclaim', key: keyText.replace(/[\s-]/g, '').toUpperCase() });
   const handRunning = $derived(isPlayRunning(session.play));
+  $effect(() => {
+    if (handRunning && session.code === code && session.status !== 'closed') return keepScreenAwake();
+  });
+
+  let previousTurn: { connection: number; me: string; hand: number | undefined; acting: boolean } | null = null;
+  $effect(() => {
+    const me = session.you?.playerId;
+    if (!me || session.code !== code || !live) {
+      previousTurn = null;
+      return;
+    }
+    const play = session.play;
+    const acting = play?.toAct === me || play?.pending.includes(me) === true;
+    const current = { connection: session.connection, me, hand: play?.handNo, acting };
+    if (acting && previousTurn?.connection === current.connection && previousTurn.me === me &&
+        (!previousTurn.acting || previousTurn.hand !== current.hand)) playTurn();
+    previousTurn = current;
+  });
+
   const levels = ['easy', 'normal', 'hard'] as const;
   // Hands that start from the last hand's chips (poker) cannot be voided.
   const linked = $derived(room !== null && getEngine(room.gameId)?.linkedHands === true);

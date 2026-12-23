@@ -107,8 +107,8 @@ export interface TiState {
   fight: { caller: string; replies: Record<string, 'fold' | 'challenge'> } | null;
   sagasa: Record<string, number>;
   /**
-   * Players an opponent has laid a card off onto (sapaw): they may not call Draw on their next turn. Cleared when
-   * that player's turn ends. Optional so hands saved before this rule still load.
+   * Players whose meld received a lay-off (sapaw), including their own: they may not call Draw on their next turn.
+   * Cleared when they draw a card. Optional so hands saved before this rule still load.
    */
   drawBlocked?: string[];
   /** `folded`: players who gave up a Draw fight; their cards are never shown and they see nobody else's. Missing in older saves. */
@@ -268,7 +268,7 @@ function validate(s: TiState, pid: string, raw: unknown): string[] {
     }
     case 'fight': {
       if (s.phase !== 'draw') return ['you can only call Draw at the start of your turn'];
-      if ((s.drawBlocked ?? []).includes(pid)) return ['an opponent laid off onto your meld, so you cannot call Draw this turn'];
+      if ((s.drawBlocked ?? []).includes(pid)) return ['a card was laid off onto your meld, so you cannot call Draw this turn'];
       return openedBy(s, pid) ? [] : ['you can only call Draw after showing a meld'];
     }
     case 'respond': {
@@ -357,6 +357,8 @@ function apply(state: TiState, pid: string, move: TiMove): TiState {
 
   switch (move.t) {
     case 'draw': {
+      // Drawing a card serves an existing block before any new lay-off can block the next turn.
+      s.drawBlocked = (s.drawBlocked as string[]).filter((id) => id !== pid);
       if (move.from === 'stock') {
         const card = s.stock.pop() as Card;
         s.hands[pid] = [...(s.hands[pid] as Card[]), card];
@@ -385,16 +387,14 @@ function apply(state: TiState, pid: string, move: TiMove): TiState {
       s.hands[pid] = without(s.hands[pid] as Card[], [move.card]);
       if (meld.kind === 'set' && meld.owner === pid && s.drew === 'stock' && s.drawnCard === move.card) s.sagasa[pid] = (s.sagasa[pid] ?? 0) + 1;
       meld.cards = [...meld.cards, move.card].sort((a, b) => (meld.kind === 'run' ? rankOf(a) - rankOf(b) : a - b));
-      // Laying off onto an opponent's meld stops them calling Draw on their next turn.
-      if (meld.owner !== pid && !(s.drawBlocked as string[]).includes(meld.owner)) (s.drawBlocked as string[]).push(meld.owner);
+      // Any lay-off blocks the meld owner's next Draw call.
+      if (!(s.drawBlocked as string[]).includes(meld.owner)) (s.drawBlocked as string[]).push(meld.owner);
       if (s.mustMeld === move.card) s.mustMeld = null;
       return (s.hands[pid] as Card[]).length === 0 || zeroPoints(s.hands[pid] as Card[]) ? finish(s, pid, 'tongits') : s;
     }
     case 'discard': {
       s.hands[pid] = without(s.hands[pid] as Card[], [move.card]);
       s.discards.push(move.card);
-      // Your turn is over, so a block from an earlier sapaw has been served.
-      s.drawBlocked = (s.drawBlocked as string[]).filter((id) => id !== pid);
       if ((s.hands[pid] as Card[]).length === 0 || zeroPoints(s.hands[pid] as Card[])) return finish(s, pid, 'tongits');
       if (s.stockOut) return endByStock(s);
       const i = s.players.indexOf(pid);
@@ -549,25 +549,29 @@ function discardChoice(view: TiView, level: BotLevel, rng: Rng): Card {
   return pool.reduce((a, b) => (score(b) < score(a) ? b : a)).card;
 }
 
+// Players who have shown a meld tend to hold lower cards.
+const guessPoints = (view: TiView, id: string): number => (view.counts[id] as number) * (view.opened.includes(id) ? 3 : 5);
+
+function callLimit(view: TiView, me: string, level: BotLevel): number {
+  const opponents = view.players.filter((id) => id !== me);
+  return level === 'normal' ? 6 : Math.min(12, Math.min(...opponents.map((id) => guessPoints(view, id))) * 0.5);
+}
+
 function tiBot(view: TiView, level: BotLevel, seed: number): TiMove {
   const rng = makeRng(seed);
   const me = view.you as string;
   const myPoints = handPoints(view.hand);
-  // A rough guess at someone's total from how many cards they hold; players who have shown a meld hold lower cards.
-  const guess = (id: string): number => (view.counts[id] as number) * (view.opened.includes(id) ? 3 : 5);
 
   if (view.phase === 'fight') {
     const caller = (view.fight as NonNullable<TiView['fight']>).caller;
     if (level === 'easy') return { t: 'respond', challenge: rng() % 2 === 0 };
-    const limit = level === 'normal' ? 8 : guess(caller);
+    const limit = level === 'normal' ? 8 : guessPoints(view, caller);
     return { t: 'respond', challenge: myPoints <= limit };
   }
 
   if (view.phase === 'draw') {
-    const opponents = view.players.filter((id) => id !== me);
-    if (view.opened.includes(me) && !view.drawBlocked.includes(me) && level !== 'easy') {
-      const callLimit = level === 'normal' ? 6 : Math.min(12, Math.min(...opponents.map(guess)) * 0.5);
-      if (myPoints <= callLimit) return { t: 'fight' };
+    if (view.opened.includes(me) && !view.drawBlocked.includes(me) && level !== 'easy' && myPoints <= callLimit(view, me, level)) {
+      return { t: 'fight' };
     }
     const top = view.discards[view.discards.length - 1];
     if (top !== undefined && meldsContaining(view.hand, top).length > 0 && (level === 'hard' || rng() % 100 < (level === 'normal' ? 75 : 50))) {
@@ -583,13 +587,20 @@ function tiBot(view: TiView, level: BotLevel, seed: number): TiMove {
   }
   const skip = level === 'easy' && rng() % 100 < 35;
   if (!skip) {
+    const holdBack = level === 'hard' && view.hand.length > 1 && view.opened.includes(me) && myPoints <= callLimit(view, me, level);
+    const options = sapawOptions(view, view.hand);
+    const isOwn = (meld: number): boolean => view.melds.some((m) => m.id === meld && m.owner === me);
+    if (holdBack) {
+      const win = options.find(({ meld, card }) => isOwn(meld) && zeroPoints(without(view.hand, [card])));
+      if (win) return { t: 'sapaw', ...win };
+    }
     const melds = exposable(view);
     const next = melds[0];
     if (next) {
       const secret = isSecretMeld(meldKind(next) as MeldKind, next.length);
       return { t: 'meld', cards: next, ...(secret && level !== 'easy' ? { hidden: true } : {}) };
     }
-    const lay = sapawOptions(view, view.hand);
+    const lay = holdBack ? options.filter(({ meld }) => !isOwn(meld)) : options;
     if (lay.length > 0) {
       const o = level === 'easy' ? pick(lay, rng) : (lay.reduce((a, b) => (pointsOf(b.card) > pointsOf(a.card) ? b : a)));
       return { t: 'sapaw', meld: o.meld, card: o.card };

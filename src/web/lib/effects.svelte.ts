@@ -27,6 +27,9 @@ function audio(): AudioContext | null {
   }
 }
 
+// Phones only let audio start from a tap, and the turn sound is not one: unlock on any tap while sound is on.
+if (typeof window !== 'undefined') window.addEventListener('pointerdown', () => void audio(), { passive: true });
+
 export function setSound(on: boolean): void {
   fx.sound = on;
   setItem('tt.sound', on ? '1' : '0');

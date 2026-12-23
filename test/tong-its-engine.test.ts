@@ -242,10 +242,51 @@ describe('how a hand ends', () => {
     s = ok(s, 'B', { t: 'draw', from: 'stock' });
     s = ok(s, 'B', { t: 'discard', card: C('H', 12) });
     expect(s.drawBlocked).toEqual([]);
-    // laying off onto your own meld never blocks you
-    let own = base({ hands: { A: [C('C', 2), C('H', 9)], B: [C('S', 13)], C: [C('D', 12)] }, melds, nextMeld: 3, phase: 'play', drew: 'stock' });
-    own = ok(own, 'A', { t: 'sapaw', meld: 2, card: C('C', 2) });
-    expect(own.drawBlocked).toEqual([]);
+  });
+
+  // The user's group rule (2026-12-23): a lay-off onto your OWN meld blocks your next Draw call too.
+  const ownMelds = () => [{ id: 1, owner: 'A', kind: 'set' as const, cards: [C('S', 2), C('H', 2), C('D', 2)], hidden: false }];
+  const spare = [C('S', 9), C('H', 11), C('D', 13), C('C', 4), C('S', 6), C('H', 8)];
+  /** Draw from the stock and discard the card just drawn. */
+  const passTurn = (state: TiState, id: string): TiState => {
+    const drawn = state.stock[state.stock.length - 1]!;
+    return ok(ok(state, id, { t: 'draw', from: 'stock' }), id, { t: 'discard', card: drawn });
+  };
+  const loose = () => ({ A: [C('C', 2), C('H', 9), C('C', 13), C('D', 5)], B: [C('S', 13), C('H', 12)], C: [C('D', 12), C('C', 11)] });
+
+  it('after laying off onto your own meld you cannot call Draw on your next turn, only that one', () => {
+    let s = base({ hands: loose(), melds: ownMelds(), nextMeld: 2, phase: 'play', drew: 'stock', stock: [...spare] });
+    s = ok(s, 'A', { t: 'sapaw', meld: 1, card: C('C', 2) });
+    s = ok(s, 'A', { t: 'discard', card: C('H', 9) });
+    s = passTurn(s, 'B');
+    s = passTurn(s, 'C');
+    expect([s.turn, s.phase]).toEqual(['A', 'draw']);
+    expect(E.viewFor(s, 'A').drawBlocked).toEqual(['A']);
+    expect(E.validate(s, 'A', { t: 'fight' })[0]).toMatch(/laid off onto your meld/);
+    for (const level of BOT_LEVELS) for (let seed = 0; seed < 20; seed++) expect(E.bot!(E.viewFor(s, 'A'), level, seed)).not.toEqual({ t: 'fight' });
+    s = passTurn(s, 'A');
+    s = passTurn(s, 'B');
+    s = passTurn(s, 'C');
+    expect([s.turn, s.phase]).toEqual(['A', 'draw']);
+    expect(E.validate(s, 'A', { t: 'fight' })).toEqual([]);
+  });
+
+  it('a lay-off onto your own meld on the dealer opening turn also blocks the next Draw', () => {
+    let s = base({ hands: loose(), melds: ownMelds(), nextMeld: 2, phase: 'play', drew: null, firstTurn: true, stock: [...spare] });
+    s = ok(s, 'A', { t: 'sapaw', meld: 1, card: C('C', 2) });
+    s = ok(s, 'A', { t: 'discard', card: C('H', 9) });
+    s = passTurn(passTurn(s, 'B'), 'C');
+    expect(E.validate(s, 'A', { t: 'fight' })[0]).toMatch(/laid off onto your meld/);
+  });
+
+  it('a player already blocked who lays off onto their own meld stays blocked one more turn', () => {
+    let s = base({ hands: loose(), melds: ownMelds(), nextMeld: 2, phase: 'draw', drawBlocked: ['A'], stock: [...spare] });
+    s = ok(s, 'A', { t: 'draw', from: 'stock' });
+    expect(s.drawBlocked).toEqual([]);
+    s = ok(s, 'A', { t: 'sapaw', meld: 1, card: C('C', 2) });
+    s = ok(s, 'A', { t: 'discard', card: C('H', 9) });
+    s = passTurn(passTurn(s, 'B'), 'C');
+    expect(E.validate(s, 'A', { t: 'fight' })[0]).toMatch(/laid off onto your meld/);
   });
 
   it('the time-out discard is the highest card outside the suggested melds', () => {

@@ -9,6 +9,7 @@ import {
   type ClientMessage,
   type LobbyInfo,
   type PlayEnvelope,
+  type PlayForOffer,
   type RoomView,
 } from '../shared/protocol';
 
@@ -69,6 +70,8 @@ export interface RoomState {
   lastActivityAt: number;
   keepDays: 1 | 30;
   play?: PlayRec | null;
+  /** Offline humans and when the server last saw their final socket go away. */
+  disconnectedAt?: Record<string, number>;
 }
 
 export interface Actor {
@@ -250,6 +253,7 @@ export function applyMessage(
   seed = 1,
   /** The source the cards are shuffled with: the Worker passes a cryptographic one; tests leave it out (seeded). */
   dealRng?: Rng,
+  connected: ReadonlySet<string> = new Set(),
 ): Result<RoomState> {
   const hostOnly = (): Result<never> | null =>
     actor.isHost ? null : fail('not_host', 'Only the host can do that.');
@@ -337,6 +341,8 @@ export function applyMessage(
       if (denied) return denied;
       return deal(s, msg.stake, msg.turnSeconds, now, seed, dealRng);
     }
+    case 'playFor':
+      return playFor(s, actor.playerId, connected, now);
     case 'move': {
       if (!actor.playerId) return fail('not_seated', 'Sit down to play.');
       // If a time limit has already run out (the alarm has not fired yet), settle that first: a late move is not
@@ -603,18 +609,64 @@ export function advancePlay(s: RoomState, now: number, timeOnly = false): RoomSt
     if (res.ok) {
       cur = res.value;
       moved = true;
-      // In games where a turn is several moves (Tong-its: draw, then discard), a human whose time ran out has the
-      // rest of that turn played for them, so the clock does not start again on the same turn.
-      for (let n = 0; !level && engine.finishTurnOnTimeout === true && n < 6 && cur.play && !playIsOver(cur) && engine.toAct(cur.play.state) === who; n++) {
-        const next = playMove(cur, who, engine.timeoutMove(engine.viewFor(cur.play.state, who)), now);
-        if (!next.ok) break;
-        cur = next.value;
-      }
+      if (!level) cur = finishTimedOutTurn(cur, who, now);
     }
   }
   if (moved) return cur;
   // Nothing worked (an engine bug). Do not leave the alarm pointing at the past: retry in a few seconds.
   return { ...s, play: { ...play, botAt: botDue ? now + 5000 : play.botAt, turnStartedAt: timeDue ? now : play.turnStartedAt } };
+}
+
+/** Finish a multi-move turn after its first safe move. */
+function finishTimedOutTurn(s: RoomState, who: string, now: number): RoomState {
+  const engine = getEngine(s.gameId);
+  if (!engine?.finishTurnOnTimeout) return s;
+  let cur = s;
+  for (let n = 0; n < 6 && cur.play && engine.toAct(cur.play.state) === who; n++) {
+    const next = playMove(cur, who, engine.timeoutMove(engine.viewFor(cur.play.state, who)), now);
+    if (!next.ok) break;
+    cur = next.value;
+  }
+  return cur;
+}
+
+export function updatePresence(s: RoomState, connected: ReadonlySet<string>, now: number): RoomState {
+  const offline = s.players.filter((p) => p.tokenHash && !p.bot && !connected.has(p.id));
+  const previous = s.disconnectedAt ?? {};
+  if (offline.length === Object.keys(previous).length && offline.every((p) => previous[p.id] !== undefined)) return s;
+  return { ...s, disconnectedAt: Object.fromEntries(offline.map((p) => [p.id, previous[p.id] ?? now])) };
+}
+
+const PLAY_FOR_DELAY = 30_000;
+
+function playForTargets(s: RoomState, viewer: string | null, connected: ReadonlySet<string>): { id: string; availableAt: number }[] {
+  const present = s.players.filter((p) => p.tokenHash && !p.bot && connected.has(p.id));
+  const standIn = present.find((p) => p.tokenHash === s.hostHash) ?? present[0];
+  if (!standIn || standIn.id !== viewer) return [];
+  return pendingOf(s).flatMap((id) => {
+    const since = s.disconnectedAt?.[id];
+    return since !== undefined && !connected.has(id) && s.players.some((p) => p.id === id && p.tokenHash && !p.bot)
+      ? [{ id, availableAt: since + PLAY_FOR_DELAY }]
+      : [];
+  });
+}
+
+export function playForOffers(s: RoomState, viewer: string, connected: ReadonlySet<string>, play: PlayEnvelope | null): PlayForOffer[] {
+  return playForTargets(s, viewer, connected).map(({ id, availableAt }) =>
+    play?.pending.includes(id) || play?.toAct === id ? { availableAt, playerId: id } : { availableAt },
+  );
+}
+
+function playFor(s: RoomState, viewer: string | null, connected: ReadonlySet<string>, now: number): Result<RoomState> {
+  const engine = getEngine(s.gameId);
+  let cur = s;
+  for (const { id, availableAt } of playForTargets(s, viewer, connected)) {
+    if (availableAt > now || !engine || !cur.play || !pendingOf(cur).includes(id)) continue;
+    const move = engine.timeoutMove(engine.viewFor(cur.play.state, id));
+    const res = playMove(cur, id, move, now);
+    if (res.ok) cur = finishTimedOutTurn(res.value, id, now);
+  }
+  return cur === s ? fail('play_for_unavailable', 'There is no turn you can play for someone else right now.') : { ok: true, value: cur };
 }
 
 /** What one viewer may see of the hand in progress. */

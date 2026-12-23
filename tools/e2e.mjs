@@ -231,6 +231,39 @@ try {
     check('flying cards align with window coordinates at 1180x820', motion.cards.length > 0 && motion.cards.every((c) => Math.abs(c.x - c.expectedX) <= 2) && motion.layer.x === 0 && motion.layer.y === 0 && motion.layer.width === motion.window.width && motion.layer.height === motion.window.height, JSON.stringify(motion));
     await ctx.close();
   }
+  // 6. A disconnected Pusoy player can be stood in for after 30 seconds.
+  {
+    const { code, token: tok } = await createTable('pusoy', 3, ['normal']);
+    const host = await phone(browser, { width: 667, height: 375 }, tok);
+    const guest = await phone(browser, PHONES[0]);
+    await host.page.goto(`${base}/#/r/${code}`);
+    await guest.page.goto(`${base}/#/r/${code}`);
+    await guest.page.getByLabel(/Your name/).fill('Absent player');
+    await guest.page.getByRole('button', { name: /Sit down/ }).click();
+    await guest.page.getByRole('button', { name: /Menu/ }).waitFor();
+    await host.page.getByRole('button', { name: /^Deal/ }).click();
+    await host.page.locator('.ps .hand').waitFor();
+    await guest.ctx.close();
+    const standIn = host.page.getByRole('button', { name: 'Play this turn for them (ABSENT PLAYER)' });
+    check('stand-in control starts hidden', await standIn.count() === 0);
+    await standIn.waitFor({ timeout: 40_000 });
+    for (const size of [{ width: 667, height: 375 }, { width: 844, height: 390 }]) {
+      await host.page.setViewportSize(size);
+      if (size.width === 844) await host.page.addStyleTag({ content: '* { --safe-left: 59px !important; --safe-right: 59px !important; --safe-bottom: 21px !important; }' });
+      const inHeader = await standIn.evaluate((el) => {
+        const button = el.getBoundingClientRect();
+        const header = el.closest('header').getBoundingClientRect();
+        return button.left >= header.left && button.right <= header.right &&
+          button.top >= header.top && button.bottom <= header.bottom && button.height >= 44;
+      });
+      await standIn.click({ trial: true });
+      check(`stand-in control fits the header at ${size.width}x${size.height}`, inHeader && await fits(host.page));
+    }
+    await standIn.click();
+    await standIn.waitFor({ state: 'detached' });
+    check('the stand-in moved for the guest while the host still has their hand', await host.page.locator('.ps .hand').isVisible() && host.errors.length === 0, host.errors.join(' | '));
+    await host.ctx.close();
+  }
 } finally {
   await browser.close();
 }

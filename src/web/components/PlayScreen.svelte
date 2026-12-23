@@ -2,7 +2,7 @@
   import { displayName } from '../lib/format';
   import { onMount, setContext, tick, untrack, type Snippet } from 'svelte';
   import { createBannerSlot, showNotice, clearNotice } from '../lib/banner.svelte';
-  import type { RoomView } from '../../shared/protocol';
+  import { isPlayRunning, type RoomView } from '../../shared/protocol';
   import { fx, reducedMotion, setSound } from '../lib/effects.svelte';
   import { t, ui, setLargeText } from '../lib/i18n.svelte';
   import { send, session } from '../lib/session.svelte';
@@ -63,6 +63,25 @@
   let draft = $state('');
   const canRename = (p: RoomView['players'][number]): boolean => p.id === youId || (isHost && p.bot !== undefined);
   const live = $derived(session.status === 'live');
+  let readyOffers = $state<typeof session.playFor>([]);
+  $effect(() => {
+    const offers = live && isPlayRunning(session.play) ? session.playFor : [];
+    const offset = session.clockOffset;
+    let timer: ReturnType<typeof setTimeout>;
+    function refresh() {
+      const now = Date.now() + offset;
+      readyOffers = offers.filter((offer) => offer.availableAt <= now);
+      const next = Math.min(...offers.filter((offer) => offer.availableAt > now).map((offer) => offer.availableAt));
+      if (Number.isFinite(next)) timer = setTimeout(refresh, next - now);
+    }
+    refresh();
+    return () => clearTimeout(timer);
+  });
+  const playForLabel = $derived(readyOffers.some((offer) => !offer.playerId)
+    ? t('play.moveOn')
+    : t('play.playFor', { names: readyOffers.map((offer) => room.players.find((p) => p.id === offer.playerId)?.name)
+      .filter((name): name is string => name !== undefined).map(displayName).join(', ') }));
+
   function startRename(p: RoomView['players'][number]) {
     editing = p.id;
     draft = p.name;
@@ -131,6 +150,8 @@
     <div class="banner">
       {#if !live}<span class="status" role="status">{t('room.status.reconnecting')}</span>
       {:else if banner.notice}<span class="notice" role={banner.notice.kind === 'error' ? 'alert' : 'status'}>{banner.notice.text}</span>{#if banner.notice.action && isHost}<button type="button" class="ghost notice-action" onclick={banner.notice.action.onclick}>{banner.notice.action.label}</button>{/if}
+      {:else if readyOffers.length && isPlayRunning(session.play)}
+        <button type="button" class="ghost play-for" title={playForLabel} onclick={() => send({ t: 'playFor' })}>{playForLabel}</button>
       {:else if banner.handover}{@render banner.handover()}
       {:else if banner.plaque}{#if room.gameId === 'pusoy' && !(youId && session.play?.pending?.includes(youId))}<TurnClock />{/if}{@render banner.plaque()}{/if}
     </div>
@@ -225,6 +246,7 @@
   /* a pop-over under the header, so opening it never pushes the game down */
   .react { position: absolute; z-index: 8; top: calc(var(--safe-top) + 46px); left: 10px; right: 10px; padding: 4px 2px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg, #0b2f25); box-shadow: 0 8px 20px rgba(0,0,0,.45); }
   .notice { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cream); }
+  .play-for { min-width: 0; max-width: 100%; min-height: 44px; padding: 0 8px; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .notice-action { flex: none; min-height: 44px; }
   .sheet-body > .error { grid-column: 1 / -1; margin: 0; }
   .play.offline { opacity: .55; filter: grayscale(.4); }

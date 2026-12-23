@@ -53,6 +53,7 @@ export type ClientMessage =
   | { t: 'deal'; stake: number; turnSeconds: number }
   /** A move in the hand being played. Its shape belongs to the game's engine. */
   | { t: 'move'; move: unknown }
+  | { t: 'playFor' }
   | { t: 'setup'; setup: unknown }
   | { t: 'keep'; days: 1 | 30 }
   | { t: 'voice'; mime: string; data: string; ms: number }
@@ -134,8 +135,14 @@ export function isPlayRunning(play: PlayEnvelope | null): boolean {
   return play !== null && (play.toAct !== null || play.waitingForReply === true);
 }
 
+/** Server time and, when visible, the player who needs a stand-in. */
+export interface PlayForOffer {
+  availableAt: number;
+  playerId?: string;
+}
+
 export type ServerMessage =
-  | { t: 'state'; room: RoomView; you: { playerId: string | null; isHost: boolean }; now: number; play: PlayEnvelope | null }
+  | { t: 'state'; room: RoomView; you: { playerId: string | null; isHost: boolean }; now: number; play: PlayEnvelope | null; playFor?: PlayForOffer[] }
   | { t: 'error'; code: string; message: string }
   /** Sent to a phone that is not seated (yet): the table it opened, and whether it can sit down. */
   | { t: 'lobby'; lobby: LobbyInfo }
@@ -182,6 +189,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return typeof raw.playerId === 'string' ? { t: 'removeBot', playerId: raw.playerId } : null;
     case 'deal':
       return finite(raw.stake) && finite(raw.turnSeconds) ? { t: 'deal', stake: raw.stake, turnSeconds: raw.turnSeconds } : null;
+    case 'playFor':
+      return { t: 'playFor' };
     case 'move':
       return isRecord(raw.move) ? { t: 'move', move: raw.move } : null;
     case 'setup':

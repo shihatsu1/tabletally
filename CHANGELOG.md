@@ -1,3 +1,7 @@
+## Tong-its Draw after a lay-off
+
+- Any lay-off onto your meld, including your own, blocks your next Draw call (group rule, 2026-12-23).
+
 ## Tong-its: a run of five or more is a secret
 
 - A run of five or more (one suit) that was never shown face up now counts like a concealed four of a kind: its holder is not burned, can fold or challenge a Draw, counts at stock-out, and the winner is paid the secret bonus. It can also be shown face down. Face-up runs and face-up fours are ordinary melds as before. Group rule, 2026-12-14. Hands already recorded keep their scores.

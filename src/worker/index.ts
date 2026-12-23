@@ -23,6 +23,8 @@ import {
   lobbyInfo,
   reclaimHost,
   playEnvelope,
+  playForOffers,
+  updatePresence,
   wakeAt,
   type Actor,
   type RoomState,
@@ -178,7 +180,7 @@ export class Room extends DurableObject<Env> {
     return this.cache;
   }
 
-  private async save(next: RoomState): Promise<void> {
+  private persist(next: RoomState): void {
     const { events, ...meta } = next;
     this.ensureSchema();
     this.ctx.storage.transactionSync(() => {
@@ -192,6 +194,10 @@ export class Room extends DurableObject<Env> {
     });
     this.persistedEvents = events.length;
     this.cache = next;
+  }
+
+  private async save(next: RoomState): Promise<void> {
+    this.persist(next);
     await this.ctx.storage.setAlarm(wakeAt(next));
   }
 
@@ -237,18 +243,34 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  /** Send every connected phone the current table, personalised with who they are. */
-  private broadcast(state: RoomState, closing?: WebSocket): void {
-    const now = Date.now();
-    const sockets = this.ctx.getWebSockets().filter((s) => s !== closing);
-    const attachments = sockets.map((s) => s.deserializeAttachment() as Attachment);
+  private activeSockets(): WebSocket[] {
+    return this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
+  }
+
+  private connectedPlayers(state: RoomState, sockets: WebSocket[]): Set<string> {
     const connected = new Set<string>();
-    for (const a of attachments) {
-      if (a) {
-        const id = actorFor(state, a.tokenHash).playerId;
-        if (id) connected.add(id);
-      }
+    for (const ws of sockets) {
+      const a = ws.deserializeAttachment() as Attachment;
+      const id = a && actorFor(state, a.tokenHash).playerId;
+      if (id) connected.add(id);
     }
+    return connected;
+  }
+
+  private refreshPresence(state: RoomState, connected: ReadonlySet<string>, now: number): RoomState {
+    const next = updatePresence(state, connected, now);
+    if (next !== state) this.persist(next);
+    return next;
+  }
+
+  /** Send every connected phone the current table, personalised with who they are. */
+  private broadcast(skip?: WebSocket): void {
+    const current = this.load();
+    if (!current) return;
+    const now = Date.now();
+    const sockets = this.activeSockets();
+    const connected = this.connectedPlayers(current, sockets);
+    const state = this.refreshPresence(current, connected, now);
     let room;
     try {
       room = buildView(state, connected);
@@ -257,8 +279,9 @@ export class Room extends DurableObject<Env> {
       console.error('buildView failed', e);
       return;
     }
-    sockets.forEach((s, i) => {
-      const a = attachments[i];
+    sockets.forEach((s) => {
+      if (s === skip) return;
+      const a = s.deserializeAttachment() as Attachment;
       if (!a) return;
       const actor: Actor = actorFor(state, a.tokenHash);
       // A phone without a seat (not joined yet, removed, or at a full table) only gets the preview: no names,
@@ -268,7 +291,9 @@ export class Room extends DurableObject<Env> {
         return;
       }
       // Each phone gets its own view of the hand: its own cards, and nobody else's.
-      this.send(s, { t: 'state', room, you: { playerId: actor.playerId, isHost: actor.isHost }, now, play: playEnvelope(state, actor.playerId) });
+      const play = playEnvelope(state, actor.playerId);
+      const playFor = playForOffers(state, actor.playerId, connected, play);
+      this.send(s, { t: 'state', room, you: actor, now, play, ...(playFor.length ? { playFor } : {}) });
     });
   }
 
@@ -311,6 +336,8 @@ export class Room extends DurableObject<Env> {
       return;
     }
 
+    if (ws.readyState !== WebSocket.OPEN) return;
+
     if (parsed.t === 'join' && joinHash) {
       const tokenHash = joinHash;
       const joined = joinRoom(state, tokenHash, parsed.name, now);
@@ -318,14 +345,17 @@ export class Room extends DurableObject<Env> {
         // A new phone without a name yet, or a table it cannot join: show the table instead of an error.
         // The phone is remembered (so it can sit down later, or use the host key) but sees only the preview.
         const noNameYet = joined.code === 'bad_name' && parsed.name.trim() === '';
+        const wasSeated = (ws.deserializeAttachment() as Attachment)?.tokenHash;
         ws.serializeAttachment({ tokenHash } satisfies Attachment);
+        if (wasSeated && actorFor(state, wasSeated).playerId) this.broadcast(ws);
         if (noNameYet || joined.code === 'room_full' || joined.code === 'game_started') this.send(ws, { t: 'lobby', lobby: lobbyInfo(state) });
         else this.send(ws, { t: 'error', code: joined.code, message: joined.message });
         return;
       }
-      if (joined.value.state !== state) await this.save(joined.value.state);
       ws.serializeAttachment({ tokenHash } satisfies Attachment);
-      this.broadcast(joined.value.state);
+      const saved = joined.value.state !== state ? this.save(joined.value.state) : undefined;
+      this.broadcast();
+      await saved;
       return;
     }
 
@@ -341,8 +371,9 @@ export class Room extends DurableObject<Env> {
         this.send(ws, { t: 'error', code: back.code, message: back.message });
         return;
       }
-      await this.save(back.value.state);
-      this.broadcast(back.value.state);
+      const saved = this.save(back.value.state);
+      this.broadcast();
+      await saved;
       return;
     }
 
@@ -383,24 +414,31 @@ export class Room extends DurableObject<Env> {
     }
     const seed = crypto.getRandomValues(new Uint32Array(1))[0] as number;
     // Cards are shuffled straight from crypto.getRandomValues, never from a 32-bit seed someone could search.
-    const result = applyMessage(state, actorFor(state, att.tokenHash), parsed, now, seed, cryptoRng());
+    const connected = parsed.t === 'playFor' ? this.connectedPlayers(state, this.activeSockets()) : undefined;
+    const current = connected ? this.refreshPresence(state, connected, now) : state;
+    const result = applyMessage(current, actorFor(current, att.tokenHash), parsed, now, seed, cryptoRng(), connected);
     if (!result.ok) {
       this.send(ws, { t: 'error', code: result.code, message: result.message });
       return;
     }
     await this.save(result.value);
-    this.broadcast(result.value);
+    this.broadcast();
   }
 
   async webSocketClose(ws: WebSocket, code: number): Promise<void> {
-    ws.close(code === 1005 ? 1000 : code, 'bye');
-    const state = this.load();
-    if (state) this.broadcast(state, ws);
+    ws.serializeAttachment(null satisfies Attachment);
+    this.broadcast(ws);
+    try {
+      // 1005, 1006 and 1015 only describe a close; they cannot be sent back
+      ws.close(code === 1005 || code === 1006 || code === 1015 ? 1000 : code, 'bye');
+    } catch {
+      // already closed
+    }
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
-    const state = this.load();
-    if (state) this.broadcast(state, ws);
+    ws.serializeAttachment(null satisfies Attachment);
+    this.broadcast(ws);
   }
 
   /** Fires at the expiry time. Kept rooms (30 days) reschedule themselves. */
@@ -419,7 +457,7 @@ export class Room extends DurableObject<Env> {
     const next = advancePlay(state, Date.now());
     if (next !== state) {
       await this.save(next);
-      this.broadcast(next);
+      this.broadcast();
       return;
     }
     await this.ctx.storage.setAlarm(wakeAt(state));

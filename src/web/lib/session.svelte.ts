@@ -1,6 +1,6 @@
 import { enqueueVoice, clearVoice } from './voice.svelte';
 import type { BotLevel } from '../../core/play';
-import type { ClientMessage, PhraseId, LobbyInfo, PlayEnvelope, RoomView, ServerMessage } from '../../shared/protocol';
+import type { ClientMessage, PhraseId, LobbyInfo, PlayEnvelope, PlayForOffer, RoomView, ServerMessage } from '../../shared/protocol';
 import { deviceToken, getItem, setItem } from './storage';
 
 export type Status = 'idle' | 'connecting' | 'live' | 'reconnecting' | 'closed';
@@ -11,6 +11,9 @@ export const session = $state<{
   room: RoomView | null;
   /** The hand in progress as this phone may see it (digital play), else null. */
   play: PlayEnvelope | null;
+  playFor: PlayForOffer[];
+  /** Changes with the first seated state on each socket. */
+  connection: number;
   you: { playerId: string | null; isHost: boolean } | null;
   /** The table as seen before sitting down (name, game, free seats). Null once seated. */
   lobby: LobbyInfo | null;
@@ -19,7 +22,7 @@ export const session = $state<{
   clockOffset: number;
   /** Reactions on screen right now (they vanish after a couple of seconds). */
   reactions: { id: number; from: string; emoji?: string; phrase?: PhraseId }[];
-}>({ status: 'idle', code: null, room: null, play: null, you: null, lobby: null, error: null, clockOffset: 0, reactions: [] });
+}>({ status: 'idle', code: null, room: null, play: null, playFor: [], you: null, lobby: null, error: null, clockOffset: 0, connection: 0, reactions: [] });
 
 let ws: WebSocket | null = null;
 let retry = 0;
@@ -37,6 +40,7 @@ function connect(): void {
   session.status = retry === 0 && !session.room ? 'connecting' : 'reconnecting';
   const socket = new WebSocket(wsUrl(code));
   ws = socket;
+  let receivedState = false;
 
   socket.onopen = () => {
     retry = 0;
@@ -49,12 +53,17 @@ function connect(): void {
     if (ws !== socket || !wanted) return;
     const msg = JSON.parse(e.data) as ServerMessage;
     if (msg.t === 'state') {
+      if (!receivedState) {
+        receivedState = true;
+        session.connection += 1;
+      }
       if (session.play?.handNo !== msg.play?.handNo) session.reactions = [];
       if (session.status === 'live' && session.room?.code === msg.room.code && msg.play) {
         window.dispatchEvent(new CustomEvent('tt:play-update', { detail: { before: session.play, after: msg.play, beforeRoom: session.room, room: msg.room } }));
       }
       session.room = msg.room;
       session.play = msg.play;
+      session.playFor = msg.playFor ?? [];
       session.you = msg.you;
       session.clockOffset = msg.now - Date.now();
       session.lobby = null;
@@ -63,7 +72,7 @@ function connect(): void {
     } else if (msg.t === 'lobby') {
       // Not seated (new here, or the host took this seat away): show the table preview and the name form.
       clearVoice();
-      Object.assign(session, { lobby: msg.lobby, room: null, play: null, you: null, status: 'live' });
+      Object.assign(session, { lobby: msg.lobby, room: null, play: null, playFor: [], you: null, status: 'live' });
     } else if (msg.t === 'voice') {
       if (session.you?.playerId) enqueueVoice(msg, session.you.playerId);
     } else if (msg.t === 'react') {
@@ -117,7 +126,7 @@ export function openRoom(code: string): void {
   leaveRoom();
   generation++;
   wanted = true;
-  Object.assign(session, { code, room: null, play: null, you: null, lobby: null, error: null });
+  Object.assign(session, { code, room: null, play: null, playFor: [], you: null, lobby: null, error: null });
   connect();
 }
 
@@ -131,7 +140,7 @@ export function leaveRoom(): void {
   ws?.close();
   ws = null;
   retry = 0;
-  Object.assign(session, { status: 'idle', code: null, room: null, play: null, you: null, lobby: null, error: null });
+  Object.assign(session, { status: 'idle', code: null, room: null, play: null, playFor: [], you: null, lobby: null, error: null });
 }
 
 /**
