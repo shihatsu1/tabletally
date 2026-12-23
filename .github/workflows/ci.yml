@@ -23,8 +23,11 @@ jobs:
           npx wrangler dev --port 8787 > wrangler.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://localhost:8787/ > /dev/null && break; sleep 1; done
           npm run smoke
-          # the Worker allows 10 new tables per address per minute; let the smoke test's window pass
-          sleep 61
+          # the browser checks make more tables than the create limit allows, so restart with limits off
+          kill $!
+          wait $! || true
+          npx wrangler dev --port 8787 --var TT_RATE_LIMIT:off >> wrangler.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:8787/ > /dev/null && break; sleep 1; done
           npm run e2e
       - name: Show the Worker log if anything failed
         if: failure()
