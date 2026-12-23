@@ -4,7 +4,7 @@
  * Rules implemented (the ones the sources agree on; group variations are not hard-coded):
  * - Ranks low to high 3 4 5 6 7 8 9 10 J Q K A 2; suits low to high clubs, spades, hearts, diamonds.
  * - Each player is dealt `startingHand` cards (13), fewer if the deck cannot cover the table.
- * - The holder of the lowest dealt card (normally the 3 of clubs) leads, and the first play must contain it.
+ * - The first hand starts with the lowest dealt card. After that, the previous winner leads with any legal play.
  * - Plays are a single, pair, triple or five-card hand (straight < flush < full house < four + one < straight flush).
  *   A play must have the same size as the lead and beat it. Straights use five ranks in a row without wrapping.
  * - A player may pass unless they are leading. Once you pass you are out of that trick. When everyone else has
@@ -147,7 +147,7 @@ export interface PdView {
 }
 
 
-function start(setup: PusoyDosSetup, players: readonly string[], seed: number | Rng): PdState {
+function start(setup: PusoyDosSetup, players: readonly string[], seed: number | Rng, prev?: PdState | null): PdState {
   const rng = rngFrom(seed);
   const deck = shuffle(Array.from({ length: 52 }, (_, i) => i), rng);
   const size = Math.min(setup.startingHand, Math.floor(52 / players.length));
@@ -156,8 +156,9 @@ function start(setup: PusoyDosSetup, players: readonly string[], seed: number | 
     hands[id] = sortHand(deck.slice(i * size, (i + 1) * size));
   });
   const all = players.flatMap((id) => hands[id] as Card[]);
-  const lowest = all.reduce((a, b) => (cardPower(b) < cardPower(a) ? b : a));
-  const first = players.find((id) => (hands[id] as Card[]).includes(lowest)) as string;
+  const winner = prev?.done ? prev.out[0] : undefined;
+  const lowest = winner && players.includes(winner) ? null : all.reduce((a, b) => (cardPower(b) < cardPower(a) ? b : a));
+  const first = lowest === null ? winner! : players.find((id) => (hands[id] as Card[]).includes(lowest)) as string;
   return {
     rules: { scoring: setup.scoring, deuce: setup.deuce, suits: setup.suitOrder ?? 'ph' },
     players: [...players],
@@ -427,7 +428,7 @@ const inState = <A extends unknown[], R>(f: (s: PdState, ...a: A) => R) => (s: P
 const inView = <A extends unknown[], R>(f: (v: PdView, ...a: A) => R) => (v: PdView, ...a: A): R => withSuitOrder(v.suits, () => f(v, ...a));
 
 export const pusoyDosEngine: PlayEngine<PusoyDosSetup, PdState, PdMove, PdView> = {
-  start: (setup, players, seed) => withSuitOrder(setup.suitOrder, () => start(setup, players, seed)),
+  start: (setup, players, seed, prev) => withSuitOrder(setup.suitOrder, () => start(setup, players, seed, prev)),
   toAct: (s) => s.turn,
   validate: inState(validate),
   apply: inState(apply),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mixSeed, makeRng, shuffle } from '../src/core/rng';
 import { pusoyDos, type PusoyDosSetup } from '../src/games/pusoy-dos';
-import { classify, legalPlays, pusoyDosEngine as E, type PdMove, type PdState } from '../src/games/pusoy-dos/engine';
+import { classify, legalPlays, playProblem, pusoyDosEngine as E, type PdMove, type PdState } from '../src/games/pusoy-dos/engine';
 import { makeCard } from '../src/games/cards';
 import { BOT_LEVELS, type BotLevel } from '../src/core/play';
 
@@ -9,6 +9,16 @@ import { BOT_LEVELS, type BotLevel } from '../src/core/play';
 const C = (suit: 'S' | 'H' | 'D' | 'C', rank: number) => makeCard('SHDC'.indexOf(suit), rank);
 const players = ['A', 'B', 'C', 'D'];
 const setupOf = (over: Partial<PusoyDosSetup> = {}): PusoyDosSetup => ({ ...pusoyDos.defaultSetup(4), ...over });
+
+it('keeps doubling off in new setups and preserves a recorded per-2 payout in a saved setup', () => {
+  const { deuceDefault, ...saved } = pusoyDos.defaultSetup(4);
+  expect(saved.deuce).toBe('off');
+  expect(deuceDefault).toBe('double-once');
+  const setup = { ...saved, deuce: 'pow2' as const };
+  const input = { winner: 'A', stake: 50, deuces: 2 };
+  expect(pusoyDos.validateSetup(setup, 4)).toEqual([]);
+  expect(pusoyDos.score(setup, players, input)).toEqual({ A: 600, B: -200, C: -200, D: -200 });
+});
 
 describe('rng', () => {
   it('is deterministic per seed and shuffles every card exactly once', () => {
@@ -56,6 +66,51 @@ describe('classify', () => {
 });
 
 describe('dealing and turn rules', () => {
+  it.each([
+    ['ph', 'C'],
+    ['intl', 'D'],
+  ] as const)('preserves a saved %s opening and lets the winner open the next deal freely', (suitOrder, lowSuit) => {
+    const setup = setupOf({ suitOrder });
+    let hand = JSON.parse(JSON.stringify(E.start(setup, players, 11))) as PdState;
+    const first = hand.turn!;
+    const lowest = C(lowSuit, 3);
+    const other = hand.hands[first]!.find((card) => card !== lowest)!;
+    const opened = E.viewFor(hand, first);
+    expect(opened.mustInclude).toBe(lowest);
+    expect(playProblem(opened, [other])).toBe('mustInclude');
+    expect(E.validate(hand, first, { t: 'play', cards: [other] })).not.toEqual([]);
+    expect(E.timeoutMove(opened)).toEqual({ t: 'play', cards: [lowest] });
+    while (!hand.done) {
+      const who = hand.turn!;
+      const move = E.timeoutMove(E.viewFor(hand, who));
+      expect(E.validate(hand, who, move)).toEqual([]);
+      hand = E.apply(hand, who, move);
+    }
+    const winner = hand.out[0]!;
+    // Use the same deal to verify the winner can omit the lowest card even if they hold it.
+    const next = E.start(setup, players, 11, hand);
+    expect(next.turn).toBe(winner);
+    const view = E.viewFor(next, winner);
+    const freePlay = [view.hand.filter((card) => card !== lowest).at(-1)!];
+    expect(view.mustInclude).toBeNull();
+    expect(playProblem(view, freePlay)).toBeNull();
+    expect(E.validate(next, winner, { t: 'play', cards: freePlay })).toEqual([]);
+    for (const move of [E.bot(view, 'hard', 7), E.timeoutMove(view)]) {
+      expect(E.validate(next, winner, move)).toEqual([]);
+    }
+  });
+
+  it('hands that play until one remains pass the lead to the first player out', () => {
+    const setup = setupOf({ scoring: 'placement' });
+    let hand = E.start(setup, players, 22);
+    while (!hand.done) {
+      const who = hand.turn!;
+      hand = E.apply(hand, who, E.timeoutMove(E.viewFor(hand, who)));
+    }
+    expect(hand.out).toHaveLength(4);
+    expect(E.start(setup, players, 23, hand)).toMatchObject({ turn: hand.out[0], mustInclude: null });
+  });
+
   it('deals 13 each, the lowest card leads and must be in the first play', () => {
     const s = E.start(setupOf(), players, 11);
     for (const id of players) expect(s.hands[id]).toHaveLength(13);

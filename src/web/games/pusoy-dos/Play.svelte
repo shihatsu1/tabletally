@@ -92,7 +92,7 @@
   {#snippet plaque()}
   <div class="status" class:mine aria-live="polite">
     <span class="msg">{#if !view.done && !mine && view.turn}<strong>{nameOf(view.turn)}</strong> <span class="phase-hint">{t('play.thinkingSuffix')}</span>{:else if mine && !problem}<strong>{t('play.yourTurn')}</strong>{#if status}<span class="phase-hint"> · {status}</span>{/if}{:else}{status}{/if}</span>
-    <HowToPlay small title={t('play.howTo')} items={RULES.map((k) => t(k))} />
+    <HowToPlay small title={t('play.howTo')} items={RULES.map((k) => t(k, { suits: t(`opt.suits.${view.suits}.help`) }))} />
   </div>
   {/snippet}
   {#snippet centre()}

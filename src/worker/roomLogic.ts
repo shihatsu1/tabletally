@@ -4,6 +4,8 @@ import { BOT_LEVELS, type BotLevel } from '../core/play';
 import { mixSeed, type Rng } from '../core/rng';
 import { getGame } from '../games';
 import { getEngine } from '../games/engines';
+import type { PokerSetup } from '../games/poker';
+import { pokerEngine, type PkState } from '../games/poker/engine';
 import {
   cleanName,
   type ClientMessage,
@@ -70,6 +72,8 @@ export interface RoomState {
   lastActivityAt: number;
   keepDays: 1 | 30;
   play?: PlayRec | null;
+  /** Poker humans who have chosen to skip deals until they buy back in. */
+  pokerSitOut?: string[];
   /** Offline humans and when the server last saw their final socket go away. */
   disconnectedAt?: Record<string, number>;
 }
@@ -343,6 +347,18 @@ export function applyMessage(
     }
     case 'playFor':
       return playFor(s, actor.playerId, connected, now);
+    case 'pokerSitOut': {
+      if (!playIsOver(s)) return fail('hand_running', 'A hand is already being played.');
+      const player = s.players.find((p) => p.id === actor.playerId);
+      const hand = s.gameId === 'poker' ? s.play?.state as PkState | undefined : undefined;
+      if (!player || player.bot || hand?.endStacks?.[player.id] !== 0) {
+        return fail('poker_sit_out_unavailable', 'Only seated players who are out of chips can make this choice.');
+      }
+      const sittingOut = new Set(s.pokerSitOut);
+      if (msg.sittingOut) sittingOut.add(player.id);
+      else sittingOut.delete(player.id);
+      return { ok: true, value: { ...s, pokerSitOut: [...sittingOut], lastActivityAt: now } };
+    }
     case 'move': {
       if (!actor.playerId) return fail('not_seated', 'Sit down to play.');
       // If a time limit has already run out (the alarm has not fired yet), settle that first: a late move is not
@@ -495,9 +511,17 @@ function deal(s: RoomState, stake: number, turnSeconds: number, now: number, see
   if (s.events.length >= MAX_EVENTS) return fail('too_many', 'This room has too many entries. Start a new table.');
   if (!Number.isSafeInteger(stake) || stake < 1 || stake > MAX_PLAY_STAKE) return fail('bad_stake', `Stake must be a whole number from 1 to ${MAX_PLAY_STAKE.toLocaleString('en-US')}.`);
   if (!Number.isSafeInteger(turnSeconds) || turnSeconds < 0 || turnSeconds > MAX_TURN_SECONDS) return fail('bad_turn_time', 'Turn time must be 0 to 300 seconds.');
+  const players = s.players.map((pl) => pl.id);
+  const sittingOut = s.pokerSitOut ?? [];
+  if (s.gameId === 'poker' && players.length - sittingOut.length < 2) {
+    return fail('poker_too_few_active', 'At least two players must be active to deal.');
+  }
   let state: unknown;
   try {
-    state = engine.start(s.setup, s.players.map((pl) => pl.id), dealRng ?? seed, s.play?.state ?? null);
+    const prev = s.play?.state ?? null;
+    state = s.gameId === 'poker'
+      ? pokerEngine.start(s.setup as PokerSetup, players, dealRng ?? seed, prev as PkState | null, sittingOut)
+      : engine.start(s.setup, players, dealRng ?? seed, prev);
   } catch (e) {
     console.error(`deal failed for ${s.gameId} in room ${s.code}`, e); // no cards or tokens in the message
     return fail('bad_setup', 'The game options cannot be dealt.');
@@ -688,5 +712,6 @@ export function playEnvelope(s: RoomState, playerId: string | null): PlayEnvelop
     pending: privateActor ? [] : pendingOf(s),
     turnEndsAt: !privateActor && s.play.turnStartedAt !== null && s.play.turnMs > 0 ? s.play.turnStartedAt + turnLimitMs(s) : null,
     unscored: s.play.unscored === true,
+    ...(playerId && s.pokerSitOut?.includes(playerId) ? { sittingOutNext: true } : {}),
   };
 }

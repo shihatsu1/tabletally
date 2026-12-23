@@ -5,8 +5,9 @@ How TableTally plays and scores Poker. The chips are **play chips**: a score, co
 ## Players and the game
 
 - 2 to 6 players (computers can fill seats), one 52-card deck, **no-limit Texas Hold'em**.
-- Every player starts with one buy-in of chips (100 by default). Stacks carry from hand to hand. A player who runs out buys back in for one buy-in before the next hand; that buy-in is not counted as winnings.
-- The dealer button moves one seat each hand. The small blind sits left of the button and the big blind next to it. **Heads-up:** the button posts the small blind, acts first before the flop and last after it.
+- Every player starts with one buy-in of chips (100 by default). Stacks carry from hand to hand. A player who runs out automatically buys back in for one buy-in before the next hand. That buy-in is counted as chips put in.
+- A human who runs out can choose **Sit out** between hands and choose **Buy back in** between later hands. Computers always buy back in. The host can deal as soon as at least two players are active.
+- A seat sitting out gets no cards or blinds and has no turn. The dealer button advances to the next active seat. The small blind sits left of the button and the big blind next to it, skipping seats sitting out. With two active players, the button posts the small blind, acts first before the flop and last after it.
 - Blinds are a game option in chips (1 and 2 by default).
 
 ## Betting
@@ -23,8 +24,9 @@ Each hand is one round in the table's history:
 
 - `chips won = stack at the end of the hand - stack at the start` (a re-buy counts as chips put in).
 - Chips become the table's unit at the host's whole-number ratio, `chips : units` (1 : 1 by default). Two whole numbers keep the arithmetic exact.
-- **The session is converted as a whole, never hand by hand.** Each hand carries everyone's chips from the earlier hands, and its units are `convert(earlier + this hand) - convert(earlier)`. So the running totals always equal the whole session converted once, and small wins are not rounded away.
+- **The session's chip totals are converted cumulatively.** Each hand carries everyone's chips from earlier hands, and its units start from `convert(earlier + this hand) - convert(earlier)`. This carries small wins forward across hands.
 - When a conversion leaves a remainder, the largest remainders round up, so every hand still adds to exactly zero. When two remainders are equal, the seat that gets the extra unit moves along with the hand number, so no seat always gets it.
+- The recorded round includes every seat. A seat sitting out scores zero. Any rounding units that would have moved its score go to active seats in rotating seat order. Later hands use those recorded scores as their starting point, so rounding adjustments do not accumulate.
 
 Example, ratio 3 chips : 1 unit. A wins 1 chip from B in each of three hands. Hand by hand each would round to 0, but the session is 3 chips, so after the third hand the totals are **A +1, B -1** (the same as one 3-chip win). Example, ratio 100 : 50, chips won +800, -100, -700: **+400, -50, -350.** (`test/poker.test.ts`)
 
@@ -42,4 +44,4 @@ Tournaments (a payout table by finishing place), limit and pot-limit betting, an
 
 ## Open questions
 
-1. Should a busted player have the choice not to re-buy (sit out)?
+- Answered. Busted humans can sit out between hands and buy back in later.

@@ -148,7 +148,7 @@ export const gameUis: Readonly<Record<string, GameUi>> = {
     },
     rules(setupRaw, t) {
       const s = setupRaw as PusoyDosSetup;
-      const lines: string[] = [t(`rules.${s.scoring}`)];
+      const lines: string[] = [t('pdos.rule.first'), t(`rules.${s.scoring}`)];
       if (s.scoring === 'cards-left') {
         lines.push(s.scoringVersion === 2 ? t('rules.dos.fixedPenalty') : t('rules.tiers', { tiers: tierText(s.tiers, s.startingHand) }));
         lines.push(t(`rules.settlement.${s.settlement}`));
@@ -265,7 +265,7 @@ export const gameUis: Readonly<Record<string, GameUi>> = {
     seat(viewRaw, id, t) {
       const ps = (viewRaw as PkView | null)?.seat?.[id];
       if (!ps) return null;
-      const state = ps.folded ? t('poker.folded') : ps.allIn ? t('poker.allin') : ps.bet > 0 ? t('poker.seatBet', { n: ps.bet }) : '';
+      const state = ps.sittingOut ? t('poker.sittingOut') : ps.folded ? t('poker.folded') : ps.allIn ? t('poker.allin') : ps.bet > 0 ? t('poker.seatBet', { n: ps.bet }) : '';
       return { text: t('poker.stack', { n: ps.stack }), ...(state ? { tag: state } : {}), out: ps.folded, dealer: ps.dealer };
     },
     Setup: PokerSetupUi,
@@ -297,6 +297,7 @@ export const gameUis: Readonly<Record<string, GameUi>> = {
         t('rules.poker.intro'),
         t('rules.poker.balance'),
         t('rules.poker.ratio', { chips: s.chips, units: s.moneyUnits }),
+        t('poker.rule.sitOut'),
         t('rules.poker.noMoney'),
       ];
     },

@@ -1,6 +1,15 @@
+## Pusoy Dos and Poker house rules
+
+- Pusoy Dos starts the first hand with the lowest dealt card. The previous winner leads later hands with any legal play.
+- On new Pusoy Dos tables, enabling the 2s multiplier selects once. The host can still choose per 2.
+- Busted Poker players can sit out or buy back in between hands. Deals skip seats sitting out, and those seats score zero.
+
 ## Tong-its Draw after a lay-off
 
 - Any lay-off onto your meld, including your own, blocks your next Draw call (group rule, 2026-12-23).
+- Hard computer players keep the Draw call instead of laying off onto their own meld when their points are low.
+- If someone has been offline for 30 seconds on their turn, the host (or the first connected player) can play it for them.
+- The "your turn" sound plays again (only with sound on), and the screen stays awake during a hand.
 
 ## Tong-its: a run of five or more is a secret
 

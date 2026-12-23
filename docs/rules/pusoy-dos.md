@@ -18,7 +18,7 @@ How TableTally plays and scores Pusoy Dos. The app deals, checks every play and 
 - Plays: a single, a pair, a triple, or five cards. Five-card hands rank straight < flush < full house < four of a kind plus one card < straight flush.
 - A play must be the same size as the one on the table and higher. Equal ranks are decided by suit; a pair by its higher card.
 - Straights are five ranks in a row without wrapping, and J-Q-K-A-2 counts. **House choice:** flushes compare card by card from the highest, full houses by the triple, four of a kind by the four.
-- **House choice:** the holder of the lowest card dealt (normally the 3 of clubs) leads every hand, and that first play must contain it. Some tables let the previous winner lead.
+- **House choice:** the holder of the lowest dealt card leads the first hand and must include that card. In later hands, the previous winner (the first player out) leads with any legal play.
 - You may pass unless you are leading. **House choice:** after passing you are out of that trick. When everyone else has passed, the player of the last play leads again (or the next player in seat order if they have gone out).
 - The first player out wins the hand. In "play until one remains" play continues until one player is left.
 
@@ -81,7 +81,7 @@ Example, stake 1, A wins, B holds 5, C 10, D 13. Penalties: B 5, C 20, D 39.
 
 ### 2s in the winning play (optional)
 
-Multiplies the payment when the winner's last play contains 2s: **x2 per 2** (2, 4, 8, 16 for one to four 2s) or **x2 once**. Example, winner takes all, stake 50, A goes out with a pair of 2s: x4, so each loser pays 200 and **A +600**. (`test/pusoy-dos.test.ts`)
+Multiplies the payment when the winner's last play contains 2s. The option starts off. On new tables, switching it on selects **x2 once**. The host can also pick **x2 per 2** (2, 4, 8, 16 for one to four 2s). Example with per-2 doubling, winner takes all, stake 50, and A goes out with a pair of 2s. Each loser pays 200 and **A gains 600**. (`test/pusoy-dos.test.ts`)
 
 ### Play until one remains (optional)
 
@@ -102,9 +102,9 @@ Stacked doubling, doubling only for the starting player, extra penalties for hol
 
 ## Open questions
 
-1. Three players in the Philippines: 17 cards each, or remove a suit and deal 13? [S1, S3 disagree]
-2. Does the 2s multiplier double per 2, or only once?
-3. Who leads the next hand: the 3 of clubs, or the previous winner?
+- Answered. With three players the host chooses 13 or 17 cards each.
+- Answered. When enabled on a new table, the 2s multiplier defaults to doubling once.
+- Answered. The previous winner leads the next hand.
 
 ## Sources
 

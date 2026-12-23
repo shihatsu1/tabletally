@@ -11,8 +11,8 @@ import { has, isInt, isRecord } from '../../core/check';
  *   net chips = cash-out - sum of buy-ins   (+ the difference, for the player it is assigned to)
  *   units     = the session's chips converted once with the integer ratio `chips : moneyUnits`:
  *               convert(prior + net) - convert(prior), where `prior` is everyone's net chips from the
- *               earlier hands. So the running totals always equal the whole session converted in one go,
- *               and small wins are never rounded away hand by hand.
+ *               earlier hands. Small wins carry forward across hands. Seats sitting out keep their
+ *               previous score, with any difference assigned to active seats.
  */
 export interface PokerSetup {
   /** `chips` chips are worth `moneyUnits` of the room's unit. Two integers keep the math exact. */
@@ -26,7 +26,7 @@ export interface PokerSetup {
 }
 
 export interface PokerInput {
-  /** Every buy-in and rebuy for each player, in chips. Each player has at least one. */
+  /** Every buy-in and rebuy in chips. An empty list marks a seat that sat out this hand. */
   buyIns: Record<string, number[]>;
   /** Final stack for each player, in chips (0 if they lost everything). */
   cashOuts: Record<string, number>;
@@ -34,6 +34,8 @@ export interface PokerInput {
   adjustTo?: string;
   /** Net chips per player from the earlier hands of this session (zero-sum). Absent for the first hand. */
   prior?: Record<string, number>;
+  /** The actual running scores when the previous hand froze any sitting-out seats. */
+  priorUnits?: Record<string, number>;
   /** How many hands came before this one; moves the tie-break seat along so no seat always gets it. */
   seq?: number;
 }
@@ -78,6 +80,13 @@ export function analyze(players: readonly string[], input: PokerInput): Analysis
   return { chipsIn, chipsOut, difference, netChips, put };
 }
 
+export function priorUnitsOf(setup: PokerSetup, players: readonly string[], input: PokerInput): number[] {
+  const { priorUnits } = input;
+  return priorUnits
+    ? players.map((id) => priorUnits[id] as number)
+    : convertZeroSum(players.map((id) => input.prior && has(input.prior, id) ? input.prior[id] as number : 0), setup, (input.seq ?? 0) - 1);
+}
+
 export const poker: GameModule<PokerSetup, PokerInput> = {
   id: 'poker',
   playerCounts: [2, 3, 4, 5, 6, 7, 8, 9, 10],
@@ -111,7 +120,7 @@ export const poker: GameModule<PokerSetup, PokerInput> = {
     }
     for (const id of players) {
       const list = has(buyIns, id) ? buyIns[id] : undefined;
-      if (!Array.isArray(list) || list.length < 1 || list.length > MAX_ENTRIES || !list.every((n) => isInt(n) && n >= 1 && n <= MAX_CHIPS)) {
+      if (!Array.isArray(list) || list.length > MAX_ENTRIES || !list.every((n) => isInt(n) && n >= 1 && n <= MAX_CHIPS)) {
         problems.push(`every player needs 1 to ${MAX_ENTRIES} buy-ins of 1 to ${MAX_CHIPS} chips`);
         break;
       }
@@ -124,6 +133,9 @@ export const poker: GameModule<PokerSetup, PokerInput> = {
       }
     }
     if (problems.length > 0) return problems;
+    const sittingOut = players.filter((id) => (buyIns[id] as number[]).length === 0);
+    if (players.length - sittingOut.length < 2) problems.push('at least two players must play');
+    if (sittingOut.some((id) => cashOuts[id] !== 0 || adjustTo === id)) problems.push('a seat sitting out cannot receive chips');
 
     const a = analyze(players, input as unknown as PokerInput);
     if (adjustTo !== undefined && (typeof adjustTo !== 'string' || !players.includes(adjustTo))) {
@@ -138,13 +150,14 @@ export const poker: GameModule<PokerSetup, PokerInput> = {
       problems.push('chips in equal chips out, so there is nothing to assign');
     }
     if (problems.length === 0 && Object.values(a.netChips).some((n) => Math.abs(n) > MAX_AMOUNT)) problems.push('round is too large');
-    const { prior, seq } = input;
-    if (prior !== undefined) {
-      const vals = isRecord(prior) ? players.map((id) => (has(prior, id) ? prior[id] : undefined)) : [];
-      if (!isRecord(prior) || Object.keys(prior).some((k) => !players.includes(k)) || !vals.every((v) => isInt(v) && Math.abs(v) <= MAX_AMOUNT)) {
-        problems.push('earlier chips must list each player once');
-      } else if ((vals as number[]).reduce((x, y) => x + y, 0) !== 0) problems.push('earlier chips must sum to zero');
-      else if (players.some((id) => Math.abs((prior[id] as number) + (a.netChips[id] as number)) > MAX_AMOUNT)) problems.push('round is too large');
+    const { prior, priorUnits, seq } = input;
+    for (const [label, earlier] of [['earlier chips', prior], ['earlier units', priorUnits]] as const) {
+      if (earlier === undefined) continue;
+      const vals = isRecord(earlier) ? players.map((id) => (has(earlier, id) ? earlier[id] : undefined)) : [];
+      if (!isRecord(earlier) || Object.keys(earlier).some((k) => !players.includes(k)) || !vals.every((v) => isInt(v) && Math.abs(v) <= MAX_AMOUNT)) {
+        problems.push(`${label} must list each player once`);
+      } else if ((vals as number[]).reduce((x, y) => x + y, 0) !== 0) problems.push(`${label} must sum to zero`);
+      else if (label === 'earlier chips' && players.some((id) => Math.abs((earlier[id] as number) + (a.netChips[id] as number)) > MAX_AMOUNT)) problems.push('round is too large');
     }
     if (seq !== undefined && (!isInt(seq) || seq < 0)) problems.push('hand number must be a whole number');
     return problems;
@@ -156,11 +169,30 @@ export const poker: GameModule<PokerSetup, PokerInput> = {
     const tie = input.seq ?? 0;
     const before = players.map((id) => (input.prior && has(input.prior, id) ? (input.prior[id] as number) : 0));
     const after = players.map((id, i) => (before[i] as number) + ((has(a.netChips, id) ? a.netChips[id] : 0) as number));
-    // `before` was last converted by the previous hand (tie-break seat tie - 1), so convert it the same way:
-    // the hands then telescope, and the running total is exactly the latest conversion of the whole session.
-    const was = convertZeroSum(before, ratio, tie - 1);
+    // Use the recorded baseline after a sit-out hand. Otherwise the previous hand used the
+    // ordinary whole-session conversion with the previous tie-break seat.
+    const was = priorUnitsOf(setup, players, input);
     const now = convertZeroSum(after, ratio, tie);
     const units = now.map((u, i) => u - (was[i] as number));
+    const sittingOut = players.filter((id) => has(input.buyIns, id) && input.buyIns[id]?.length === 0);
+    if (sittingOut.length) {
+      // Freeze these seats at their recorded scores. Share the rounding difference across
+      // active seats, starting at the same rotating seat used for tied remainders.
+      let remainder = 0;
+      const active: number[] = [];
+      for (let offset = 0; offset < players.length; offset++) {
+        const i = (tie % players.length + offset) % players.length;
+        if (sittingOut.includes(players[i] as string)) {
+          remainder += units[i] as number;
+          units[i] = 0;
+        } else active.push(i);
+      }
+      const share = Math.trunc(remainder / active.length);
+      const extra = remainder % active.length;
+      active.forEach((i, rank) => {
+        units[i] = (units[i] as number) + share + (rank < Math.abs(extra) ? Math.sign(extra) : 0);
+      });
+    }
     // Object.fromEntries defines own properties, so even an id such as "__proto__" keeps its amount.
     return Object.fromEntries(players.map((id, i) => [id, (units[i] as number) + 0])) as Net;
   },
@@ -171,6 +203,7 @@ export const poker: GameModule<PokerSetup, PokerInput> = {
       { key: 'ex.pk.rule.ratio', params: { chips: setup.chips, units: setup.moneyUnits } },
       { key: 'ex.pk.rule.session' },
     ];
+    if (players.some((id) => input.buyIns[id]?.length === 0)) rules.push({ key: 'ex.pk.rule.sitOut' });
     const lines: ExplainLine[] = players.map((id) => ({
       key: 'ex.pk.net',
       params: { playerId: id, put: a.put[id] as number, out: (input.cashOuts[id] as number) ?? 0, chips: a.netChips[id] as number, amount: delta[id] as number },

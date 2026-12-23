@@ -13,6 +13,7 @@ import {
 import { isPlayRunning, parseClientMessage } from '../src/shared/protocol';
 import { makeCard } from '../src/games/cards';
 import type { PdView } from '../src/games/pusoy-dos/engine';
+import type { PkState, PkView } from '../src/games/poker/engine';
 import { meldsContaining, type TiState, type TiView } from '../src/games/tong-its/engine';
 import { pusoyEngine } from '../src/games/pusoy/engine';
 
@@ -551,7 +552,6 @@ describe('Pusoy in the app (everyone sets in secret, at the same time)', () => {
 });
 
 describe('Poker in the app', () => {
-  type PkView = import('../src/games/poker/engine').PkView;
   const pokerRoom = (playerCount = 4, bots: string[] = ['easy', 'normal', 'hard']): RoomState => {
     const r = createRoom({ name: 'P', gameId: 'poker', playerCount, unit: 'pts', hostName: 'A', bots }, 'ABCDE', H.host, T0);
     if (!r.ok) throw new Error(`${r.code}: ${r.message}`);
@@ -604,6 +604,60 @@ describe('Poker in the app', () => {
     const other = JSON.stringify(playEnvelope(d, 'p2')!.view);
     expect(other).not.toContain(JSON.stringify(st.seats.p1!.hole));
     expect((playEnvelope(d, null)!.view as PkView).hole).toEqual([]);
+  });
+
+  it('lets a busted human sit out and buy back in without recording either message', () => {
+    let d = make({ gameId: 'poker', playerCount: 3, bots: ['easy'], setup: { chips: 2, moneyUnits: 1, buyIn: 1, smallBlind: 1, bigBlind: 1 } });
+    const joined = joinRoom(d, H.a, 'B', T0);
+    if (!joined.ok) throw new Error(joined.message);
+    d = joined.value.state;
+    const guest = actorFor(d, H.a);
+    const bot = { playerId: 'p2', isHost: false };
+    const deal = { t: 'deal', stake: 1, turnSeconds: 0 } as const;
+    const sitOut = { t: 'pokerSitOut', sittingOut: true } as const;
+    expect(parseClientMessage(sitOut)).toEqual(sitOut);
+    expect(parseClientMessage({ ...sitOut, sittingOut: 'true' })).toBeNull();
+    expect(applyMessage(d, guest, sitOut, T0)).toMatchObject({ ok: false, code: 'poker_sit_out_unavailable' });
+    d = ok(applyMessage(d, host(d), deal, T0, 1));
+    expect(applyMessage(d, guest, sitOut, T0)).toMatchObject({ ok: false, code: 'hand_running' });
+    const who = playEnvelope(d, null)!.toAct;
+    expect(who).toBe('p3');
+    d = ok(applyMessage(d, guest, { t: 'move', move: { t: 'call' } }, T0));
+    expect((d.play!.state as PkState).endStacks).toEqual({ p1: 0, p2: 3, p3: 0 });
+    expect(applyMessage(d, actorFor(d, H.x), sitOut, T0)).toMatchObject({ ok: false, code: 'poker_sit_out_unavailable' });
+    expect(applyMessage(d, bot, sitOut, T0)).toMatchObject({ ok: false, code: 'poker_sit_out_unavailable' });
+    const before = buildView(d, new Set()).rounds;
+    d = ok(applyMessage(d, guest, sitOut, T0 + 1));
+    d = ok(applyMessage(d, guest, sitOut, T0 + 2)); // a retry is safe
+    expect(buildView(d, new Set()).rounds).toEqual(before);
+    expect(playEnvelope(d, 'p3')).toMatchObject({ sittingOutNext: true });
+    expect(playEnvelope(d, 'p1')?.sittingOutNext).toBeUndefined();
+    d = ok(applyMessage(d, host(d), deal, T0 + 3, 6));
+    const hand = d.play!.state as PkState;
+    expect(hand.startStacks).toEqual({ p1: 1, p2: 3, p3: 0 });
+    expect(hand.street).toBe('over');
+    const rounds = buildView(d, new Set()).rounds;
+    expect(rounds).toHaveLength(2);
+    expect(rounds[0]).toEqual(before[0]);
+    expect(rounds[1]).toMatchObject({ input: { buyIns: { p3: [] }, cashOuts: { p3: 0 } }, delta: { p3: 0 } });
+    d = ok(applyMessage(d, guest, { ...sitOut, sittingOut: false }, T0 + 4));
+    expect(buildView(d, new Set()).rounds).toEqual(rounds);
+    expect(playEnvelope(d, 'p3')?.sittingOutNext).toBeUndefined();
+    d = ok(applyMessage(d, host(d), deal, T0 + 5, 7));
+    expect((d.play!.state as PkState).startStacks.p3).toBe(1);
+  });
+
+  it('refuses to deal Poker with fewer than two active seats and deals after the human returns', () => {
+    let d = make({ gameId: 'poker', playerCount: 2, bots: ['easy'], setup: { chips: 1, moneyUnits: 1, buyIn: 1, smallBlind: 1, bigBlind: 1 } });
+    const deal = { t: 'deal', stake: 1, turnSeconds: 0 } as const;
+    d = ok(applyMessage(d, host(d), deal, T0, 6));
+    expect((d.play!.state as PkState).endStacks?.p1).toBe(0);
+    d = ok(applyMessage(d, host(d), { t: 'pokerSitOut', sittingOut: true }, T0 + 1));
+    expect(applyMessage(d, host(d), deal, T0 + 2)).toMatchObject({ ok: false, code: 'poker_too_few_active' });
+    expect(d.events).toHaveLength(1);
+    d = ok(applyMessage(d, host(d), { t: 'pokerSitOut', sittingOut: false }, T0 + 3));
+    d = ok(applyMessage(d, host(d), deal, T0 + 4, 6));
+    expect(d.events).toHaveLength(2);
   });
 
   it('a hand that is over the moment it is dealt (blinds put everyone all in) is still recorded', () => {

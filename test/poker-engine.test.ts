@@ -68,6 +68,30 @@ const act = (s: PkState, id: string, m: PkMove): PkState => {
 describe('a hand of hold\'em', () => {
   const P3 = ['A', 'B', 'C'];
 
+  it('skips a sitting-out seat for the button, cards, blinds and both betting orders', () => {
+    const prev = { ...hand(P3), endStacks: { A: 100, B: 0, C: 200 } };
+    let next = E.start(setup, P3, 8, prev, ['B']);
+    expect(next.button).toBe(2);
+    expect(next.startStacks).toEqual({ A: 100, B: 0, C: 200 });
+    expect(next.seats.B).toMatchObject({ hole: [], total: 0, bet: 0, folded: true });
+    expect(next.deck).toHaveLength(48);
+    expect(next.seats.C!.bet).toBe(1);
+    expect(next.seats.A!.bet).toBe(2);
+    expect(next.queue).toEqual(['C', 'A']);
+    expect(E.validate(next, 'B', { t: 'call' })).not.toEqual([]);
+    expect(E.viewFor(next, 'B')).toMatchObject({ hole: [], seat: { B: { sittingOut: true } } });
+    next = act(next, 'C', { t: 'call' });
+    next = act(next, 'A', { t: 'check' });
+    expect(next.queue).toEqual(['A', 'C']);
+    next = act(next, 'A', { t: 'fold' });
+    expect(E.result(next)).toMatchObject({ buyIns: { B: [] }, cashOuts: { B: 0 } });
+    expect(E.viewFor(next, 'A').seat.B!.shown).toBeNull();
+    const returning = E.start(setup, P3, 9, next);
+    expect(returning.startStacks.B).toBe(setup.buyIn);
+    expect(returning.seats.B!.hole).toHaveLength(2);
+    expect(() => E.start(setup, P3, 9, next, ['A', 'B'])).toThrow('At least two players');
+  });
+
   it('posts the blinds left of the button and starts the action after the big blind', () => {
     const s = hand(P3, { button: 0 });
     expect([s.seats.B!.bet, s.seats.C!.bet, s.seats.A!.bet]).toEqual([1, 2, 0]);

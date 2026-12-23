@@ -13,6 +13,7 @@
   import { t } from '../lib/i18n.svelte';
   import { send, session } from '../lib/session.svelte';
   import { getItem, setItem } from '../lib/storage';
+  import type { PkView } from '../../games/poker/engine';
 
   let { room, isHost }: { room: RoomView; isHost: boolean } = $props();
 
@@ -20,6 +21,11 @@
   const play = $derived(session.play);
   const winner = $derived(room.rounds.length ? gameUi?.winnerOf(room.rounds.at(-1)!, room.setup) : null);
   const over = $derived(play !== null && !isPlayRunning(play));
+  const pokerBusted = $derived.by(() => {
+    const id = session.you?.playerId;
+    if (!id || !play || !over || room.gameId !== 'poker' || room.players.find((p) => p.id === id)?.bot) return false;
+    return (play.view as PkView).seat[id]?.stack === 0;
+  });
   // Pusoy: the win/loss phrases would give the result away before the rows are compared
   let phrasesReady = $state(true);
   $effect(() => {
@@ -108,14 +114,17 @@
 {/snippet}
 
 {#snippet handover()}
-  {#if isHost}
-    <div class="ho">
+  <div class="ho">
+    {#if pokerBusted}
+      <button type="button" class="ghost sitbtn" onclick={() => send({ t: 'pokerSitOut', sittingOut: !play?.sittingOutNext })}>{t(play?.sittingOutNext ? 'poker.buyBackIn' : 'poker.sitOut')}</button>
+    {/if}
+    {#if isHost}
       <button type="button" class="ghost optbtn" aria-label={t('play.handOptions')} onclick={() => (optionsOpen = true)}><span aria-hidden="true">⚙</span><span class="optword">{t('play.optionsShort')}</span></button>
       <button type="button" class="primary dealbtn" disabled={stake < 1} onclick={deal}>{#if play}<span class="long">{t('play.dealNext')}</span><span class="short">{t('play.dealShort')}</span>{:else}{t('play.deal')}{/if}</button>
-    </div>
-  {:else}
-    <span class="dim wait" role="status">{t(play ? 'play.waitNext' : 'play.waitDeal')}</span>
-  {/if}
+    {:else if !pokerBusted}
+      <span class="dim wait" role="status">{t(play ? 'play.waitNext' : 'play.waitDeal')}</span>
+    {/if}
+  </div>
 {/snippet}
 
 {#if phrasesOpen && session.you?.playerId}
@@ -161,11 +170,17 @@
   .lastview { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; gap: 6px; background: var(--bg, #0b2f25); border-radius: 12px; }
   .lasthead { display: flex; justify-content: space-between; align-items: center; }
   /* hand-over actions in the header centre */
-  .ho { flex: none; display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+  .ho { display: flex; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
   .optbtn { flex: none; min-height: 44px; min-width: 44px; padding: 0 12px; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; }
+  .sitbtn { min-height: 44px; padding: 2px 8px; border-radius: 22px; font-size: .8rem; line-height: 1.1; }
   .dealbtn { flex: none; min-height: 44px; padding: 0 16px; border-radius: 22px; white-space: nowrap; font-weight: 800; }
   .dealbtn .short { display: none; }
   @container stage (width < 700px) { .dealbtn .long { display: none; } .dealbtn .short { display: inline; } .optword { display: none; } }
+  @container (width < 340px) {
+    .ho:has(.sitbtn) .dealbtn .long, .ho:has(.sitbtn) .optword { display: none; }
+    .ho:has(.sitbtn) .dealbtn { padding-inline: 8px; }
+    .ho:has(.sitbtn) .dealbtn .short { display: inline; }
+  }
   .wait { font-size: var(--step--1); line-height: 1.2; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
   /* the hand options sheet: every control has a visible label */
   .turns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 0; padding: 0; border: 0; min-width: 0; }

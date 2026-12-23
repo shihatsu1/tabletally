@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze, defaultSetup, poker as game, type PokerInput, type PokerSetup } from '../src/games/poker';
 import { convertZeroSum } from '../src/core/integer';
+import { replay } from '../src/core/ledger';
 import { pokerEngine } from '../src/games/poker/engine';
 
 const P3 = ['A', 'B', 'C'];
@@ -55,6 +56,42 @@ describe('chips in must equal chips out (docs worked example)', () => {
 });
 
 describe('chip ratio', () => {
+  it('replays old recorded hands with their original deltas, including a rotating remainder', () => {
+    const setup = s({ chips: 2, moneyUnits: 1 });
+    const ledger = replay(game, setup, P3, [
+      { type: 'round.add', id: 'r1', at: 1, by: 'game', input: {
+        ...night({ A: [100], B: [100], C: [100] }, { A: 99, B: 99, C: 102 }), prior: { A: 0, B: 0, C: 0 }, seq: 0,
+      } },
+      { type: 'round.add', id: 'r2', at: 2, by: 'game', input: {
+        ...night({ A: [99], B: [99], C: [102] }, { A: 99, B: 99, C: 102 }), prior: { A: -1, B: -1, C: 2 }, seq: 1,
+      } },
+    ]);
+    expect(ledger.rounds.map((r) => r.delta)).toEqual([{ A: -1, B: 0, C: 1 }, { A: 1, B: -1, C: 0 }]);
+    expect(ledger.totals).toEqual({ A: 0, B: -1, C: 1 });
+  });
+
+  it('keeps the sit-out score at zero even when its cumulative rounding would change', () => {
+    const setup = s({ chips: 2, moneyUnits: 1 });
+    const input = { ...night({ A: [], B: [100], C: [100] }, { A: 0, B: 102, C: 98 }), prior: { A: -1, B: -1, C: 2 }, seq: 1 };
+    expect(run(setup, P3, input)).toEqual({ A: 0, B: 1, C: -1 });
+    expect(game.validate(setup, P3, { ...input, cashOuts: { A: 1, B: 101, C: 98 } })).toContain('a seat sitting out cannot receive chips');
+  });
+
+  it('carries the recorded rounding through a sit-out and reconciles it when everyone returns', () => {
+    const setup = s({ chips: 2, moneyUnits: 1 });
+    const history: PokerInput[] = [];
+    const finalize = (input: PokerInput) => {
+      const round = pokerEngine.finalize(input as unknown as Record<string, unknown>, setup, history) as unknown as PokerInput;
+      history.push(round);
+      return run(setup, P3, round);
+    };
+    expect(finalize(night({ A: [1], B: [1], C: [1] }, { A: 0, B: 0, C: 3 }))).toEqual({ A: -1, B: 0, C: 1 });
+    expect(finalize(night({ A: [], B: [1], C: [3] }, { A: 0, B: 1, C: 3 }))).toEqual({ A: 0, B: 0, C: 0 });
+    expect(finalize(night({ A: [], B: [1], C: [3] }, { A: 0, B: 1, C: 3 }))).toEqual({ A: 0, B: 0, C: 0 });
+    expect(finalize(night({ A: [1], B: [1], C: [3] }, { A: 0, B: 2, C: 3 }))).toEqual({ A: 0, B: 0, C: 0 });
+    expect(history[3]?.priorUnits).toEqual({ A: -1, B: 0, C: 1 });
+  });
+
   it('converts exactly: 100 chips are worth 50 units', () => {
     expect(run(s({ chips: 100, moneyUnits: 50 }), P3, night({ A: [1000], B: [1000], C: [1000] }, { A: 1800, B: 900, C: 300 }))).toEqual({ A: 400, B: -50, C: -350 });
   });

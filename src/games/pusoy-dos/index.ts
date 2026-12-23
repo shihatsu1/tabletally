@@ -31,6 +31,8 @@ export interface PusoyDosSetup {
   scoring: Scoring;
   /** What the number of 2s in the winner's final play does to the payment. */
   deuce: DeuceMode;
+  /** Switch-on choice for new setups. Saved setups without this field keep their original choice. */
+  deuceDefault?: 'double-once';
   /** Cards-left only. */
   settlement: Settlement;
   /** Cards dealt per player (largest possible cards-left). 13 for 4 players; some tables deal 17. */
@@ -118,6 +120,7 @@ export const pusoyDos: GameModule<PusoyDosSetup, PusoyDosInput> = {
     scoringVersion: 2,
     scoring: 'winner-take-all',
     deuce: 'off',
+    deuceDefault: 'double-once',
     settlement: 'winner-only',
     startingHand: 13,
     tiers: (TIER_PRESETS.standard ?? []).map((t) => ({ ...t })),
@@ -129,6 +132,7 @@ export const pusoyDos: GameModule<PusoyDosSetup, PusoyDosInput> = {
     if (!isRecord(raw)) return ['options must be an object'];
     if (!['winner-take-all', 'cards-left', 'placement'].includes(raw.scoring as string)) problems.push('unknown scoring system');
     if (!['off', 'pow2', 'double-once'].includes(raw.deuce as string)) problems.push('unknown deuce option');
+    if (raw.deuceDefault !== undefined && raw.deuceDefault !== 'double-once') problems.push('unknown default deuce option');
     if (raw.suitOrder !== undefined && !['ph', 'intl'].includes(raw.suitOrder as string)) problems.push('unknown suit order');
     if (!['winner-only', 'pairwise'].includes(raw.settlement as string)) problems.push('unknown settlement option');
     if (!isInt(raw.startingHand) || raw.startingHand < 2 || raw.startingHand > 26) problems.push('cards dealt must be 2 to 26');

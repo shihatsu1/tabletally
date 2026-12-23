@@ -51,6 +51,8 @@ export type ClientMessage =
   | { t: 'removeBot'; playerId: string }
   /** Host: shuffle and deal the next hand (digital play). `turnSeconds` 0 means no time limit. */
   | { t: 'deal'; stake: number; turnSeconds: number }
+  /** A busted Poker player changes their participation for the next deal. */
+  | { t: 'pokerSitOut'; sittingOut: boolean }
   /** A move in the hand being played. Its shape belongs to the game's engine. */
   | { t: 'move'; move: unknown }
   | { t: 'playFor' }
@@ -129,6 +131,8 @@ export interface PlayEnvelope {
   turnEndsAt: number | null;
   /** True when the finished hand could not be added to the totals. */
   unscored: boolean;
+  /** Whether this viewer chose to sit out the next Poker deal. */
+  sittingOutNext?: true;
 }
 
 export function isPlayRunning(play: PlayEnvelope | null): boolean {
@@ -189,6 +193,8 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
       return typeof raw.playerId === 'string' ? { t: 'removeBot', playerId: raw.playerId } : null;
     case 'deal':
       return finite(raw.stake) && finite(raw.turnSeconds) ? { t: 'deal', stake: raw.stake, turnSeconds: raw.turnSeconds } : null;
+    case 'pokerSitOut':
+      return typeof raw.sittingOut === 'boolean' ? { t: 'pokerSitOut', sittingOut: raw.sittingOut } : null;
     case 'playFor':
       return { t: 'playFor' };
     case 'move':

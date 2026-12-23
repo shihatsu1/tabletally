@@ -80,9 +80,8 @@ The 5% house cut (no house), a joker mode, an instant win for a dealt hand that 
 
 ## Open questions
 
-1. What does a challenger who loses a Draw pay?
-2. Does your group's pot carry past two deals, or need three wins?
-3. The Tongits Go amounts above: do they match the app's own help screen?
+- Answered. The group confirmed the payout amounts, including the Draw payments above.
+- Answered. The pot takes two consecutive wins.
 
 ## Sources
 

@@ -63,8 +63,8 @@ Surrender, a bonus for scooping every opponent, and a suggestion for how to set 
 
 ## Open questions
 
-1. Royalty and natural amounts used by Philippine groups (the defaults come from app guides, not a rulebook).
-2. Should royalties replace the row point instead of adding to it?
+- Answered. The group confirmed the royalty and natural amounts. Royalties are added on top of the row points.
+- Answered. Suits never break ties.
 
 ## Sources
 

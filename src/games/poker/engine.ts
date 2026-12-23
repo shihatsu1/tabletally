@@ -4,7 +4,7 @@
  * See docs/rules/poker.md (Digital play).
  *
  * - 2 to 6 players. Every player starts each hand with their stack; a player who has no chips buys back in for one
- *   buy-in before the hand. A hand is one ledger round: buy-in = the stack at the start, cash-out = the stack at the
+ *   buy-in unless sitting out. A hand is one ledger round: buy-in = the stack at the start, cash-out = the stack at the
  *   end, so chips in always equal chips out.
  * - The dealer button moves one seat each hand. Small blind is left of the button, big blind next (heads-up: the
  *   button is the small blind and acts first before the flop, last after).
@@ -18,7 +18,7 @@ import { makeRng, rngFrom, shuffle, type Rng } from '../../core/rng';
 import type { Card } from '../cards';
 import { rankOf } from '../cards';
 import { eval5 } from '../pusoy/engine';
-import { MAX_CHIPS, analyze, blindsOf, type PokerInput, type PokerSetup } from './index';
+import { MAX_CHIPS, analyze, blindsOf, poker, priorUnitsOf, type PokerInput, type PokerSetup } from './index';
 import { isInt } from '../../core/check';
 
 // ------------------------------------------------------------------ hand evaluation
@@ -78,7 +78,7 @@ export interface PkSeat {
   total: number;
   folded: boolean;
   allIn: boolean;
-  hole: [Card, Card];
+  hole: [Card, Card] | [];
 }
 
 export interface PkWin {
@@ -125,6 +125,7 @@ export interface PkSeatView {
   folded: boolean;
   allIn: boolean;
   dealer: boolean;
+  sittingOut?: boolean;
   /** Present after the hand: null keeps a folded hand private. */
   shown?: Card[] | null;
   winner?: boolean;
@@ -171,34 +172,38 @@ function post(s: PkState, id: string, amount: number): void {
   if (seat.stack === 0) seat.allIn = true;
 }
 
-function start(setup: PokerSetup, players: readonly string[], seed: number | Rng, prev?: PkState | null): PkState {
+function start(setup: PokerSetup, players: readonly string[], seed: number | Rng, prev?: PkState | null, sittingOut: readonly string[] = []): PkState {
   const rng = rngFrom(seed);
   const n = players.length;
+  const active = players.filter((id) => !sittingOut.includes(id));
+  if (active.length < 2) throw new RangeError('At least two players must be active to deal.');
   const blinds = blindsOf(setup);
   const deck = shuffle(Array.from({ length: 52 }, (_, i) => i), rng);
   const startStacks: Record<string, number> = {};
   const seats: Record<string, PkSeat> = {};
-  players.forEach((id, i) => {
+  players.forEach((id) => {
+    const out = sittingOut.includes(id);
     // Chips carry over from the last hand; a player with none buys back in for one buy-in.
     const carried = prev?.endStacks?.[id] ?? setup.buyIn;
-    const stack = carried > 0 ? carried : setup.buyIn;
+    const stack = out ? 0 : carried > 0 ? carried : setup.buyIn;
     startStacks[id] = stack;
-    seats[id] = { stack, bet: 0, total: 0, folded: false, allIn: false, hole: [deck.pop() as Card, deck.pop() as Card] };
-    void i;
+    seats[id] = { stack, bet: 0, total: 0, folded: out, allIn: false, hole: out ? [] : [deck.pop() as Card, deck.pop() as Card] };
   });
-  const button = prev ? (prev.button + 1) % n : (rng() >>> 0) % n;
+  let button = prev ? (prev.button + 1) % n : players.indexOf(active[(rng() >>> 0) % active.length] as string);
+  while (sittingOut.includes(players[button] as string)) button = (button + 1) % n;
   const s: PkState = {
     blinds, players: [...players], button, seats, startStacks, deck, board: [], street: 'preflop',
     currentBet: 0, minRaise: blinds.bb, queue: [], lastAct: Object.fromEntries(players.map((id) => [id, null])), endStacks: null, wins: [], showdown: [],
   };
-  const sbSeat = n === 2 ? button : (button + 1) % n;
-  const bbSeat = n === 2 ? (button + 1) % n : (button + 2) % n;
-  post(s, players[sbSeat] as string, blinds.sb);
-  post(s, players[bbSeat] as string, blinds.bb);
+  const afterButton = orderAfter(s, button).filter((id) => !sittingOut.includes(id));
+  const sb = active.length === 2 ? players[button] as string : afterButton[0] as string;
+  const bb = afterButton[active.length === 2 ? 0 : 1] as string;
+  post(s, sb, blinds.sb);
+  post(s, bb, blinds.bb);
   // The bet to match is the full big blind even if the big blind could only post part of it.
   s.currentBet = blinds.bb;
   // Before the flop the player after the big blind acts first (heads-up that is the button).
-  s.queue = orderAfter(s, bbSeat).filter((id) => canAct(s, id));
+  s.queue = orderAfter(s, players.indexOf(bb)).filter((id) => canAct(s, id));
   return settleStreet(s);
 }
 
@@ -387,7 +392,11 @@ function viewFor(s: PkState, pid: string | null): PkView {
   const seat = Object.fromEntries(s.players.map((id, i) => {
     const x = s.seats[id] as PkSeat;
     // Once the hand is over show the stacks after the payouts.
-    return [id, over && s.endStacks ? { stack: s.endStacks[id] as number, bet: 0, folded: x.folded, allIn: false, dealer: i === s.button } : { stack: x.stack, bet: x.bet, folded: x.folded, allIn: x.allIn, dealer: i === s.button }];
+    return [id, {
+      stack: over ? s.endStacks?.[id] ?? x.stack : x.stack,
+      bet: over ? 0 : x.bet, folded: x.folded, allIn: !over && x.allIn, dealer: i === s.button,
+      ...(x.hole.length === 0 ? { sittingOut: true } : {}),
+    }];
   }));
   const toAct = toActOf(s);
   const mine = me ? (s.seats[me] as PkSeat) : null;
@@ -549,7 +558,7 @@ function timeoutMove(view: PkView): PkMove {
   return view.toCall === 0 ? { t: 'check' } : { t: 'fold' };
 }
 
-export const pokerEngine: PlayEngine<PokerSetup, PkState, PkMove, PkView> = {
+export const pokerEngine = {
   start,
   playerCounts: [2, 3, 4, 5, 6],
   stakeless: true,
@@ -559,7 +568,7 @@ export const pokerEngine: PlayEngine<PokerSetup, PkState, PkMove, PkView> = {
   apply,
   viewFor,
   result,
-  finalize(input, _setup, history) {
+  finalize(input, setup, history) {
     // Carry the session's chips so the scorer converts the whole session at once (see PokerInput.prior).
     const players = Object.keys((input as unknown as PokerInput).buyIns);
     const prior: Record<string, number> = Object.fromEntries(players.map((id) => [id, 0]));
@@ -567,8 +576,15 @@ export const pokerEngine: PlayEngine<PokerSetup, PkState, PkMove, PkView> = {
       const net = analyze(players, h as PokerInput).netChips;
       for (const id of players) prior[id] = (prior[id] as number) + (net[id] ?? 0);
     }
+    const last = history.at(-1) as PokerInput | undefined;
+    if (last && players.some((id) => last.buyIns[id]?.length === 0)) {
+      const was = priorUnitsOf(setup, players, last);
+      const delta = poker.score(setup, players, last);
+      const priorUnits = Object.fromEntries(players.map((id, i) => [id, (was[i] as number) + (delta[id] as number)]));
+      return { ...input, prior, priorUnits, seq: history.length };
+    }
     return { ...input, prior, seq: history.length };
   },
   bot: pkBot,
   timeoutMove,
-};
+} satisfies PlayEngine<PokerSetup, PkState, PkMove, PkView>;

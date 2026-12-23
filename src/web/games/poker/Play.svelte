@@ -59,14 +59,14 @@
     return view.toAct ? t('play.turnOf', { name: nameOf(view.toAct) }) : '';
   });
   const slots = [0, 1, 2, 3, 4];
-  const RULES = ['poker.rule.deal', 'poker.rule.act', 'poker.rule.win', 'poker.rule.chips'];
+  const RULES = ['poker.rule.deal', 'poker.rule.act', 'poker.rule.win', 'poker.rule.sitOut', 'poker.rule.chips'];
 </script>
 
 <div class="pk">
   <Table {room} finished={view.done} decision={raiseOpen && myTurn}>
   {#snippet plaque()}
   <div class="status" class:mine={myTurn} aria-live="polite">
-    <span class="msg">{#if !view.done && !myTurn && view.toAct}<strong>{nameOf(view.toAct)}</strong> <span class="phase-hint">{t('play.thinkingSuffix')}</span>{:else if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}<span class="phase-hint"> · {status}</span>{/if}{:else}{status}{/if}</span>
+    <span class="msg">{#if !view.done && mySeat?.sittingOut}<strong>{t('poker.youSitOut')}</strong>{:else if !view.done && !myTurn && view.toAct}<strong>{nameOf(view.toAct)}</strong> <span class="phase-hint">{t('play.thinkingSuffix')}</span>{:else if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}<span class="phase-hint"> · {status}</span>{/if}{:else}{status}{/if}</span>
     <HowToPlay small title={t('play.howTo')} items={RULES.map((k) => t(k))} />
   </div>
   {/snippet}
@@ -88,7 +88,7 @@
 
   {/snippet}
   {#snippet hand()}
-  {#if me !== null && !view.done}
+  {#if me !== null && !view.done && view.hole.length > 0}
     <div class="hole">
       <div class="holefan" class:folded={mySeat?.folded}><CardFan cards={view.hole} spread={0} maxW={200} label={t('play.yourHand')} /></div>
     </div>
@@ -97,7 +97,7 @@
   {/snippet}
   {#snippet actions()}
   {#if me !== null}
-    {#if !myTurn && !view.done}
+    {#if !myTurn && !view.done && !mySeat?.sittingOut}
       <div class="row"><button type="button" class="ghost" {...reasoned(canPre ? null : t('reason.cannotPre'))} aria-pressed={pre} onclick={() => { if (!canPre) return; pre = !pre; }}>{t('poker.preFoldCheck')}</button></div>
     {/if}
     {#if myTurn}
