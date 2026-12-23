@@ -3,25 +3,22 @@
   import { onMount, setContext, tick, untrack, type Snippet } from 'svelte';
   import { createBannerSlot, showNotice, clearNotice } from '../lib/banner.svelte';
   import { isPlayRunning, type RoomView } from '../../shared/protocol';
-  import { fx, reducedMotion, setSound } from '../lib/effects.svelte';
-  import { t, ui, setLargeText } from '../lib/i18n.svelte';
+  import { reducedMotion } from '../lib/effects.svelte';
+  import { t } from '../lib/i18n.svelte';
   import { send, session } from '../lib/session.svelte';
   import TurnClock from './TurnClock.svelte';
   import VoiceButton from './VoiceButton.svelte';
-  import { voice, setVoice } from '../lib/voice.svelte';
   import Icon from './Icon.svelte';
+  import History from './History.svelte';
+  import TableMenu from './TableMenu.svelte';
   import PlayTable from './PlayTable.svelte';
   import Reactions from './Reactions.svelte';
 
   interface Props {
     room: RoomView;
     isHost: boolean;
-    /** Everything that is not the hand itself: history, options, rules, keep-alive. Lives behind the menu. */
-    menu: Snippet;
-    /** The points history alone, one tap from the header so anyone can look back at any time. */
-    points?: Snippet;
   }
-  let { room, isHost, menu, points }: Props = $props();
+  let { room, isHost }: Props = $props();
 
   const banner = createBannerSlot();
   setContext('tt-banner', banner);
@@ -58,10 +55,6 @@
     };
   });
 
-  // --- rename lives in the menu so the table stays compact
-  let editing = $state<string | null>(null);
-  let draft = $state('');
-  const canRename = (p: RoomView['players'][number]): boolean => p.id === youId || (isHost && p.bot !== undefined);
   const live = $derived(session.status === 'live');
   let readyOffers = $state<typeof session.playFor>([]);
   $effect(() => {
@@ -82,15 +75,6 @@
     : t('play.playFor', { names: readyOffers.map((offer) => room.players.find((p) => p.id === offer.playerId)?.name)
       .filter((name): name is string => name !== undefined).map(displayName).join(', ') }));
 
-  function startRename(p: RoomView['players'][number]) {
-    editing = p.id;
-    draft = p.name;
-  }
-  function saveRename() {
-    const target = room.players.find((p) => p.id === editing);
-    if (target && draft.trim() !== '') send(target.id === youId ? { t: 'rename', name: draft } : { t: 'rename', name: draft, playerId: target.id });
-    editing = null;
-  }
   // A move the server refused: shake the hand once, so the player sees which part to fix. The error text also shows.
   let lastError: unknown = null;
   $effect(() => {
@@ -141,6 +125,10 @@
   });
 </script>
 
+{#snippet closeSheet()}
+  <button type="button" class="ghost sheet-close" class:points-close={sheetKind === 'points'} bind:this={closeBtn} onclick={closeMenu}>{t('room.closeMenu')}</button>
+{/snippet}
+
 <svelte:window onkeydown={(e) => e.key === 'Escape' && menuOpen && closeMenu()} />
 <div class="backdrop"></div>
 <div class="screen">
@@ -157,7 +145,7 @@
     </div>
     {#if banner.lastHand}{@render banner.lastHand()}{/if}
     {#if youId}<VoiceButton header /><button type="button" class="ghost icon" aria-label={t('react.open')} aria-expanded={reactOpen} onclick={() => (reactOpen = !reactOpen)}><Icon name="smile" /></button>{/if}
-    {#if points}<button type="button" class="ghost icon" bind:this={pointsBtn} onclick={() => openMenu('points')} aria-label={t('room.pointsCount', { n: room.rounds.length })}><Icon name="cards" /></button>{/if}
+    <button type="button" class="ghost icon" bind:this={pointsBtn} onclick={() => openMenu('points')} aria-label={t('room.pointsCount', { n: room.rounds.length })}><Icon name="cards" /></button>
     <button type="button" class="ghost icon" aria-label={t('room.menu')} bind:this={menuBtn} onclick={() => openMenu('menu')}><Icon name="menu" /></button>
   </header>
 
@@ -167,46 +155,15 @@
   <div class="play" inert={!live} class:offline={!live}><PlayTable {room} {isHost} /></div>
   </div>
 
-  {#if menuOpen}
-    <div class="sheet" role="dialog" aria-modal="true" aria-label={t(sheetKind === 'points' ? 'room.pointsTitle' : 'room.menu')}>
-      <div class="sheet-head">
-        <strong>{t(sheetKind === 'points' ? 'room.pointsTitle' : 'room.menu')}</strong>
-        <button type="button" class="ghost" bind:this={closeBtn} onclick={closeMenu}>{t('room.closeMenu')}</button>
-      </div>
-      <div class="sheet-body" class:points-body={sheetKind === 'points'}>
+  {#if menuOpen && sheetKind === 'menu'}
+    <TableMenu {room} {isHost} onclose={closeMenu} />
+  {:else if menuOpen}
+    <div class="sheet" role="dialog" aria-modal="true" aria-label={t('room.pointsTitle')}>
+      <div class="sheet-body">
         {#if errorText}<p class="error" role="alert">{errorText}</p>{/if}
-        {#if sheetKind === 'points' && points}
-          {@render points()}
-        {:else}
-        <section class="card">
-          <div class="row">
-            <button type="button" class="ghost grow" aria-pressed={voice.on} onclick={() => setVoice(!voice.on)}>{t('voice.setting')}: {t(voice.on ? 'nav.on' : 'nav.off')}</button>
-            <button type="button" class="ghost grow" aria-pressed={fx.sound} onclick={() => setSound(!fx.sound)}>{t('nav.sound')}: {t(fx.sound ? 'nav.on' : 'nav.off')}</button>
-            <button type="button" class="ghost grow" aria-pressed={ui.largeText} onclick={() => setLargeText(!ui.largeText)}>{t('nav.largeText')}: {t(ui.largeText ? 'nav.on' : 'nav.off')}</button>
-            <a class="btn ghost" href="#/">{t('room.home')}</a>
-          </div>
-        </section>
-        <section class="card">
-          <h2>{t('room.players')}</h2>
-          {#each room.players as p (p.id)}
-            <div class="row prow">
-              <span class="grow">{displayName(p.name)}{#if p.bot} <small class="dim">· {t(`level.${p.bot}`)}</small>{/if}</span>
-              {#if canRename(p)}<button type="button" class="ghost" onclick={() => startRename(p)}>{t('room.rename')}</button>{/if}
-              {#if isHost && !p.bot && p.id !== youId}<button type="button" class="ghost" disabled={!live} onclick={() => send({ t: 'makeHost', playerId: p.id })}>{t('room.makeHost')}</button>{/if}
-            </div>
-          {/each}
-          {#if editing}
-            <form class="rename" onsubmit={(e) => { e.preventDefault(); saveRename(); }}>
-              <div class="row">
-                <input aria-label={t('room.rename')} bind:value={draft} maxlength="24" autocomplete="off" />
-                <button type="submit" class="primary" disabled={draft.trim() === ''}>{t('room.renameSave')}</button>
-                <button type="button" class="ghost" onclick={() => (editing = null)}>{t('room.renameCancel')}</button>
-              </div>
-            </form>
-          {/if}
-        </section>
-        {@render menu()}
-        {/if}
+        <History {room} canVoid={false}>
+          {#snippet close()}<button type="button" class="ghost sheet-close" bind:this={closeBtn} onclick={closeMenu}>{t('room.closeMenu')}</button>{/snippet}
+        </History>
       </div>
     </div>
   {/if}
@@ -252,18 +209,8 @@
   .play.offline { opacity: .55; filter: grayscale(.4); }
   .play { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: visible; /* clipped at the sides and top, but a bleeding hand may run on through the bottom safe-area band to the screen edge */ clip-path: inset(0 0 calc(-1 * (var(--safe-bottom, 0px) + 4px)) 0); padding-top: 0; /* room for the 24 px "Last hand" pill above the table */ }
   .sheet { position: absolute; inset: 0; width: 100%; margin: auto; z-index: 30; display: flex; flex-direction: column; background: var(--bg, #0b2f25); padding: calc(var(--safe-top) + 6px) 10px 10px; }
-  .sheet-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; }
-  .sheet-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; }
-  .sheet-body :global(.row) { flex-wrap: wrap; min-width: 0; }
-  .sheet-body :global(.card) { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
-  .sheet-body :global(input) { min-width: 0; }
-  .points-body { scrollbar-width: auto; scrollbar-color: var(--brass) var(--bg-deep); padding-bottom: 26px; }
-  /* a fade at the bottom edge: more rounds below, scroll */
-  .points-body::after { content: ''; position: sticky; bottom: -26px; display: block; height: 34px; margin-top: -34px; background: linear-gradient(to bottom, transparent, var(--bg-deep, #0a2a20) 85%); pointer-events: none; }
-  .points-body :global(.card) { width: min(900px, 100%); margin-inline: auto; }
-  @container stage (aspect-ratio > 1) { .sheet-body:not(.points-body) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .prow { align-items: center; margin: 4px 0; }
-  .rename { margin-top: 8px; }
+  .sheet-close { flex: none; min-height: 44px; margin-inline-start: auto; padding: .35em .65em; border-color: var(--brass); }
+  .sheet-body { flex: 1; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; }
   :global(.stage[data-large]) .base { overflow-y: auto; }
   :global(.stage[data-large]) header { height: auto; min-height: 44px; flex-wrap: wrap; }
   :global(.stage[data-large]) .title { flex: 1 0 100%; min-width: 0; white-space: normal; overflow: visible; }
@@ -273,7 +220,6 @@
   :global(.stage[data-large]) .banner :global(.status), :global(.stage[data-large]) .notice { max-height: none; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
   :global(.stage[data-large]) .banner :global(.status .msg) { white-space: normal; overflow: visible; }
   :global(.stage[data-large]) .play { overflow: visible; flex: none; min-height: 0; justify-content: flex-start; }
-  :global(.stage[data-large]) .sheet-head { flex: none; gap: 8px; }
   @container (width < 280px) { .banner :global(.phase-hint) { display: none; } }
   .banner :global(.status), .banner :global(.status.mine), .banner :global(.status.yourturn) { border: 0; background: transparent; padding: 0; }
   /* wide stages give the title room for the full game name (after the base rule, or it never wins) */

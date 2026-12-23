@@ -9,7 +9,7 @@ const { randomBytes } = require('node:crypto');
   const browser = await chromium.launch({channel:'chrome',headless:true});
   async function phone(t) { const ctx = await browser.newContext({viewport:{width:390,height:844}}); await ctx.addInitScript(v => localStorage.setItem('tt.token',v),t); const p=await ctx.newPage(); p.on('websocket', ws => ws.on('framereceived', f => {if(f.payload.includes('react')) console.log(t===host?'host frame':'guest frame', f.payload)})); await p.goto(`http://localhost:8787/#/r/${code}`); return p; }
   const a=await phone(host), b=await phone(guest);
-  await b.getByLabel(/Your name/).fill('Bob'); await b.getByRole('button',{name:/Sit down/}).click();
+  await b.locator('button.seat.free').first().click(); await b.getByLabel(/Your name/).fill('Bob'); await b.getByRole('dialog').getByRole('button',{name:/Sit down/}).click();
   await a.getByRole('button',{name:'Reactions'}).waitFor();
   console.log('alice/guest ready');
   await a.getByRole('button',{name:'Reactions'}).click();

@@ -4,6 +4,16 @@
 - On new Pusoy Dos tables, enabling the 2s multiplier selects once. The host can still choose per 2.
 - Busted Poker players can sit out or buy back in between hands. Deals skip seats sitting out, and those seats score zero.
 
+## The screens around the games
+
+- One green felt theme on every screen, including phones set to light mode.
+- The waiting room is one table: the invite (QR code and room code) in the middle, seats down both sides. Tap a free seat to add a computer, tap a person for options. When everyone is in, the same table has the stake, time per turn and Deal.
+- Joining shows that table from the door, without names, and "+ Sit down" on the free seats.
+- Points are a tally sheet (a column per player, totals fixed at the bottom) with a Summary view and a page per hand.
+- The menu has three tabs: Table, Scores and Rules.
+- Home remembers your last choices, offers "Back to your table", and keeps players, computers and options behind Change.
+- Fixed: menu buttons that broke words apart, "1 chips = 1 units" wording, and the cut-off join code hint on small phones.
+
 ## Tong-its Draw after a lay-off
 
 - Any lay-off onto your meld, including your own, blocks your next Draw call (group rule, 2026-12-23).

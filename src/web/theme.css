@@ -1,6 +1,6 @@
 /*
  * "Manila night table": a barkada playing cards at night. Felt green and brass, capiz-pearl text, and
- * jeepney sign-painting for the loud moments. Dark first; light mode follows the phone.
+ * jeepney sign-painting for the loud moments. One dark felt theme on every screen, whatever the phone's setting.
  *
  * Type: Fraunces (soft, chunky serif, the same family of shapes as the TableTally wordmark) for names, titles,
  * totals and callouts; Bricolage Grotesque for everything read and tapped. Both OFL, served by the app.
@@ -46,25 +46,6 @@
   --sign-shadow: 2px 2px 0 var(--felt-950);
   --ease: cubic-bezier(.22, 1, .36, 1);
   color-scheme: dark;
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme='dark']) {
-    --bg: #f1ead8;
-    --bg-raised: #fbf6e8;
-    --bg-deep: #e6dcc2;
-    --text: #0b3b2e;
-    --text-dim: #4a6b60;
-    --line: color-mix(in srgb, #8a6a1f 55%, transparent);
-    --accent: #7a5a12;
-    --pos: #0b6b3f;
-    --neg: #b23a1a;
-    --warn: #9a5b00;
-    --go-bg: #1f7a46; --go-fg: #ffffff; --go-line: #0b6b3f;
-    --stop-bg: #a82a1c; --stop-fg: #fff7ea; --stop-line: #7a1d12;
-    --sign-shadow: 2px 2px 0 color-mix(in srgb, #8a6a1f 35%, transparent);
-    color-scheme: light;
-  }
 }
 
 * { box-sizing: border-box; }

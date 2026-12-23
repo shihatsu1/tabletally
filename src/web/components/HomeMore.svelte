@@ -5,12 +5,14 @@
   import { t } from '../lib/i18n.svelte';
 
   let { roomName = $bindable(), unit = $bindable(), botLevels = $bindable(), setup = $bindable(),
-    playerCount = $bindable(), ui = $bindable(), onclose }: {
+    playerCount, counts, pickCount, ui, onclose }: {
     roomName: string; unit: string; botLevels: BotLevel[]; setup: unknown; playerCount: number;
+    counts: readonly number[]; pickCount: (count: number) => void;
     ui: GameUi | undefined; onclose: () => void;
   } = $props();
 
   const levels: BotLevel[] = ['easy', 'normal', 'hard'];
+  const setBotCount = (n: number) => { botLevels = Array.from({ length: n }, (_, i) => botLevels[i] ?? 'normal'); };
   // An in-stage overlay, not <dialog>.showModal(): the browser's top layer ignores the stage's 90 degree
   // rotation, so on an upright phone a native modal would be drawn sideways.
   let sheet: HTMLElement;
@@ -42,6 +44,17 @@
     </div>
     <div class="cols">
       <div>
+        <fieldset class="lvl">
+          <legend>{t('home.players')}</legend>
+          <div class="level-choices">{#each counts as c (c)}<button type="button" class="ghost" aria-pressed={playerCount === c} onclick={() => pickCount(c)}>{c}</button>{/each}</div>
+        </fieldset>
+        <fieldset class="lvl">
+          <legend>{t('home.computers')}</legend>
+          <div class="level-choices">
+            {#each Array.from({ length: playerCount }, (_, i) => i) as n (n)}<button type="button" class="ghost" aria-label={`${t('home.bots')}: ${n}`} aria-pressed={botLevels.length === n} onclick={() => setBotCount(n)}>{n}</button>{/each}
+            <button type="button" class="ghost" aria-label={t('home.bots.solo')} onclick={() => setBotCount(playerCount - 1)}>{t('home.solo')}</button>
+          </div>
+        </fieldset>
         <label for="room-name">{t('home.roomName')}</label>
         <input id="room-name" bind:value={roomName} maxlength="40" required />
         <label for="unit">{t('home.unit')}</label>

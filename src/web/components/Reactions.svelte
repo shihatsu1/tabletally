@@ -3,11 +3,13 @@
   import { t } from '../lib/i18n.svelte';
   import { send } from '../lib/session.svelte';
 
+  let { onpick }: { onpick?: () => void } = $props();
   let cooling = $state(false);
 
   function react(emoji: string) {
     if (cooling) return;
     send({ t: 'react', emoji });
+    onpick?.();
     cooling = true;
     setTimeout(() => (cooling = false), 900);
   }

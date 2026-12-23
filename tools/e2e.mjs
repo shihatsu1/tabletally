@@ -53,10 +53,11 @@ try {
     const { code, token: hostToken } = await createTable('pusoy-dos', 2, []);
     const { ctx, page, errors } = await phone(browser, PHONES[0]);
     await page.goto(`${base}/#/r/${code}`);
+    await page.locator('button.seat.free').first().click();
     await page.getByLabel(/Your name/).waitFor();
     check('a new phone sees the table preview with a name field and no error', (await page.locator('.error').count()) === 0 && (await page.getByText('E2E').count()) > 0);
     await page.getByLabel(/Your name/).fill('B');
-    await page.getByRole('button', { name: /Sit down/ }).click();
+    await page.getByRole('dialog').getByRole('button', { name: /Sit down/ }).click();
     await page.getByRole('button', { name: /Menu/ }).waitFor({ timeout: 5000 });
     check('after giving a name the table fills and the hand screen opens', true);
     check('no console errors while joining', errors.length === 0, errors.join(' | '));
@@ -161,7 +162,7 @@ try {
     const { code, token: tok } = await createTable('tong-its', 3, ['normal']);
     const { ctx, page } = await phone(browser, size, tok);
     await page.goto(`${base}/#/r/${code}`);
-    await page.locator('.waiting-table .seats').waitFor();
+    await page.locator('.waiting-table .seats').first().waitFor();
     const seated = await page.locator('.waiting-table .seat').evaluateAll(els => els.every(el => {
       const r = el.getBoundingClientRect();
       const column = el.closest('.waiting-table').getBoundingClientRect();
@@ -238,8 +239,9 @@ try {
     const guest = await phone(browser, PHONES[0]);
     await host.page.goto(`${base}/#/r/${code}`);
     await guest.page.goto(`${base}/#/r/${code}`);
+    await guest.page.locator('button.seat.free').first().click();
     await guest.page.getByLabel(/Your name/).fill('Absent player');
-    await guest.page.getByRole('button', { name: /Sit down/ }).click();
+    await guest.page.getByRole('dialog').getByRole('button', { name: /Sit down/ }).click();
     await guest.page.getByRole('button', { name: /Menu/ }).waitFor();
     await host.page.getByRole('button', { name: /^Deal/ }).click();
     await host.page.locator('.ps .hand').waitFor();

@@ -102,10 +102,6 @@
   @container stage (aspect-ratio <= 1) { main { max-width: 520px; } }
   @container stage (width < 700px) { .tog { width: 44px; min-width: 44px; padding: 0; justify-content: center; } .tog .txt { display: none; } }
   /* Short stages (a phone held sideways): icon-only toggles, slimmer bar and footer. */
-  @container stage (aspect-ratio > 1) {
-    main:has(:global(.waiting)) { height: calc(100cqh - var(--safe-top) - var(--safe-bottom)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; padding-bottom: 0; }
-    main:has(:global(.waiting)) footer { margin: 0; position: relative; z-index: 1; }
-  }
   @container stage (height < 520px) {
     main { padding: 2px 0; }
     nav { margin-top: 0; flex-wrap: nowrap; }

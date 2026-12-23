@@ -4,6 +4,7 @@
   import type { BannerSlot } from '../lib/banner.svelte';
   import Sheet from './Sheet.svelte';
   import InSheet from './InSheet.svelte';
+  import { DealControls } from '../lib/deal.svelte';
   import Callout from './Callout.svelte';
   import { isPlayRunning, PHRASES } from '../../shared/protocol';
   import { callouts } from '../lib/banners.svelte';
@@ -12,7 +13,6 @@
   import type { RoomView } from '../../shared/protocol';
   import { t } from '../lib/i18n.svelte';
   import { send, session } from '../lib/session.svelte';
-  import { getItem, setItem } from '../lib/storage';
   import type { PkView } from '../../games/poker/engine';
 
   let { room, isHost }: { room: RoomView; isHost: boolean } = $props();
@@ -37,28 +37,7 @@
   const nameOf = (id: string) => displayName(room.players.find((p) => p.id === id)?.name ?? id);
 
   // svelte-ignore state_referenced_locally
-  const stakeCfg = gameUis[room.gameId]?.stake;
-  // svelte-ignore state_referenced_locally
-  const saved = Number.parseInt(getItem(`tt.stake.${room.gameId}`) ?? '', 10);
-  let stakeText = $state(String(Number.isSafeInteger(saved) && saved > 0 ? saved : stakeCfg?.start ?? 1));
-  /** Time per turn: 30/45/60 seconds for one move, or the game's own choices (Pusoy sets a whole hand: 1-3 minutes). */
-  // svelte-ignore state_referenced_locally
-  const TURN_CHOICES: readonly number[] = [0, ...(gameUis[room.gameId]?.turnChoices ?? [30, 45, 60])];
-  // svelte-ignore state_referenced_locally
-  const inMinutes = gameUis[room.gameId]?.turnChoices !== undefined;
-  // svelte-ignore state_referenced_locally
-  const turnKey = `tt.turnSeconds.${room.gameId}`;
-  const savedTurn = Number.parseInt(getItem(turnKey) ?? '0', 10);
-  let turnSeconds = $state<number>(TURN_CHOICES.includes(savedTurn) ? savedTurn : 0);
-  // Stakeless games (poker) still send a stake of 1; the server ignores it.
-  const stake = $derived(!stakeCfg ? 1 : /^\d{1,8}$/.test(stakeText) ? Number.parseInt(stakeText, 10) : 0);
-
-  function deal() {
-    if (stake < 1) return;
-    if (stakeCfg) setItem(`tt.stake.${room.gameId}`, String(stake));
-    setItem(turnKey, String(turnSeconds));
-    send({ t: 'deal', stake, turnSeconds });
-  }
+  const ctl = new DealControls(room.gameId);
 
   // Keep the last finished hand so anyone can look at it again once the next one is dealt.
   let lastDone = $state<{ handNo: number; view: unknown; stake: number } | null>(null);
@@ -120,7 +99,7 @@
     {/if}
     {#if isHost}
       <button type="button" class="ghost optbtn" aria-label={t('play.handOptions')} onclick={() => (optionsOpen = true)}><span aria-hidden="true">⚙</span><span class="optword">{t('play.optionsShort')}</span></button>
-      <button type="button" class="primary dealbtn" disabled={stake < 1} onclick={deal}>{#if play}<span class="long">{t('play.dealNext')}</span><span class="short">{t('play.dealShort')}</span>{:else}{t('play.deal')}{/if}</button>
+      <button type="button" class="primary dealbtn" disabled={ctl.stake < 1} onclick={ctl.deal}>{#if play}<span class="long">{t('play.dealNext')}</span><span class="short">{t('play.dealShort')}</span>{:else}{t('play.deal')}{/if}</button>
     {:else if !pokerBusted}
       <span class="dim wait" role="status">{t(play ? 'play.waitNext' : 'play.waitDeal')}</span>
     {/if}
@@ -141,16 +120,16 @@
   <Sheet title={t('play.handOptions')} onclose={() => (optionsOpen = false)}>
     <fieldset class="turns">
       <legend>{t('play.turnTime')}</legend>
-      {#each TURN_CHOICES as s (s)}
-        <label class="turn" class:on={turnSeconds === s}>
-          <input type="radio" name="turn-time" value={s} bind:group={turnSeconds} />
-          <span>{s === 0 ? t('play.turnTime.0') : inMinutes ? t('play.turnTime.m', { n: s / 60 }) : t('play.turnTime.s', { n: s })}</span>
+      {#each ctl.choices as s (s)}
+        <label class="turn" class:on={ctl.turnSeconds === s}>
+          <input type="radio" name="turn-time" value={s} bind:group={ctl.turnSeconds} />
+          <span>{ctl.label(s, t)}</span>
         </label>
       {/each}
     </fieldset>
-    {#if stakeCfg}
-      <label class="f"><span>{t(stakeCfg.label)}</span>
-        <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" bind:value={stakeText} />
+    {#if ctl.stakeCfg}
+      <label class="f"><span>{t(ctl.stakeCfg.label)}</span>
+        <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="8" bind:value={ctl.stakeText} />
       </label>
     {/if}
   </Sheet>

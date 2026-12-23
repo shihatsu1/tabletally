@@ -27,3 +27,21 @@
 **What went wrong.** Calculate zone arithmetic before claiming a fit: the first mockup missed hand lift, bottom safe area and five-card Pusoy rows. A fan card is `(box - 4) / 1.1376` high; allow card plus lift plus 4–6 px. Raw detector counts need image review and grouping by distinct problem. A container query before its base rule loses the cascade; a width-only query also collapsed the felt on a 568 px landscape phone, so include `aspect-ratio <= 1`. Hiding result opponents removed scores and rising deltas; never remove a score for room. Cream on transparent disappears outside the dark felt in light mode; add a fill. `.play { overflow: hidden }` clips intended bleed. Restart stale Vite after hot updates such as `Cannot access 'PokerPlay' before initialization`; never `pkill -f vite` or edit src during a coverage run. A background `cmd &` makes the Bash tool report completion immediately; watch the real process. Codex's sandbox could not bind ports, reach localhost or launch Chrome; it could write tooling and tested pure modules, while Claude ran and verified the UI.
 
 **Not built or verified.** Disabled actions are still unfocusable with no banner reason; refused moves still use `.err`. Waiting room, Home and join were not redesigned and still scroll or overflow on short phones. Large tiles for 200% text zoom remain a known gap. The void-last-hand confirm remains by the user's earlier decision; there is no undo toast. No real iPhone or iPad test was run. Animation arrival/reset checks passed; the last reduced-motion `.animation-highlight` assertion was already failing on main because the class has not been added since `7509e4b`.
+
+## 2026-12-23: Draw rule, extras and group rule answers
+
+- A "lasts until your next turn" flag must be cleared when that turn's chance is used (the draw), not at discard: a flag set during your own turn was wiped seconds later.
+- The corner seat-badge layout hides `info.tag` for Poker opponents in normal text mode; put state words in the text line.
+- A Codex run that builds (even a "review") rewrites `dist/` under a running `wrangler dev` and causes false 404 failures. Run them one after the other.
+- `kill $!` on `npx wrangler dev` leaves workerd holding the port. CI gives e2e its own server on :8788 with limits off; e2e is rate limited with limits on.
+- zsh does not word-split `$2`; a server that never starts leaves a `until curl` loop spinning. Always bound the wait.
+- WebSocket `close()` throws for 1005/1006/1015 codes.
+- Codex skipped the Filipino half of a rule string despite the spec, and could not launch Chrome: check both languages and look at screens yourself.
+- Either-or rule questions need real choices; Yes/No buttons produced unusable answers.
+- To reach the busted-Poker screen, play all-in over WebSockets until someone busts (`docs/audit/resume/sitout-screens.mjs`, local only).
+
+## 2026-12-23: the screens around the games
+
+- A felt screen with seats beside a centre column needs its narrow case drawn with real controls: four 44 px turn buttons need about 190 px, so the seat column must shrink below 700 px of stage width.
+- A status box from a game module (the Tong-its pot) sits in the same column; give it a short-stage form.
+- Moving the full-table state off the playing screen changed what browser checks see (a sheet that stayed open now covered Deal). Run the checks, not only screenshots.

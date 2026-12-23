@@ -40,9 +40,25 @@ const cellsOf = new Map(); // "scene|n|size" -> status string
 const jobs = [];
 
 /** One page load: base shot (and optional variant/interaction), checks, findings. */
-async function runCell({ scene, n, size, query = '', tag = '', after, atMs }) {
+// A browser tab that stops answering must not stall the whole run (page.evaluate has no timeout of its own).
+async function runCell(cell) {
+  let context, timer;
+  const stuck = new Promise((resolve) => { timer = setTimeout(() => resolve('stuck'), 180_000); });
+  const result = await Promise.race([drive(cell, (c) => { context = c; }), stuck]);
+  clearTimeout(timer);
+  if (result !== 'stuck') return;
+  const { scene, n, size, tag = '' } = cell;
+  const where = `${scene.id} n${n} ${size}${tag ? ` ${tag}` : ''}`;
+  const id = nextId();
+  findings.push({ id, where, kind: 'driver-error', severity: 'high', detail: 'timed out after 180 s', selector: '', boxes: [], count: 1, image: null });
+  cellsOf.set(`${scene.id}|${n}|${size}${tag ? `|${tag}` : ''}`, `PROBLEM(${id})`);
+  console.log(`  STUCK ${where}`);
+  void context?.close().catch(() => undefined);
+}
+async function drive({ scene, n, size, query = '', tag = '', after, atMs }, opened) {
   const [width, height] = size.split('x').map(Number);
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: size !== '1280x800', isMobile: false });
+  opened(context);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
@@ -98,7 +114,7 @@ const INTERACTIONS = [
 // States that live in the page, not in the engine: reached by clicking after load.
 const DOM_STEPS = {
   // the More sheet on the home page (table name, unit, computer levels, scoring options)
-  'home-more': async (page) => { const b = page.getByRole('button', { name: /more/i }).first(); if (!(await b.count())) return false; await b.click().catch(() => undefined); return true; },
+  'home-more': async (page) => { const b = page.getByRole('button', { name: /^(change|palitan)$/i }).first(); if (!(await b.count())) return false; await b.click().catch(() => undefined); return true; },
   'ps-foul-warning': async (page) => { const c = page.locator('.ps [data-held-card]'); if ((await c.count()) < 8) return false; await c.nth(0).click().catch(() => undefined); await c.nth(7).click().catch(() => undefined); await c.nth(2).click().catch(() => undefined); await c.nth(12).click().catch(() => undefined); return true; },
 };
 // The Pusoy reveal is staged by CSS delays: these two are photographed at fixed times after the result appears.

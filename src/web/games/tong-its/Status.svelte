@@ -28,5 +28,11 @@
   .amt { font-size: 1.5rem; animation: pop .45s ease-out; color: #f3e9d2; }
   .small { font-size: .75rem; color: #cfc4aa; }
   .streak { margin: 0 0 2px; font-size: .75rem; color: #e3c77f; }
+  /* short stages (phones): one slim line, so the deal controls fit under it */
+  @container stage (height < 420px) {
+    .pot { margin: 0; padding: 1px 10px; flex: none; }
+    .amt { font-size: 1.15rem; }
+  }
+  @container stage (height < 420px) and (width < 700px) { .small, .streak { display: none; } }
   @keyframes pop { 0% { transform: scale(1.35); } 100% { transform: scale(1); } }
 </style>
