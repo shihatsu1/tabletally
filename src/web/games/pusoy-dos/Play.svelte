@@ -2,7 +2,12 @@
   import { session } from '../../lib/session.svelte';
   import { useFinale } from '../../lib/finale.svelte';
   import { reasoned } from '../../lib/reason';
-  import { untrack } from 'svelte';
+  import { getContext, untrack } from 'svelte';
+  import { CARD_RATIO, cardMinimum, stageBasis } from '../../lib/card-layout';
+  import { orientation } from '../../lib/orientation.svelte';
+  import PlayingCard from '../../components/PlayingCard.svelte';
+  import { winnerLead } from './result';
+  import type { PlayEnvelope } from '../../../shared/protocol';
   import Table from '../../components/Table.svelte';
   import type { PdMove, PdView } from '../../../games/pusoy-dos/engine';
   import { classify, legalPlays, playProblem } from '../../../games/pusoy-dos/engine';
@@ -24,16 +29,21 @@
   const finished = $derived(view.done && finale?.phase !== 'lastPlay');
 
 
-  // Placement can continue after the first player goes out. Keep that public play for the result.
-  let winningLead = $state<PdView['lead']>(null);
-  let seenHand: number | undefined;
-  $effect(() => {
-    const handNo = finale ? session.play?.handNo : undefined;
-    if (handNo !== seenHand) winningLead = null;
-    seenHand = handNo;
-    if (view.lead?.by === view.out[0]) winningLead = view.lead;
+  const last = getContext<{ play: PlayEnvelope; pdLead?: PdView['lead'] }>('tt-in-sheet');
+  const liveResult = getContext<{ pdLead: PdView['lead'] }>('tt-pd-result');
+  const resultLead = $derived(last ? last.pdLead ?? winnerLead(last.play) : liveResult?.pdLead ?? winnerLead(session.play));
+  const tallest = $derived(Math.max(cardMinimum(orientation.height, 'result', stageBasis(orientation)), Math.min(100, Math.ceil((orientation.height - 160) * .3))));
+  /** The width of the table itself: the window also holds the notch margins. */
+  let measured = $state(0);
+  const width = $derived(measured || orientation.width);
+  /** Hands sit side by side, so a card is also limited by the width each player has for a two-line hand. */
+  const resultWidth = $derived.by(() => {
+    const others = view.players.filter(id => id !== view.you);
+    const perLine = Math.max(1, ...others.map(id => view.hands?.[id]?.length ?? 0).map(n => n > 8 ? Math.ceil(n / 2) : n));
+    const slot = width * (others.length === 1 ? .76 : others.length === 2 ? .38 : .27);
+    const floor = cardMinimum(orientation.height, 'result', stageBasis(orientation));
+    return Math.floor(Math.max(floor, Math.min(tallest, slot / (1 + .5 * (perLine - 1)))));
   });
-  const resultLead = $derived(winningLead ?? view.lead);
   let picked = $state<number[]>([]);
   // The play before the current one stays visible, dimmed, behind it until the trick ends.
   let prev = $state<number[]>([]);
@@ -103,7 +113,7 @@
   const passedNames = $derived(view.passed.map(nameOf).join(', '));
 </script>
 
-<div class="pd">
+<div class="pd" bind:clientWidth={measured} style="--result-card-height: {resultWidth * CARD_RATIO}px">
   <Table {room} {finished} decision={hintsOn && mine}>
   {#snippet plaque()}
   <div class="status" class:mine aria-live="polite">
@@ -131,11 +141,31 @@
       {#each view.players.filter((id) => (view.hands?.[id]?.length ?? 0) > 0 || resultLead?.by === id) as id (id)}
         {@const lastPlay = resultLead?.by === id && !view.hands[id]?.length}
         {@const shown = lastPlay || finale?.shown(id) !== false}
-        <div class="rv"><span class="dim small who">{nameOf(id)}</span><div class="rvfan"><CardFan cards={lastPlay ? resultLead!.cards : view.hands[id] ?? []} faceDown={!shown} flip={!lastPlay && finale?.pending} cardRole="result" maxW={100} label={nameOf(id)} /></div></div>
+        <div class="rv" data-animation-reveal={id}><span class="dim small who">{nameOf(id)}</span><div class="rvfan"><CardFan cards={lastPlay ? resultLead!.cards : view.hands[id] ?? []} faceDown={!shown} flip={!lastPlay && finale?.pending} cardRole="result" maxW={100} label={nameOf(id)} /></div></div>
       {/each}
     </div>
   {/if}
 
+  {/snippet}
+  {#snippet seatReveal(id)}
+    {@const lastPlay = resultLead?.by === id}
+    {@const cards = lastPlay ? resultLead.cards : view.hands?.[id] ?? []}
+    {@const shown = lastPlay || finale?.shown(id) !== false}
+    {#if cards.length}
+      {@const own = id === view.you}
+      <!-- my own cards have the whole bottom zone, which is one card tall: one line, overlapped as far as it must -->
+      <div class="seat-result" data-animation-reveal={id} role="group" aria-label={nameOf(id)}
+        style="--result-width: {resultWidth}px; --step: {own ? Math.min(resultWidth * .5, (width - Math.max(width * .12, 112) - Math.max(width * .12, 84) - resultWidth) / Math.max(1, cards.length - 1)) : resultWidth * .5}px">
+        <!-- a long hand is held in two overlapped lines, so every rank and suit can be read -->
+        {#each !own && cards.length > 8 ? [cards.slice(0, Math.ceil(cards.length / 2)), cards.slice(Math.ceil(cards.length / 2))] : [cards] as line, i (i)}
+          <div class="seat-line">
+            {#each line as card (card)}
+              <PlayingCard card={shown ? card : null} size={resultWidth} flip={!lastPlay && finale?.pending} />
+            {/each}
+          </div>
+        {/each}
+      </div>
+    {/if}
   {/snippet}
   {#snippet hand()}
   {#if view.you !== null && !finished}
@@ -223,5 +253,14 @@
     .rv .who { width: auto; max-width: none; }
     .rv { display: flex; flex-direction: column; min-height: 0; }
     .rvfan { flex: 1; min-height: 0; height: auto; }
+  }
+  .seat-result { display: flex; flex-direction: column; align-items: flex-start; width: max-content; max-width: 100%; }
+  .seat-line { display: flex; }
+  .seat-line > :global(.card + .card) { margin-inline-start: calc(var(--step) - var(--result-width)); }
+  /* the second line lies over the first, leaving the rank and suit of the first showing */
+  .seat-line + .seat-line { position: relative; margin-top: calc(var(--result-width) * .66 - var(--result-card-height)); }
+  /* the same query that seats the players (Table.svelte), so the list and the seats never both show */
+  @container stage (width >= 560px) or (aspect-ratio > 1) {
+    :global(.stage:not([data-large]) .seated-result) .reveal { display: none; }
   }
 </style>

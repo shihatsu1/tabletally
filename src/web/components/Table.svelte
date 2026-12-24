@@ -1,13 +1,15 @@
 <script lang="ts">
+  import { ui } from '../lib/i18n.svelte';
   import { getContext, type Snippet } from 'svelte';
   import type { RoomView } from '../../shared/protocol';
+  import { orientation } from '../lib/orientation.svelte';
   import { session } from '../lib/session.svelte';
   import { seatPlacement } from '../lib/seat-placement';
   import SeatAvatar from './SeatAvatar.svelte';
   import { showNotice, type BannerSlot } from '../lib/banner.svelte';
 
   /** Shared table: landscape play overlays seats, controls and hand on the felt;
-   * results, large text and narrow upright stages retain the flow layout.
+   * results can opt into the landscape overlay with a per-seat reveal.
    * Animation targets remain on each game's own elements.
    */
   interface Props {
@@ -19,10 +21,13 @@
     actions?: Snippet;
     tools?: Snippet;
     hand?: Snippet;
-    /** Result screens: the opponents row and the hand go away, the felt takes their room. The strip keeps the result total and phrases. */
+    /** A completed hand uses the result strip. */
     finished?: boolean;
+    /** Cards displayed at each seat when results use the landscape overlay. */
+    seatReveal?: Snippet<[playerId: string]>;
     /** Result strip content (the total chip and the quick phrases). */
     after?: Snippet;
+    resultAmount?: (playerId: string) => number | undefined;
     /** A decision is open (a raise amount, a meld choice, a fight answer): the strip gives the whole row to it. */
     decision?: boolean;
     hideTools?: boolean;
@@ -32,18 +37,19 @@
     straightHand?: boolean;
     handRow?: number;
   }
-  let { room, plaque, centre, children, actions, tools, hand, finished = false, after, expandedHand = false, decision = false, hideTools = decision }: Props = $props();
+  let { room, plaque, centre, children, actions, tools, hand, finished = false, seatReveal, after, resultAmount, expandedHand = false, decision = false, hideTools = decision }: Props = $props();
   const youId = $derived(session.you?.playerId ?? null);
   const banner = getContext<BannerSlot | undefined>('tt-banner');
   const inSheet = Boolean(getContext('tt-in-sheet'));
+  const seatedResult = $derived(!ui.largeText && finished && !!seatReveal && (room.gameId === 'tong-its' || orientation.width > orientation.height));
   const afterCtx = getContext<{ snippet: Snippet | null } | undefined>('tt-after');
-  const afterSnippet = $derived(after ?? afterCtx?.snippet ?? null);
+  const afterSnippet = $derived(afterCtx?.snippet ?? null);
   // Tong-its is played counter-clockwise: the player after me sits on my right
   const counterClockwise = $derived(room.gameId === 'tong-its');
   const placements = $derived(seatPlacement(room.players.map(p => p.id), youId, counterClockwise));
   /** Left to right as drawn: turn order, or its reverse when play runs counter-clockwise. */
   const opponents = $derived(counterClockwise ? placements.filter(p => p.edge !== 'mine').reverse() : placements.filter(p => p.edge !== 'mine'));
-  /** Pusoy's result shows three rows per player and needs the whole height, so its opponents row goes; my own tile (with my Score) stays in the strip. Every other result keeps all the tiles and their rising +/- deltas. */
+  /** The Pusoy list uses the felt for all three rows per player. Its seated layout keeps the badges. */
   const bare = $derived(finished && room.gameId === 'pusoy');
 
   $effect(() => {
@@ -61,9 +67,14 @@
   }
 </script>
 
-<div class="table" data-game={room.gameId} class:finished class:bare class:arrange={expandedHand} style="--opponents: {opponents.length}">
-    <div class="opps" class:ghost={bare || expandedHand} class:one={opponents.length === 1} class:two={opponents.length === 2} class:few={opponents.length <= 3} aria-label={bare || expandedHand ? undefined : room.name} aria-hidden={bare || expandedHand ? "true" : undefined} inert={bare || expandedHand}>
-      {#each opponents as p, i (p.id)}<div class="cell" data-edge={p.edge} style="--seat-x: {opponents.length === 1 ? 50 : i * 100 / (opponents.length - 1)}%"><SeatAvatar {room} {youId} playerId={p.id} tableBadge={!finished} /></div>{/each}
+<div class="table" data-game={room.gameId} class:finished class:seated-result={seatedResult} class:bare class:arrange={expandedHand} style="--opponents: {opponents.length}">
+    <div class="opps" class:ghost={expandedHand || (bare && !seatedResult)} class:one={opponents.length === 1} class:two={opponents.length === 2} class:few={opponents.length <= 3} aria-label={bare || expandedHand ? undefined : room.name} aria-hidden={expandedHand || (bare && !seatedResult) ? "true" : undefined} inert={expandedHand || (bare && !seatedResult)}>
+      {#each opponents as p, i (p.id)}
+        <div class="cell" data-edge={p.edge} style="--seat-x: {opponents.length === 1 ? 50 : i * 100 / (opponents.length - 1)}%">
+          <div class="seat-badge"><SeatAvatar {room} {youId} playerId={p.id} tableBadge={!finished || seatedResult} resultAmount={resultAmount?.(p.id)} /></div>
+          {#if seatedResult && seatReveal}<div class="seat-reveal">{@render seatReveal(p.id)}</div>{/if}
+        </div>
+      {/each}
     </div>
 
   <div class="felt">
@@ -74,17 +85,19 @@
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="strip" onclick={explain} onkeydown={explain}>
-    {#if youId}<div class="mine" class:compact={decision}><SeatAvatar {room} {youId} playerId={youId} tableBadge={!finished} /></div>{/if}
+    {#if youId}<div class="mine" class:compact={decision}><SeatAvatar {room} {youId} playerId={youId} tableBadge={!finished || seatedResult} resultAmount={resultAmount?.(youId)} /></div>{/if}
     {#if finished}
-      <div class="after">{#if afterSnippet}{@render afterSnippet()}{/if}</div>
+      <div class="after">{#if after}{@render after()}{/if}{#if afterSnippet && afterSnippet !== after}{@render afterSnippet()}{/if}</div>
     {:else}
       <div class="actions" class:decision>{@render actions?.()}</div>
       {#if !hideTools}<div class="tools">{@render tools?.()}</div>{/if}
     {/if}
   </div>
 
-  {#if !finished && !expandedHand}
-    <div class="held"><div class="heldbox">{@render hand?.()}</div></div>
+  {#if (!finished || seatedResult) && !expandedHand}
+    <div class="held"><div class="heldbox">
+      {#if finished && youId && seatReveal}{@render seatReveal(youId)}{:else}{@render hand?.()}{/if}
+    </div></div>
   {/if}
 </div>
 
@@ -127,6 +140,7 @@
   .opps.two { justify-content: space-between; }
   .cell { flex: 1 1 0; min-width: 0; max-width: 260px; container-type: inline-size; display: flex; }
   .opps.one .cell { max-width: 220px; }
+  .seat-badge { display: contents; }
   .cell :global(.seat) { flex: 1; }
 
   /* zone 3: retain the rim's layout space; only the decoration is in perspective. */
@@ -216,30 +230,96 @@
     .tools { grid-area: tools; }
     .actions { grid-area: actions; }
   }
+  .seat-reveal, .seated-result .held, .bare.seated-result .opps { display: none; }
   /* Normal landscape play: the felt is the base layer and controls sit over its edge. */
   @container stage (width >= 560px) or (aspect-ratio > 1) {
-    :global(.stage:not([data-large])) .table:not(.finished) { display: block; }
-    :global(.stage:not([data-large])) .table:not(.finished) .felt { position: absolute; inset: 0 5% 5%; }
-    :global(.stage:not([data-large])) .table:not(.finished) .centre { inset: max(15%, 46px) 9% calc(var(--hand) + 40px); padding: 0; }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) { display: block; }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) .felt { position: absolute; inset: 0 5% 5%; }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) .centre { inset: max(15%, 46px) 9% calc(var(--hand) + 40px); padding: 0; }
     :global(.stage:not([data-large])) .table.arrange:not(.finished) .centre { inset: 3% 12% 18%; }
     /* Poker's top seat badge has three lines (name, chips, score): keep the board clear of it on the shortest phones */
     :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .centre { top: max(15%, 62px); }
-    :global(.stage:not([data-large])) .table:not(.finished) .opps:not(.ghost) { position: absolute; inset: 0 var(--taper) auto; height: 50px; display: block; }
-    :global(.stage:not([data-large])) .table:not(.finished) .cell { position: absolute; left: calc(7% + var(--seat-x) * .86); top: 12px; transform: translateX(calc(var(--seat-x) * -1)); width: min(clamp(122px, 19cqw, 152px), calc((100% + 2 * var(--taper)) / var(--opponents) - 2px)); display: block; }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) .opps:not(.ghost) { position: absolute; inset: 0 var(--taper) auto; height: 50px; display: block; }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) .cell { position: absolute; left: calc(7% + var(--seat-x) * .86); top: 12px; transform: translateX(calc(var(--seat-x) * -1)); width: min(clamp(122px, 19cqw, 152px), calc((100% + 2 * var(--taper)) / var(--opponents) - 2px)); display: block; }
     /* up to three opponents there is room for a wider tile, so names in capitals fit whole */
-    :global(.stage:not([data-large])) .table:not(.finished) .opps.few .cell { width: min(clamp(136px, 19cqw, 152px), calc((100% + 2 * var(--taper)) / var(--opponents) - 2px)); }
-    :global(.stage:not([data-large])) .table:not(.finished) .strip { position: absolute; inset: 0; display: block; pointer-events: none; }
-    :global(.stage:not([data-large])) .table:not(.finished) .strip > * { pointer-events: auto; }
-    :global(.stage:not([data-large])) .table:not(.finished) .mine { position: absolute; left: 0; bottom: 0; width: 56px; display: block; }
-    :global(.stage:not([data-large])) .table:not(.finished) .actions { position: absolute; left: 15%; right: 15%; bottom: calc(var(--hand) - 5px); }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) .opps.few .cell { width: min(clamp(136px, 19cqw, 152px), calc((100% + 2 * var(--taper)) / var(--opponents) - 2px)); }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) .strip { position: absolute; inset: 0; display: block; pointer-events: none; }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) .strip > * { pointer-events: auto; }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) .mine { position: absolute; left: 0; bottom: 0; width: 56px; display: block; }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) .actions { position: absolute; left: 15%; right: 15%; bottom: calc(var(--hand) - 5px); }
     :global(.stage:not([data-large])) .table.arrange:not(.finished) .actions { bottom: 4%; }
     :global(.stage:not([data-large])) .table.arrange:not(.finished) .actions { right: 15%; }
-    :global(.stage:not([data-large])) .table:not(.finished) .tools { position: absolute; right: var(--taper); bottom: 0; display: flex; flex-direction: column; }
-    :global(.stage:not([data-large])) .table:not(.finished) .tools :global(.handtools) { flex-direction: column; }
-    :global(.stage:not([data-large])) .table:not(.finished) .held { position: absolute; left: 12%; right: max(12%, 84px); bottom: 0; height: var(--hand); }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) .tools { position: absolute; right: var(--taper); bottom: 0; display: flex; flex-direction: column; }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) .tools :global(.handtools) { flex-direction: column; }
+    :global(.stage:not([data-large])) .table:is(:not(.finished), .seated-result) .held { position: absolute; left: 12%; right: max(12%, 84px); bottom: 0; height: var(--hand); }
     :global(.stage:not([data-large])) .table[data-game='pusoy-dos']:not(.finished) .held { right: 20%; }
     :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .actions:not(.decision) { left: auto; right: var(--taper); bottom: 0; }
     :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .actions:not(.decision) :global(.row) { flex-direction: column; align-items: stretch; gap: 2px; }
     :global(.stage:not([data-large])) .table[data-game='poker']:not(.finished) .held { right: 20%; }
+    :global(.stage:not([data-large])) .seated-result .held { display: block; }
+    :global(.stage:not([data-large])) .seated-result .heldbox { top: 0; height: 100%; }
+    :global(.stage:not([data-large])) .seated-result .cell { container-type: normal; }
+    :global(.stage:not([data-large])) .seated-result .seat-badge { display: block; container-type: inline-size; }
+    :global(.stage:not([data-large])) .seated-result .seat-reveal {
+      display: block; position: absolute; top: 100%; margin-top: 3px;
+      width: min(42cqw, 340px);
+    }
+    :global(.stage:not([data-large])) .seated-result [data-edge='left'] .seat-reveal { left: 0; }
+    :global(.stage:not([data-large])) .seated-result [data-edge='right'] .seat-reveal { right: 0; }
+    :global(.stage:not([data-large])) .seated-result [data-edge='top'] .seat-reveal { left: 50%; translate: -50%; width: min(75cqw, 540px); }
+    :global(.stage:not([data-large])) .seated-result .after {
+      position: absolute; left: 15%; right: 15%; bottom: var(--result-held-size, var(--hand)); height: 44px;
+    }
+    :global(.stage:not([data-large])) .table.seated-result .centre {
+      inset: var(--seat-reveal-bottom, 46px) 3% calc(var(--result-held-size, var(--hand)) + 47px - var(--rim) - 5%);
+    }
+    :global(.stage:not([data-large])) .seated-result.bare .opps { display: block; }
+    :global(.stage:not([data-large])) .table.seated-result:not([data-game='tong-its']) {
+      --result-held-size: var(--result-card-height);
+    }
+    :global(.stage:not([data-large])) .table.seated-result:not([data-game='tong-its']) .held { height: var(--result-held-size); left: max(12%, 74px); }
+
+    :global(.stage:not([data-large])) .table.seated-result[data-game='pusoy-dos'] .held { left: max(12%, 112px); }
+    :global(.stage:not([data-large])) .seated-result[data-game='pusoy-dos'] .seat-reveal { width: 38cqw; }
+    :global(.stage:not([data-large])) .seated-result[data-game='pusoy-dos'] .opps.one .seat-reveal { width: 76cqw; }
+    :global(.stage:not([data-large])) .seated-result[data-game='pusoy-dos']:has(.opps:not(.one, .two)) .after {
+      left: 70%; right: 1%; height: auto; min-height: 44px; flex-wrap: wrap;
+    }
+    :global(.stage:not([data-large])) .seated-result[data-game='pusoy-dos'] [data-edge='right'] .seat-reveal {
+      display: flex; justify-content: flex-end;
+    }
+    :global(.stage:not([data-large])) .seated-result[data-game='pusoy-dos'] [data-edge='top'] .seat-reveal {
+      display: flex; justify-content: center;
+    }
+
+    :global(.stage:not([data-large])) .seated-result[data-game='poker'] .seat-reveal {
+      width: 100%; display: flex; justify-content: center;
+    }
+    :global(.stage:not([data-large])) .table.seated-result[data-game='poker'] .centre {
+      inset: calc(86px + var(--result-card-height)) 0 calc(var(--result-held-size) + 48px - var(--rim) - 5%);
+    }
+
+    :global(.stage:not([data-large])) .table.seated-result[data-game='pusoy'] {
+      --result-held-size: calc(var(--result-card-height) + 2 * var(--row-peek));
+    }
+    :global(.stage:not([data-large])) .seated-result[data-game='pusoy'] .opps .cell:not([data-edge='top']) {
+      top: clamp(34px, calc(19cqh - 24px), 156px);
+    }
+    :global(.stage:not([data-large])) .seated-result[data-game='pusoy'] .seat-reveal { width: min(28cqw, 310px); }
+    :global(.stage:not([data-large])) .seated-result[data-game='pusoy'] [data-edge='right'] .seat-reveal {
+      display: flex; justify-content: flex-end;
+    }
+    :global(.stage:not([data-large])) .seated-result[data-game='pusoy'] .after {
+      left: 51%; right: 1%; bottom: 0; height: auto; min-height: 44px; flex-wrap: wrap;
+    }
+  }
+  @container stage (aspect-ratio > 1) and (height <= 460px) {
+    /* Three opponent rows share the same band so the viewer's long hand has the whole bottom zone. */
+    :global(.stage:not([data-large])) .seated-result[data-game='pusoy-dos'] .opps:not(.one, .two) .cell {
+      left: calc(4% + var(--seat-x) * .92);
+    }
+    :global(.stage:not([data-large])) .seated-result[data-game='pusoy-dos'] .opps:not(.one, .two) .cell .seat-reveal {
+      width: 27.5cqw; margin-top: 3px;
+    }
   }
 </style>

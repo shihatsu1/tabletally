@@ -205,12 +205,65 @@
   const RULES = ['tong.rule.draw', 'tong.rule.meld', 'tong.rule.sapaw', 'tong.rule.discard', 'tong.rule.draw2', 'tong.rule.stock', 'tong.rule.tongits', 'tong.rule.helper'];
   const selectedGroup = $derived(held.melds.find(m => m.every(c => picked.includes(c))));
   const byOwner = $derived(view.players.map((id) => ({ id, melds: view.melds.filter((m) => m.owner === id) })));
+  const resultWidth = $derived(cardMinimum(orientation.height, 'result', stageBasis(orientation)));
+  const resultHeight = $derived(Math.ceil(resultWidth * CARD_RATIO) + 4);
+  const results = $derived.by(() => {
+    if (!finished) return new Map<string, ReturnType<typeof arrangeResult>>();
+    return new Map(view.players.flatMap(id => {
+      const cards = view.hands?.[id];
+      return cards ? [[id, arrangeResult(cards, id)] as const] : [];
+    }));
+  });
+  function arrangeResult(cards: number[], id: string) {
+    const result = resultArrangement(cards, true);
+    const groups = result.melds.map(m => [...m.cards].sort(byRank));
+    const tongitsWinner = view.end?.winner === id && view.end.ending === 'tongits';
+    const splitRanks = tongitsWinner ? [] : RANK_LABELS.filter((_, i) =>
+      cards.filter(c => rankOf(c) === i + 1).length === 4 &&
+      !result.melds.some(m => m.kind === 'set' && m.cards.length === 4 && rankOf(m.cards[0]!) === i + 1));
+    return {
+      cards: [...groups.flat(), ...result.deadwood], groups, points: result.points, splitRanks,
+      splitRun: !tongitsWinner && concealedSecrets(cards) > secretMelds(result),
+      meldLabels: result.melds.map(m => t(isSecretMeld(m.kind, m.cards.length) ? 'tong.play.resultSecret' : 'tong.play.resultMeld')),
+    };
+  }
+  const hasNote = (id: string) => {
+    const result = results.get(id);
+    return !result || !!result.splitRanks.length || result.splitRun;
+  };
+  const opponentNote = $derived(finished && view.players.some(id => id !== me && hasNote(id)));
+  const ownNote = $derived(finished && me !== null && hasNote(me));
+  const hiddenLabel = (id: string) => t(view.end?.folded?.includes(id) ? 'tong.play.hiddenHand' : 'tong.play.hiddenToYou');
+  const backs = (id: string) => Array<null>(view.counts[id] ?? 0).fill(null);
+  const bigReveal = $derived.by(() => {
+    const id = view.end?.winner;
+    if (finale?.step?.kind !== 'tongits' || !id) return null;
+    const held = results.get(id);
+    const heldCards: (number | null)[] = held?.cards ?? backs(id);
+    const groups = held?.groups ?? [];
+    const loose = heldCards.filter(c => c === null || !groups.some(g => g.includes(c)));
+    // each meld stands apart: the ones already on the table first, then the melds still in hand
+    const sets: (number | null)[][] = [
+      ...view.melds.filter(m => m.owner === id).map(m => Array.from({ length: m.size }, (_, i) => m.cards[i] ?? null)),
+      ...groups.map(g => [...g]),
+      ...(loose.length ? [loose] : []),
+    ];
+    const count = sets.reduce((n, set) => n + set.length, 0);
+    // large, but never more than about a fifth of the stage tall, so the sign above stays clear
+    const fit = (orientation.width - 48) / (sets.length * 1.15 + (count - sets.length) * .42);
+    return {
+      id,
+      avatar: 1 + room.players.findIndex(player => player.id === id) % 8,
+      sets,
+      size: Math.floor(Math.max(cardMinimum(orientation.height, 'result', stageBasis(orientation)), Math.min(orientation.height * .15, fit))),
+    };
+  });
   // the same seats the table draws (counter-clockwise: the player after me is on my right)
   const edgeOf = $derived(new Map(seatPlacement(view.players, me, true).map(p => [p.id, p.edge])));
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (pileOpen = false)} />
-<div class="ti" class:finished style="--card-ratio: {CARD_RATIO}">
+<div class="ti" class:finished style="--card-ratio: {CARD_RATIO}; --result-height: {resultHeight}px; --opponent-note: {opponentNote ? 22 : 0}px; --own-note: {ownNote ? 22 : 0}px">
   {#if pileOpen}
     <div class="pilelist" role="dialog" aria-label={t('tong.play.pileTitle', { n: view.discards.length })}>
       <div class="pilehead"><strong>{t('tong.play.pileTitle', { n: view.discards.length })} <span class="dim small">· {t('tong.play.pileOrder')}</span></strong><button type="button" class="ghost" onclick={() => (pileOpen = false)}>{t('room.closeMenu')}</button></div>
@@ -233,10 +286,10 @@
   {/snippet}
   {#snippet centre()}
 
-  <div class="mat">
+  <div class="mat" class:result-mat={finished}>
     {#each byOwner as o (o.id)}
-      <section class="owner-area melds" class:own={o.id === me} class:left-owner={edgeOf.get(o.id) === 'left'} class:right-owner={edgeOf.get(o.id) === 'right'} aria-label={nameOf(o.id)}>
-        <Melds melds={o.melds} blocked={view.drawBlocked.includes(o.id)} {gold} {newest} {canAdd} {layoff} label={m => `${t('tong.play.layoff')}: ${nameOf(o.id)}, ${m.cards.map(short).join(' ')}`} />
+      <section class="owner-area melds" class:own={o.id === me} class:left-owner={edgeOf.get(o.id) === 'left'} class:right-owner={edgeOf.get(o.id) === 'right'} style="--meld-cards: {o.melds.reduce((n, m) => n + m.size, 0)}" aria-label={nameOf(o.id)}>
+        <Melds compact={finished} melds={o.melds} blocked={view.drawBlocked.includes(o.id)} {gold} {newest} {canAdd} {layoff} label={m => `${t('tong.play.layoff')}: ${nameOf(o.id)}, ${m.cards.map(short).join(' ')}`} />
       </section>
     {/each}
     <div class="piles" style="--ps: {pileSize}px">
@@ -275,24 +328,41 @@
     <div class="reveal" role="region" aria-label={t('tong.play.results')} tabindex="0">
       {#each view.players as id (id)}
         {@const shown = finale?.shown(id) !== false}
-        {#if !view.hands[id]}
-          <div class="rv"><div class="rvhead"><span class="who">{nameOf(id)}</span></div><p class="rvnote dim small">{shown ? t(view.end?.folded?.includes(id) ? 'tong.play.hiddenHand' : 'tong.play.hiddenToYou') : ''}</p></div>
-        {:else}
-        {@const cards = view.hands[id]}
-        {@const tongitsWinner = view.end?.winner === id && view.end.ending === 'tongits'}
-        {@const result = resultArrangement(cards, true)}
-        {@const splitSecrets = tongitsWinner ? [] : RANK_LABELS.filter((_, i) => cards.filter((c) => rankOf(c) === i + 1).length === 4 && !result.melds.some((m) => m.kind === 'set' && m.cards.length === 4 && rankOf(m.cards[0]!) === i + 1))}
-        <div class="rv">
-          <div class="rvhead"><span class="who">{nameOf(id)}</span><span class="card-count">{shown ? t('tong.play.points', { n: result.points }) : '\u00a0'}</span></div>
-          {#if splitSecrets.length > 0}<p class="rvnote dim small" aria-hidden={!shown}>{shown ? t('tong.play.resultSplitSecrets', { ranks: splitSecrets.join(', ') }) : '\u00a0'}</p>
-          {:else if !tongitsWinner && concealedSecrets(cards) > secretMelds(result)}<p class="rvnote dim small" aria-hidden={!shown}>{shown ? t('tong.play.resultSplitRun') : '\u00a0'}</p>{/if}
-          <div class="result-hand"><CardFan cardRole="result" maxW={110} faceDown={!shown} flip={finale?.pending} cards={[...result.melds.flatMap(m => [...m.cards].sort(byRank)), ...result.deadwood]} groups={shown ? result.melds.map(m => m.cards) : []} label={!shown ? nameOf(id) : `${nameOf(id)}: ${result.melds.map(m => t(isSecretMeld(m.kind, m.cards.length) ? 'tong.play.resultSecret' : 'tong.play.resultMeld')).join(', ')}`} /></div>
+        {@const result = results.get(id)}
+        <div class="rv" data-animation-reveal={id}>
+          <div class="rvhead"><span class="who">{nameOf(id)}</span>{#if result}<span class="card-count">{shown ? t('tong.play.points', { n: result.points }) : '\u00a0'}</span>{/if}</div>
+          {#if !result}
+            <p class="rvnote dim small">{shown ? hiddenLabel(id) : ''}</p>
+            <div class="result-hand"><CardFan cardRole="result" maxW={110} cards={backs(id)} label={nameOf(id)} /></div>
+          {:else}
+            {#if result.splitRanks.length}<p class="rvnote dim small" aria-hidden={!shown}>{shown ? t('tong.play.resultSplitSecrets', { ranks: result.splitRanks.join(', ') }) : '\u00a0'}</p>
+            {:else if result.splitRun}<p class="rvnote dim small" aria-hidden={!shown}>{shown ? t('tong.play.resultSplitRun') : '\u00a0'}</p>{/if}
+            <div class="result-hand"><CardFan cardRole="result" maxW={110} faceDown={!shown} flip={finale?.pending} cards={result.cards} groups={shown ? result.groups : []} label={shown && result.meldLabels.length ? `${nameOf(id)}: ${result.meldLabels.join(', ')}` : nameOf(id)} /></div>
+          {/if}
         </div>
-        {/if}
       {/each}
     </div>
   {/if}
 
+  {/snippet}
+  {#snippet seatReveal(id)}
+    {#if finale?.shown(id) !== false}
+      {@const result = results.get(id)}
+      {@const cards = result?.cards ?? backs(id)}
+      <div class="seat-result" class:own-result={id === me} data-animation-reveal={id}>
+        <div class="seat-result-row" style="--reveal-width: {Math.ceil(resultWidth * (1.3 + Math.max(0, cards.length - 1) * .55))}px">
+          {#if cards.length}
+            <div class="seat-result-fan"><CardFan cardRole="result" maxW={110} flip={finale?.pending} {cards} groups={result?.groups} label={result?.meldLabels.length ? `${nameOf(id)}: ${result.meldLabels.join(', ')}` : nameOf(id)} /></div>
+          {/if}
+          {#if result}
+            <span class="points result-points" role="img" aria-label={t('tong.play.pointBadge', { n: result.points })}><small aria-hidden="true">{t('tong.play.handChip')}</small><b aria-hidden="true">{result.points}</b></span>
+          {/if}
+        </div>
+        {#if !result}<p class="seat-result-note">{hiddenLabel(id)}</p>
+        {:else if result.splitRanks.length}<p class="seat-result-note">{t('tong.play.seatSplitSecrets', { ranks: result.splitRanks.join(', ') })}</p>
+        {:else if result.splitRun}<p class="seat-result-note">{t('tong.play.seatSplitRun')}</p>{/if}
+      </div>
+    {/if}
   {/snippet}
   {#snippet hand()}
   {#if me !== null}
@@ -342,6 +412,18 @@
   {/if}
   {/snippet}
   </Table>
+  {#if bigReveal}
+    <div class="tongits-reveal" role="status" data-animation-reveal={bigReveal.id}>
+      <img src={`/art/avatar-${bigReveal.avatar}.webp`} alt="" width="160" height="160" />
+      <strong class="tongits-winner">{nameOf(bigReveal.id)}</strong>
+      <strong class="tongits-sign">{t('banner.tongits')}</strong>
+      <div class="tongits-cards" role="group" aria-label={t('tong.play.results')} style="--cw: {bigReveal.size}px">
+        {#each bigReveal.sets as set, i (i)}
+          <span class="tongits-set">{#each set as c, k (c ?? `b${k}`)}<span class="tongits-card"><PlayingCard card={c} size={bigReveal.size} /></span>{/each}</span>
+        {/each}
+      </div>
+    </div>
+  {/if}
 </div>
 
 <style>
@@ -407,7 +489,7 @@
   .pilescroll { height: 100%; position: relative; }
   .pilelist button { min-height: 44px; flex: none; }
   .reveal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 0; gap: 4px; }
-  .ti.finished :global(.centre > .mat) { display: none; }
+  .ti.finished .mat { display: none; }
   .rv { padding: 6px; border: 1px solid var(--line); border-radius: 10px; }
   .rvhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; }
   .rvhead .who { flex: 1 1 100%; }
@@ -417,6 +499,35 @@
 
   .rv { min-width: 0; padding: 3px; display: flex; flex-direction: column; }
   .result-hand { flex: 1; min-height: 52px; }
+  .seat-result { display: flex; flex-direction: column; align-items: flex-start; color: var(--cream); }
+  :global([data-edge='right']) .seat-result { align-items: flex-end; }
+  :global([data-edge='top']) .seat-result, .own-result { align-items: center; }
+  .seat-result-row { display: flex; align-items: center; max-width: 100%; gap: 4px; }
+  .seat-result-fan { width: var(--reveal-width); min-width: 0; height: var(--result-height); }
+  .own-result .seat-result-row { justify-content: center; }
+  .own-result { height: 100%; justify-content: flex-end; }
+  .own-result .seat-result-fan { width: calc(var(--reveal-width) * 1.6); height: calc(var(--result-held-size) - var(--own-note)); }
+  .result-points { flex: none; min-width: 0; min-height: 30px; padding: 2px 5px; }
+  .result-points small { font-size: .6rem; }
+  .result-points b { font-size: .9rem; }
+  .seat-result-note { margin: 0; max-width: 100%; font-size: .625rem; line-height: 1.1; text-wrap: pretty; }
+  .tongits-reveal {
+    position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px; padding: 6px; background: #081511de; color: var(--cream); text-align: center; pointer-events: none;
+    animation: tongits-in var(--pace-flip) ease-out both;
+  }
+  .tongits-reveal img { width: clamp(36px, 17cqh, 104px); height: auto; border: 2px solid var(--brass-soft); border-radius: 50%; }
+  .tongits-winner { max-width: 95%; font: 800 clamp(16px, 5cqh, 38px)/1.1 var(--font-display); overflow-wrap: anywhere; }
+  .tongits-sign {
+    padding: .1em .55em .17em; border: 3px solid #fff1c2; border-radius: 6px;
+    background: linear-gradient(180deg, #f6dc98, #d4a548 70%, #b98a2e); color: #1d1608;
+    box-shadow: 5px 5px 0 var(--felt-950), 0 14px 40px #0008; font: 900 clamp(26px, 9cqh, 62px)/1.1 var(--font-display);
+  }
+  .tongits-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px calc(var(--cw) * .15); max-width: 100%; margin-top: 4px; }
+  .tongits-set { display: flex; }
+  .tongits-card + .tongits-card { margin-left: calc(var(--cw) * -.58); }
+  @keyframes tongits-in { from { opacity: 0; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .tongits-reveal { animation: none; } }
   @container stage (height <= 460px) {
     .sort { min-width: 44px; padding-inline: 8px; }
 
@@ -444,6 +555,22 @@
     .reveal { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); flex: 1 1 0; gap: 8px; padding: 22px 14px 6px; }
   }
   @container stage (width >= 560px) or (aspect-ratio > 1) {
+    :global(.stage:not([data-large])) .ti :global(.seated-result) {
+      --seat-reveal-bottom: calc(66px - var(--rim) + var(--result-height) + var(--opponent-note));
+      --result-held-size: min(var(--hand), calc(max(var(--result-height), 15cqh) + var(--own-note)));
+    }
+    :global(.stage:not([data-large])) .ti .reveal,
+    :global(.stage:not([data-large])) .ti .result-mat .piles { display: none; }
+    :global(.stage:not([data-large])) .ti.finished .result-mat {
+      display: flex; gap: 8px;
+    }
+    :global(.stage:not([data-large])) .ti .result-mat .owner-area {
+      flex: var(--meld-cards) 1 0;
+    }
+    :global(.stage:not([data-large])) .ti .result-mat .left-owner { order: -1; }
+    :global(.stage:not([data-large])) .ti .result-mat .right-owner { order: 1; }
+    :global(.stage:not([data-large])) .ti .result-mat .owner-area.own { background: none; }
+    :global(.stage:not([data-large])) .ti .result-mat .owner-area:not(:has(:global(.meld))) { display: none; }
     :global(.stage:not([data-large])) .ti:not(.finished) .mat { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, .6fr); }
     :global(.stage:not([data-large])) .ti:not(.finished) .left-owner { grid-column: 1; grid-row: 1; }
     :global(.stage:not([data-large])) .ti:not(.finished) .right-owner { grid-column: 3; grid-row: 1; }

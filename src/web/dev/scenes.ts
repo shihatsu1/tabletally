@@ -26,6 +26,11 @@ for (const [id, scoring, predicate] of [
   ['pd-result-cards-left', 'cards-left', (v: any) => v.done],
 ] as const) scenes.push({ id, game: 'pusoy-dos', players: pd, label: id, predicate, setup: { scoring } });
 add('pusoy-dos', [3], { 'pd-max-hand': v => v.hand.length === 17 });
+for (const [n, startingHand] of [[3, 17], [4, 13]] as const) {
+  const id = `pd-result-long-${n}`;
+  scenes.push({ id, game: 'pusoy-dos', players: [n], label: id, setup: { startingHand },
+    predicate: v => v.done && v.out[0] === 'p1' && Object.values<number>(v.counts).filter(count => count === startingHand).length === n - 1 });
+}
 add('pusoy', ps, {
   'ps-arrange': v => !v.done && v.waiting.includes('p1'),
   // the order warning needs a rearranged hand: the driver clicks two cards after load (see DOM_STEPS in tools/coverage.mjs)
@@ -69,12 +74,15 @@ add('poker', pk, {
   'pk-result': v => v.done,
   'pk-side-pot': v => v.done && (v.wins?.length ?? 0) > 1,
 });
+add('poker', [6], { 'pk-showdown-all': v => v.done && Object.values(v.seat).every((seat: any) => seat.shown?.length === 2) });
 for (const [id, game, players, predicate, finaleStep] of [
   ['pd-finale-reveal', 'pusoy-dos', pd, (v: any) => v.done, () => 1],
-  ['ti-finale-reveal', 'tong-its', ti, (v: any) => v.done, () => 1],
+  ['ti-finale-reveal', 'tong-its', ti, (v: any) => v.done && v.end?.ending !== 'tongits', () => 1],
+  ['ti-finale-folded', 'tong-its', ti, (v: any) => v.done && v.end?.folded?.length > 0, () => 1],
+  ['ti-finale-tongits', 'tong-its', ti, (v: any) => v.end?.ending === 'tongits', () => 1],
   ['pk-finale-reveal', 'poker', pk, (v: any) => v.done && v.best?.length > 0, () => 1],
-  ['ps-reveal-row1', 'pusoy', ps, (v: any) => v.done, () => 1],
-  ['ps-reveal-row3', 'pusoy', ps, (v: any) => v.done, (n: number) => 2 * (n + 1) + 1],
+  ['ps-reveal-row1', 'pusoy', ps, (v: any) => v.done, () => 2],
+  ['ps-reveal-row3', 'pusoy', ps, (v: any) => v.done, () => 6],
 ] as const) {
   scenes.push({ id, game, players, label: id, predicate, finaleStep });
 }
@@ -94,7 +102,7 @@ for (const s of scenes) if (s.id === 'lobby-waiting' || s.id === 'waiting-full-b
 for (const id of ['home', 'home-more', 'lobby-join-open', 'lobby-join-full', 'lobby-join-started']) scenes.push({ id, game: 'shared', players: [4], label: id, predicate: () => true, waiting: true });
 export const sceneList = scenes.map(({ id, game, players, label, naOrReason, finaleStep }) => ({ id, game, players, label, ...(finaleStep ? { finaleStep: true } : {}), ...(naOrReason ? { naOrReason } : {}) }));
 
-export function reach(id: string, n: number, params: URLSearchParams): { room: ReturnType<typeof buildView>; play: ReturnType<typeof playEnvelope>; viewer: string; finale?: { update: FinaleUpdate; step: number } } | null {
+export function reach(id: string, n: number, params: URLSearchParams): { room: ReturnType<typeof buildView>; play: ReturnType<typeof playEnvelope>; viewer: string; finale?: { update: FinaleUpdate; step?: number } } | null {
   const scene = scenes.find(s => s.id === id && s.players.includes(n));
   if (scene?.game === 'shared') return null; // handled in SceneRoute
   if (!scene || scene.naOrReason) return null;
@@ -103,6 +111,7 @@ export function reach(id: string, n: number, params: URLSearchParams): { room: R
   const viewer = Array.from({ length: n }, (_, i) => `p${i + 1}`).find(id => id === requestedViewer) ?? 'p1';
   const connected = new Set([viewer]);
   const stepParam = params.get('finale');
+  const timed = stepParam === 'live';
   const frozenStep = stepParam !== null && /^\d+$/.test(stepParam) ? Number(stepParam) : scene.finaleStep?.(n);
   for (let seed = 1; seed <= 400; seed++) {
     let now = 1_700_000_000_000;
@@ -110,8 +119,8 @@ export function reach(id: string, n: number, params: URLSearchParams): { room: R
     if (!created.ok) return null;
     let state = created.value;
     const actor = { playerId: 'p1', isHost: true };
-    const apply = (msg: Parameters<typeof applyMessage>[2]) => {
-      const result = applyMessage(state, actor, msg, now, seed, makeRng(seed));
+    const apply = (msg: Parameters<typeof applyMessage>[2], acting = actor) => {
+      const result = applyMessage(state, acting, msg, now, seed, makeRng(seed));
       if (result.ok) state = result.value;
     };
     if (id !== 'lobby-waiting') for (let i = 1; i < n; i++) {
@@ -143,8 +152,8 @@ export function reach(id: string, n: number, params: URLSearchParams): { room: R
         const room = buildView(state, connected);
         const play = playEnvelope(state, viewer);
         const before = previous && playEnvelope(previous, viewer);
-        if (previous && before && play && frozenStep !== undefined) {
-          return { room, play, viewer, finale: { update: { before, after: play, beforeRoom: buildView(previous, connected), room }, step: frozenStep } };
+        if (previous && before && play && (timed || frozenStep !== undefined)) {
+          return { room, play, viewer, finale: { update: { before, after: play, beforeRoom: buildView(previous, connected), room }, step: timed ? undefined : frozenStep } };
         }
         return { room, play, viewer };
       }
@@ -156,7 +165,15 @@ export function reach(id: string, n: number, params: URLSearchParams): { room: R
         continue;
       }
       const pending = engine.pending?.(state.play.state) ?? [engine.toAct(state.play.state)];
-      if (pending.includes('p1')) {
+      const turn = engine.toAct(state.play.state);
+      if (turn && id === 'pk-showdown-all') {
+        const v = engine.viewFor(state.play.state, turn) as { toCall: number };
+        apply({ t: 'move', move: { t: v.toCall ? 'call' : 'check' } }, { playerId: turn, isHost: turn === 'p1' });
+      } else if (turn && turn !== 'p1' && id.startsWith('pd-result-long-')) {
+        const v = engine.viewFor(state.play.state, turn) as { lead: unknown };
+        if (!v.lead) break;
+        apply({ t: 'move', move: { t: 'pass' } }, { playerId: turn, isHost: false });
+      } else if (pending.includes('p1')) {
         // my turn: the predicate above already had its chance to stop here, so now play my move
         const v = engine.viewFor(state.play.state, 'p1');
         apply({ t: 'move', move: engine.bot(v, 'normal', seed + step) });

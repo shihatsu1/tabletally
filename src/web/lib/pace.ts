@@ -10,6 +10,7 @@ export const pace = {
   splash: 1400,
   medal: 4000,
   declare: 2500,
+  tongits: 3500,
   score: 1500,
   delta: 5000,
   rearrange: 600,

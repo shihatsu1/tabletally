@@ -43,16 +43,15 @@
     discard: '.ti .dpile, .ti .piles',
     hand: '.ti .hand, .pd .hand, .ps .hand, .pk .hole',
     melds: '.ti .melds', played: '.pd .mat', board: '.pk .board',
-    pot: '.potbox, .pk .pot, .pd .mat, .ps .reveal',
-    reveal: '.ps .reveal, .ti .reveal, .pd .reveal',
+    pot: '.potbox, .pk .pot, .pd .mat',
   };
   function find(name: string): Element | null {
     if (name.startsWith('meld:')) return [...document.querySelectorAll('[data-animation-meld]')].find(el => el.getAttribute('data-animation-meld') === name.slice(5)) ?? null;
     if (name.startsWith('seat:')) return [...document.querySelectorAll('[data-animation-seat]')].find(el => el.getAttribute('data-animation-seat') === name.slice(5)) ?? null;
-    if (name.startsWith('reveal:')) return [...document.querySelectorAll('[data-animation-reveal]')].find(el => el.getAttribute('data-animation-reveal') === name.slice(7)) ?? null;
+    if (name.startsWith('reveal:')) return [...document.querySelectorAll('[data-animation-reveal]')].find(el => el.getAttribute('data-animation-reveal') === name.slice(7) && el.getClientRects().length > 0) ?? null;
     return document.querySelector(selectors[name] ?? '');
   }
-  const isReveal = (to: string) => to === 'reveal' || to.startsWith('reveal:');
+  const isReveal = (to: string) => to.startsWith('reveal:');
   function center(el: Element | null): { x: number; y: number } | null {
     if (!el) return null;
     const r = el.getBoundingClientRect();

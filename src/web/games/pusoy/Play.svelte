@@ -1,13 +1,14 @@
 <script lang="ts">
   import { useFinale } from '../../lib/finale.svelte';
-  import { CARD_RATIO } from '../../lib/card-layout';
+  import { CARD_RATIO, cardMinimum, stageBasis } from '../../lib/card-layout';
   import { reasoned } from '../../lib/reason';
   import { tick } from 'svelte';
   import Table from '../../components/Table.svelte';
   import type { RoomView } from '../../../shared/protocol';
   import { orientation, toStage } from '../../lib/orientation.svelte';
-  import { arrangementProblem, eval3, eval5, middleCoversFront, type Arrangement, type PsMove, type PsView } from '../../../games/pusoy/engine';
-  import { pairFor } from '../../../games/pusoy';
+  import { arrangementProblem, eval3, eval5, middleCoversFront, royaltiesOf, type Arrangement, type PsMove, type PsView } from '../../../games/pusoy/engine';
+  import PlayingCard from '../../components/PlayingCard.svelte';
+  import { pairFor, type PusoySetup, type RoyaltyKey } from '../../../games/pusoy';
   import { fmt } from '../../lib/format';
   import { t } from '../../lib/i18n.svelte';
   import { getItem, setItem } from '../../lib/storage';
@@ -144,6 +145,25 @@
   const order = $derived(view.you ? [view.you, ...view.players.filter((id) => id !== view.you)] : view.players);
   const MARK: Record<number, string> = { 1: '✓', [-1]: '✗', 0: '=' };
   const markName: Record<number, string> = { 1: 'pusoy.play.rowWon', [-1]: 'pusoy.play.rowLost', 0: 'pusoy.play.rowTie' };
+  const resultWidth = $derived(Math.max(cardMinimum(orientation.height, 'result', stageBasis(orientation)), Math.min(100, (orientation.height - 150) / 6)));
+  const resultAmount = (id: string) => finale?.pending || !view.outcome ? undefined : (view.outcome.units[id] ?? 0) * stake;
+  function rowMark(id: string, k: number): number | undefined {
+    const outcome = view.outcome;
+    if (!outcome || !view.you) return undefined;
+    if (id !== view.you) {
+      const pair = pairFor(outcome, id, view.you);
+      return pair?.how === 'rows' ? pair.rows[k] : undefined;
+    }
+    const rows = view.players.filter(other => other !== id)
+      .map(other => pairFor(outcome, id, other))
+      .filter(pair => pair?.how === 'rows');
+    return rows.length ? Math.sign(rows.reduce((sum, pair) => sum + (pair?.rows[k] ?? 0), 0)) : undefined;
+  }
+  function royalty(arrangement: Arrangement, row: Row): number {
+    if (!view.royalties) return 0;
+    const kind = royaltiesOf(arrangement)[row];
+    return kind ? (room.setup as PusoySetup).royalty[`${row}.${kind}` as RoyaltyKey] ?? 0 : 0;
+  }
 </script>
 
 {#snippet legend()}
@@ -153,8 +173,8 @@
   <span class="help-slot" class:corner><HowToPlay title={t('pusoy.play.rulesTitle')} items={RULES.map((k) => t(k))} /></span>
 {/snippet}
 <!-- The help button sits in a row of its own controls while your hand is on screen, so it never covers the row labels. -->
-<div class="ps" style="--card-ratio: {CARD_RATIO}">
-  <Table {room} finished={revealing} expandedHand={!revealing} after={revealing && active !== null ? legend : undefined}>
+<div class="ps" style="--card-ratio: {CARD_RATIO}; --result-card-height: {resultWidth * CARD_RATIO}px; --row-peek: {resultWidth * .63}px">
+  <Table {room} finished={revealing} expandedHand={!revealing} {resultAmount} after={revealing && active !== null ? legend : undefined}>
     {#snippet plaque()}
       <div class="status">
         {@render help(false)}
@@ -171,7 +191,7 @@
         {@const r = view.reveal[id]}
         {@const pr = view.you && id !== view.you && view.outcome ? pairFor(view.outcome, view.you, id) : null}
         {@const units = view.outcome?.units[id] ?? 0}
-        <div class="player" class:me={id === view.you}>
+        <div class="player" class:me={id === view.you} data-animation-reveal={id}>
           <div class="phead">
             <strong class="pn">{id === view.you ? t('room.you') : nameOf(id)}</strong>
             {#if pr && !finale?.pending}<span class="vs dim">{t('pusoy.play.vsYou', { n: fmt(pr.units * stake) })}</span>{/if}
@@ -202,6 +222,37 @@
       {/each}
     </div>
   {/if}
+    {/snippet}
+    {#snippet seatReveal(id)}
+      {@const r = view.reveal?.[id]}
+      {#if r?.natural}
+        <div class="seat-result nat" data-animation-reveal={id}>
+          {finale?.shown(id) !== false ? t('pusoy.play.natural', { name: t(`pusoy.n.${r.natural}`) }) : t('card.back')}
+        </div>
+      {:else if r?.arrangement}
+        {@const arr = r.arrangement}
+        <div class="seat-result seat-stack" data-animation-reveal={id} role="group" aria-label={nameOf(id)}
+          style="--row-width: {resultWidth * 2.36}px; --card-overlap: {-resultWidth * .66}px">
+          {#each ROWS as row, k (row)}
+            {@const shown = finale?.shown(id, row) !== false}
+            {@const compared = finale?.compared(row) !== false && shown}
+            {@const mark = compared ? rowMark(id, k) : undefined}
+            {@const bonus = compared ? royalty(arr, row) : 0}
+            <div class="seat-row" class:active={active === row}>
+              <div class="seat-cards" role="group" aria-label={t(`pusoy.play.row.${row}`)}>
+                {#each arr[row] as card (card)}
+                  <PlayingCard card={shown ? card : null} size={resultWidth} flip={finale?.pending} />
+                {/each}
+              </div>
+              <div class="row-note">
+                {#if mark !== undefined}<b class:pos={mark > 0} class:neg={mark < 0} aria-label={t(markName[mark]!)}>{MARK[mark]}</b>{/if}
+                {#if active === row && compared}<span>{t(`pusoy.play.row.${row}`)} · {kindOf(arr, row)}</span>{/if}
+                {#if bonus}<span title={t('pusoy.royaltyLine', { names: kindOf(arr, row) })} aria-label={t('pusoy.play.rowRoyalty', { n: bonus })}>★{bonus}</span>{/if}
+              </div>
+            </div>
+          {/each}
+        </div>
+      {/if}
     {/snippet}
     {#snippet hand()}
       {#if !revealing}
@@ -294,5 +345,20 @@
     .mk { width: auto; }
     /* a row's cards are at most 100 px wide (145 px tall): the card box is that tall, so the hand name sits right above its cards */
     .mini { flex: 0 1 150px; height: 150px; min-height: 40px; }
+  }
+  .seat-result { min-width: 0; }
+  .seat-stack { display: grid; grid-template-rows: repeat(2, var(--row-peek)) var(--result-card-height); }
+  .seat-row { display: grid; grid-template-columns: var(--row-width) minmax(0, 1fr); gap: 4px; }
+  .seat-cards { display: flex; align-items: flex-start; }
+  .seat-cards > :global(.card + .card) { margin-inline-start: var(--card-overlap); }
+  .seat-row.active .seat-cards > :global(.card) { outline: 1px solid var(--brass-soft); outline-offset: -1px; }
+  .row-note {
+    position: relative; z-index: 1; display: flex; gap: 3px; align-items: flex-start;
+    color: var(--cream); font-size: clamp(.68rem, calc(var(--result-card-height) * .17), 1.05rem); line-height: 1; overflow-wrap: anywhere;
+  }
+  .seat-row.active .row-note { color: var(--brass-soft); }
+  /* the same query that seats the players (Table.svelte), so the list and the seats never both show */
+  @container stage (width >= 560px) or (aspect-ratio > 1) {
+    :global(.stage:not([data-large]) .seated-result) .reveal { display: none; }
   }
 </style>

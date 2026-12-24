@@ -22,7 +22,6 @@
     const best = Math.max(0, ...Object.values(units));
     return best > 0 ? Object.keys(units).filter(id => units[id] === best) : [];
   });
-  const tongits = $derived(room.gameId === 'tong-its' && (finale.update?.after.view as Record<string, any> | undefined)?.end?.ending === 'tongits');
   const timers = new Set<ReturnType<typeof setTimeout>>();
   function later(fn: () => void, ms: number) {
     const timer = setTimeout(() => { timers.delete(timer); fn(); }, ms);
@@ -74,7 +73,6 @@
   {#if callouts.splash}<div class="start" role="status">{t('callout.start')}</div>{/if}
   {#if winners.length}
     <div class="declare" role="status">
-      {#if tongits}<span>{t('banner.tongits')}</span>{/if}
       <strong>{t('banner.wins', { name: winners.map(nameOf).join(' · ') })}</strong>
     </div>
   {/if}
@@ -84,7 +82,6 @@
   .callout-layer { position: absolute; inset: 0; pointer-events: none; z-index: 20; display: grid; place-items: center; color: #fff1cf; }
   .start { font: 900 clamp(28px, 8cqh, 64px) var(--font-display); color: #ffe0a2; text-shadow: var(--sign-shadow); animation: start var(--pace-splash) ease both; }
   .declare { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 90%; padding: .25em .9em .35em; border: 3px solid #fff1c2; border-radius: 6px; background: linear-gradient(180deg, #f6dc98, #d4a548 70%, #b98a2e); color: #1d1608; box-shadow: 5px 5px 0 var(--felt-950), 0 14px 40px rgba(0,0,0,.5); font: 900 clamp(28px, 11cqh, 64px)/1.1 var(--font-display); text-align: center; animation: declare var(--pace-declare) ease both; }
-  .declare span { font-size: .6em; }
   @keyframes declare { 0% { transform: scale(.6); opacity: 0; } 15%, 85% { transform: scale(1); opacity: 1; } 100% { opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .declare { animation: none; } }
   @keyframes start { 0% { transform: scale(1.8); opacity: 0; } 25%, 75% { transform: scale(1); opacity: 1; } 100% { opacity: 0; } }

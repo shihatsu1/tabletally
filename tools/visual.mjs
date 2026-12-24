@@ -206,7 +206,7 @@ async function animations(browser) {
       }
       if (await confirm.isEnabled().catch(() => false)) {
         await confirm.click();
-        await page.locator('.ps .reveal').waitFor({ timeout: 25000 })
+        await page.locator('.ps [data-animation-reveal]:visible').first().waitFor({ timeout: 25000 })
           .then(() => strip(page, 'pusoy_showdown', 'Pusoy: staged showdown', 'pusoy', [0, 0.2, 0.4, 0.6, 0.8, 1]))
           .then(() => { done = true; })
           .catch(() => note('animation showdown', 'the reveal never appeared'));

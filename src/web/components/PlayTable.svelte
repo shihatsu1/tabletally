@@ -1,5 +1,7 @@
 <script lang="ts">
   import { finale } from '../lib/finale.svelte';
+  import { winnerLead } from '../games/pusoy-dos/result';
+  import type { PdView } from '../../games/pusoy-dos/engine';
   import type { TiView } from '../../games/tong-its/engine';
   import { displayName } from '../lib/format';
   import { getContext, setContext, type Snippet } from 'svelte';
@@ -36,9 +38,25 @@
 
   // Keep the last finished hand so anyone can look at it again once the next one is dealt.
   let lastDone = $state.raw<PlayEnvelope | null>(null);
+  let pdLead = $state.raw<PdView['lead']>(null);
+  let lastPdLead = $state.raw<PdView['lead']>(null);
+  let pdHandNo: number | undefined;
+  $effect(() => {
+    if (room.gameId !== 'pusoy-dos') return;
+    if (play?.handNo !== pdHandNo) {
+      pdLead = null;
+      pdHandNo = play?.handNo;
+    }
+    const lead = winnerLead(play);
+    if (lead) pdLead = lead;
+  });
+  setContext('tt-pd-result', { get pdLead() { return pdLead; } });
   let showLast = $state(false);
   $effect(() => {
-    if (play && over && !finale.pending && lastDone?.handNo !== play.handNo) lastDone = play;
+    if (play && over && !finale.pending && lastDone?.handNo !== play.handNo) {
+      lastDone = play;
+      lastPdLead = pdLead;
+    }
   });
   const canShowLast = $derived(lastDone !== null && play !== null && !over && lastDone.handNo !== play.handNo);
 
@@ -57,14 +75,14 @@
 
 </script>
 
-{#snippet lastBtn()}<button type="button" class="ghost last" aria-expanded={showLast} onclick={() => (showLast = !showLast)}>{t('play.lastHand')}</button>{/snippet}
+{#snippet lastBtn()}<button type="button" class="ghost last" aria-expanded={showLast} onclick={() => (showLast = !showLast)}>{t('play.lastHand')}{#if showLast} <span aria-hidden="true">×</span>{/if}</button>{/snippet}
 <div class="pt">
   {#if play?.unscored && !finale.pending}<p class="error" role="alert">{t('play.unscored')}</p>{/if}
 
   {#if showLast && canShowLast && lastDone && gameUi}
-    <div class="lastview" role="dialog" aria-label={t('play.lastHand')}>
+    <div class="lastview" class:tongits-last={room.gameId === 'tong-its'} role="dialog" aria-label={t('play.lastHand')}>
       <div class="lasthead"><strong>{t('play.lastHand')}</strong><button type="button" class="ghost" onclick={() => (showLast = false)}>{t('room.closeMenu')}</button></div>
-      <InSheet play={lastDone}><gameUi.Play view={lastDone.view} stake={lastDone.stake} {nameOf} {room} onmove={() => undefined} /></InSheet>
+      <InSheet play={lastDone} pdLead={lastPdLead}><gameUi.Play view={lastDone.view} stake={lastDone.stake} {nameOf} {room} onmove={() => undefined} /></InSheet>
     </div>
   {:else if play && gameUi}
     <gameUi.Play view={play.view} stake={play.stake} {nameOf} {room} onmove={(move: unknown) => send({ t: 'move', move })} />
@@ -153,6 +171,7 @@
   .phrases button { min-width: 44px; min-height: 44px; padding: 3px 8px; font-size: .75rem; border-radius: 999px; }
   .pt { position: relative; display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; max-height: 100%; }
   .last { flex: none; min-height: 44px; padding: 2px 10px; font-size: .75rem; border-radius: 999px; }
+  .last[aria-expanded='true'] { background: var(--brass-soft); border-color: var(--brass); color: #1d1608; font-weight: 800; }
   .lastview { position: absolute; inset: 0; z-index: 9; display: flex; flex-direction: column; gap: 6px; background: var(--bg, #0b2f25); border-radius: 12px; }
   .lasthead { display: flex; justify-content: space-between; align-items: center; }
   /* hand-over actions in the header centre */
@@ -179,4 +198,11 @@
   .turn:has(input:focus-visible) { outline: 3px solid var(--brass-soft); outline-offset: 2px; z-index: 2; }
   .f { display: flex; flex-direction: column; gap: 4px; font-size: .8125rem; margin: 0; color: var(--text-dim); }
   .f input { min-height: 44px; }
+  /* The Last hand toggle in the stage header also closes the landscape view. */
+  @container stage (width >= 560px) or (aspect-ratio > 1) {
+    :global(.stage:not([data-large])) .tongits-last .lasthead { display: none; }
+  }
+  @container stage (aspect-ratio > 1) {
+    :global(.stage:not([data-large])) .lastview .lasthead { display: none; }
+  }
 </style>

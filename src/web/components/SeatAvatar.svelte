@@ -18,7 +18,7 @@
   import TurnRing from './TurnRing.svelte';
   import { potContender } from '../games/tong-its/pot';
 
-  let { room, youId, playerId, tableBadge = false }: { room: RoomView; youId: string | null; playerId: string; tableBadge?: boolean } = $props();
+  let { room, youId, playerId, tableBadge = false, resultAmount }: { room: RoomView; youId: string | null; playerId: string; tableBadge?: boolean; resultAmount?: number } = $props();
   const finale = useFinale();
   const inSheet = getContext<{ play: PlayEnvelope } | undefined>('tt-in-sheet');
   const play = $derived(inSheet?.play ?? session.play);
@@ -72,7 +72,7 @@
     const previous = before && before.handNo === update?.after.handNo ? (before.view as PkView).seat[playerId] : undefined;
     return { ...seat, stack: previous?.stack ?? seat.stack, winner: false, handName: null };
   });
-  const pokerResult = $derived(pokerView?.done && !tableBadge ? pokerSeat : undefined);
+  const pokerResult = $derived(pokerView?.done ? pokerSeat : undefined);
   const resultSize = $derived(cardMinimum(orientation.height, 'result', stageBasis(orientation)));
   const kinds = ['high', 'pair', 'twoPair', 'trips', 'straight', 'flush', 'fullHouse', 'quads', 'straightFlush'];
   const info = $derived.by(() => {
@@ -100,7 +100,7 @@
         {#if info?.text && handWinner !== p.id}<small class="live-text" title={info.text}>{#if pokerView?.seat[playerId]?.sittingOut}{t('poker.sittingOut')}{:else if room.gameId === 'poker'}<img src="/art/chips-1.webp" alt="" aria-hidden="true" width="20" height="20" decoding="async" /><span class="chip-label">{t('poker.opt.chips')} </span>{pokerSeat?.stack}{:else}{info.text}{/if}</small>{/if}
         {#if info?.tag}<small class="state-tag" title={info.tag}>{#if room.gameId === 'poker' && pokerView?.seat[playerId]?.bet && !pokerView.seat[playerId].folded && !pokerView.seat[playerId].allIn}<img src="/art/chips-1.webp" alt="" aria-hidden="true" width="20" height="20" decoding="async" />{/if}{info.tag}</small>{/if}
       </span>
-      {#if pokerResult}
+      {#if pokerResult && !pokerResult.folded && pokerResult.shown?.length}
         <span class="result-cards" data-animation-reveal={p.id} aria-label={t('poker.allHands')}>
           {#each [0, 1] as i (i)}
             {@const card = finale?.shown(playerId) === false ? null : pokerResult.shown?.[i] ?? null}
@@ -109,6 +109,7 @@
         </span>
       {/if}
       <span class="total num" class:pos={total > 0} class:neg={total < 0} aria-hidden="true">{#if Math.abs(total) > 9999}<span class="big">{formatCompact(Math.abs(total))}</span>{:else}<AnimatedNumber value={Math.abs(total)} signed={false} />{/if}<small class="cap">{t('seat.score')}</small></span>
+      {#if resultAmount !== undefined}<span class="round-amount num" class:pos={resultAmount > 0} class:neg={resultAmount < 0} aria-label={`${t('room.roundTotals')}: ${fmt(resultAmount)} ${room.unit}`}>{fmt(resultAmount)} {room.unit}</span>{/if}
       {#if deltas[p.id]}<span class="delta num" class:pos={deltas[p.id]! > 0} class:neg={deltas[p.id]! < 0} aria-hidden="true">{fmt(deltas[p.id]!)} {room.unit}</span>{/if}
       {#if callouts.ante > 0}<span class="delta ante num">{t('callout.ante', { n: callouts.ante, unit: room.unit })}</span>{/if}
       {#if callouts.tags[p.id]}<span class="answer-tag" class:challenged={callouts.tags[p.id] === 'challenge'}>{t(`callout.${callouts.tags[p.id]}`)}</span>{/if}
@@ -150,6 +151,7 @@
   .pokerResult .winner-tag { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: normal; word-break: keep-all; line-height: 1.1; }
   /* my tile shares its row with the score and cards, so "Winner · Two pair" does not fit: the crown says winner */
   .pokerResult.mine .winner-tag .wsep, .pokerResult.mine .winner-tag:has(.wsep) .wl { display: none; }
+  .round-amount { display: none; }
   .seat.mine { border: 2px solid var(--brass); }
   .seat.out { border-style: solid; opacity: .88; }
   .seat.turn { box-shadow: 0 0 0 2px var(--brass-soft, var(--brass)); animation: glow 1.4s var(--ease) 3; }
@@ -207,6 +209,8 @@
   :global(.stage[data-large]) .total { text-align: left; }
   :global(.stage[data-large]) .total .cap { display: block; }
   :global(.stage[data-large]) .live.tagged .live-text { display: inline; }
+  :global(.stage[data-large]) .winner-tag { flex-wrap: wrap; max-width: 100%; height: auto; white-space: normal; }
+  :global(.stage[data-large]) .winner-tag .wsep { display: none; }
   /* below the seat: seats sit at the top edge of a landscape table, so anything above them is cut off */
   .delta { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); white-space: nowrap; padding: 0 8px; border-radius: 999px; background: rgba(5, 30, 23, .92); font-weight: 800; font-size: 1rem; animation: rise var(--pace-delta) ease-out forwards; pointer-events: none; z-index: 3; }
   .pokerResult .delta:not(.ante) { position: static; grid-area: total; align-self: end; justify-self: end; transform: none; font-size: .72rem; padding: 0 5px; animation: result-rise var(--pace-delta) ease-out forwards; }
@@ -224,6 +228,7 @@
   @keyframes glow { 0%, 100% { box-shadow: 0 0 0 2px rgba(227,199,127,.9); } 50% { box-shadow: 0 0 0 5px rgba(227,199,127,0); } }
   @keyframes rise { 0% { opacity: 0; transform: translate(-50%, 2px); } 10% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -3px); } }
   @keyframes bubble { 0% { transform: translate(-50%, -4px) scale(.5); opacity: 0; } 12% { transform: translate(-50%, 2px) scale(1.1); opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(-50%, 10px); opacity: 0; } }
+  @keyframes badge-rise { 0%, 100% { opacity: 0; } 10%, 80% { opacity: 1; } from { transform: translateY(2px); } to { transform: translateY(-3px); } }
   @media (prefers-reduced-motion: reduce) { .seat.turn, .avatar.turn, .delta, .react { animation: none; } }
   @container stage (width >= 560px) or (aspect-ratio > 1) {
     /* a corner badge: avatar on the left, name, status and score beside it (about 44 px tall, so the felt keeps its height) */
@@ -248,6 +253,35 @@
     :global(.stage:not([data-large])) .seat.badge.mine { grid-template-columns: 42px; grid-template-areas: 'av' 'total'; text-align: center; position: relative; }
     :global(.stage:not([data-large])) .badge.mine .top { position: absolute; top: -6px; left: 24px; width: auto; }
     :global(.stage:not([data-large])) .badge.mine .name, :global(.stage:not([data-large])) .badge.mine .live { display: none; }
+    :global(.stage:not([data-large])) :global(.seated-result) .badge .delta:not(.ante) {
+      left: calc(100% + 4px); bottom: 0; transform: none;
+    }
+    :global(.stage:not([data-large])) :global(.seated-result [data-edge='right']) .badge .delta:not(.ante) {
+      left: auto; right: calc(100% + 4px);
+    }
+    :global(.stage:not([data-large])) :global(.seated-result) .badge.mine .delta:not(.ante) {
+      left: 0; bottom: calc(100% + 7px);
+    }
+    :global(.stage:not([data-large])) :global(.seated-result) .badge.mine:has(.winner-tag) .delta:not(.ante) {
+      bottom: calc(100% + 30px);
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      :global(.stage:not([data-large])) :global(.seated-result) .badge .delta:not(.ante) { animation-name: badge-rise; }
+    }
+    :global(.stage:not([data-large])) :global(.seated-result) .badge.mine .live:has(.winner-tag) { display: block; position: absolute; bottom: calc(100% + 7px); left: 0; }
     :global(.stage:not([data-large])) .badge.mine .total { justify-content: center; font-size: .7rem; }
+    :global(.stage:not([data-large])) .badge.pokerResult .result-cards { display: none; }
+    :global(.stage:not([data-large])) .badge.pokerResult .winner-tag .wsep,
+    :global(.stage:not([data-large])) .badge.pokerResult .winner-tag:has(.wsep) .wl { display: none; }
+    :global(.stage:not([data-large])) .badge.pokerResult .winner-tag { overflow-wrap: anywhere; }
+    :global(.stage:not([data-large])) .badge.pokerResult.mine .live:has(.winner-tag) {
+      bottom: calc(100% + 7px); width: max-content; max-width: 115px;
+    }
+    :global(.stage:not([data-large])) .badge .round-amount {
+      display: block; grid-column: 2; font-size: .7rem; line-height: 1.15;
+    }
+    :global(.stage:not([data-large])) .seat.badge.mine:has(.round-amount) { grid-template-columns: minmax(0, 1fr); }
+    :global(.stage:not([data-large])) .badge.mine:has(.round-amount) .top { grid-area: auto; }
+    :global(.stage:not([data-large])) .badge.mine .round-amount { grid-column: 1; }
   }
 </style>

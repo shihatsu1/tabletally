@@ -1,3 +1,10 @@
+## Hand endings at the players' seats
+
+- When a hand ends in landscape, each player's cards now show beside their seat in all four games. Large text mode and upright windows keep the list.
+- Tong-its turns all hands at the same time. A Tong-its win first gets a large presentation of the winner's cards.
+- Pusoy shows its row marks after the cards have turned over. Long Pusoy Dos hands are held in two overlapped lines.
+- The "Last hand" button shows a close mark while the last hand is open.
+
 ## Slower round endings
 
 - All four games hold the last play, reveal hands in sequence and show scores and payouts at the verdict. Pusoy compares the bottom, middle and top rows in order.

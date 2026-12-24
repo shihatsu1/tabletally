@@ -123,7 +123,7 @@ async function pusoy(browser, size) {
     await page.waitForTimeout(150);
   }
   await clickIf(page, /Confirm my hand/);
-  await page.locator('.ps .reveal').waitFor({ timeout: 25_000 });
+  await page.locator('.ps [data-animation-reveal]:visible').first().waitFor({ timeout: 25_000 });
   await shot(page, size, 'pusoy', '4-reveal-start');
   await btn(page, /Deal the next/).waitFor({ timeout: 25_000 });
   await shot(page, size, 'pusoy', '5-result');

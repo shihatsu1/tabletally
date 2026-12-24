@@ -4,18 +4,17 @@
   import { orientation } from '../../lib/orientation.svelte';
   import { t } from '../../lib/i18n.svelte';
   import PlayingCard from '../../components/PlayingCard.svelte';
-  let { melds, blocked, gold, newest, canAdd, layoff, label }: {
-    melds: TiMeldView[]; blocked: boolean; gold: readonly number[]; newest: number | null;
+  let { melds, blocked, gold, newest, canAdd, layoff, label, compact = false }: {
+    melds: TiMeldView[]; compact?: boolean; blocked: boolean; gold: readonly number[]; newest: number | null;
     canAdd: (m: TiMeldView) => boolean; layoff: (id: number) => void; label: (m: TiMeldView) => string;
   } = $props();
   let width = $state(0), height = $state(0);
   // Every meld is always shown. When they do not fit in one row at the card floor they wrap onto more rows that
   // overlap vertically like a stacked hand (the index corner stays visible); no card is shrunk below its floor.
-  const GAP = 14;
-  const STEP = .34;
+  const gap = $derived(compact ? 6 : 14);
   const minW = $derived(cardMinimum(orientation.height, 'result', stageBasis(orientation)));
   /** The visible strip of each overlapped card is the same at every card size, so a bigger card never needs more room than the fit assumed. */
-  const strip = $derived(minW * STEP);
+  const strip = $derived(minW * (compact ? .32 : .34));
   const extra = (m: TiMeldView, w: number): number => canAdd(m) ? Math.max(0, 44 - (w + (m.size - 1) * strip)) : 0;
   const span = (m: TiMeldView, w: number): number => w + (m.size - 1) * strip + extra(m, w);
   const rows = $derived.by(() => {
@@ -25,8 +24,8 @@
     for (const m of melds) {
       const need = span(m, minW);
       const cur = out[out.length - 1]!;
-      if (cur.length > 0 && used + GAP + need > width) { out.push([m]); used = need; }
-      else { used += (cur.length > 0 ? GAP : 0) + need; cur.push(m); }
+      if (cur.length > 0 && used + gap + need > width) { out.push([m]); used = need; }
+      else { used += (cur.length > 0 ? gap : 0) + need; cur.push(m); }
     }
     return out;
   });
@@ -35,9 +34,10 @@
   // one row: the cards may grow to use the height (as before); several rows: the floor size
   const size = $derived.by(() => {
     if (!single) return minW;
-    const available = width - Math.max(0, melds.length - 1) * GAP - melds.reduce((n, m) => n + extra(m, minW), 0);
+    const available = width - Math.max(0, melds.length - 1) * gap - melds.reduce((n, m) => n + extra(m, minW), 0);
     const step = strip;
-    const maxWidth = melds.length ? (available - Math.max(0, count - melds.length) * step) / melds.length : minW;
+    const widthToFit = melds.length ? (available - Math.max(0, count - melds.length) * step) / melds.length : minW;
+    const maxWidth = compact ? Math.min(widthToFit, minW * 1.3) : widthToFit;
     return cardRow(available, height, count, Math.max(minW, maxWidth), orientation.height, 'result', false, stageBasis(orientation)).width;
   });
   const step = $derived(strip);
@@ -53,7 +53,7 @@
       let x = 0;
       for (const m of row) {
         list.push({ m, left: x, top: top0 + ri * pitch, z: z++ });
-        x += span(m, size) + GAP;
+        x += span(m, size) + gap;
       }
     });
     return list;

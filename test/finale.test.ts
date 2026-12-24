@@ -19,17 +19,15 @@ describe('finaleSteps', () => {
     expect(finaleSteps('tong-its', { done: false }, players)).toEqual([]);
   });
 
-  it('keeps a withheld Tong-its hand private and puts the winner last', () => {
+  it('schedules one reveal for all Tong-its seats', () => {
     const steps = finaleSteps('tong-its', tongIts, players.slice(0, 3));
     expect(steps).toEqual([
       { kind: 'lastPlay', ms: 2000 },
-      { kind: 'hand', player: 'b', ms: 2500 },
-      { kind: 'hidden', player: 'c', ms: 1000 },
-      { kind: 'hand', player: 'a', ms: 2500 },
+      { kind: 'hands', ms: 2500 },
       { kind: 'pause', ms: 1500 },
       { kind: 'verdict', ms: 2500 },
     ]);
-    expect(elapsed(steps)).toBe(9500);
+    expect(elapsed(steps)).toBe(6000);
   });
 
   it.each([2, 3, 4])('stages Pusoy Dos with %i players', n => {
@@ -62,16 +60,12 @@ describe('finaleSteps', () => {
     expect(elapsed(steps)).toBe(2000);
   });
 
-  it.each([2, 3, 4])('turns each Pusoy row player by player with %i players', n => {
+  it.each([2, 3, 4])('turns all Pusoy seats together for each row with %i players', n => {
     const ids = players.slice(0, n);
     const reveal = Object.fromEntries(ids.map(id => [id, { arrangement }]));
-    const steps = finaleSteps('pusoy', { done: true, reveal, outcome: { units: { a: 3 } } }, ids);
-    const ordered = [...ids.slice(1), 'a'];
-    expect(steps.slice(1, -2)).toEqual(['back', 'middle', 'front'].flatMap(row => [
-      ...ordered.map(player => ({ kind: 'row', player, row, ms: 800 })),
-      { kind: 'marks', row, ms: 550 },
-    ]));
-    expect(elapsed(steps)).toBe(5150 + 2400 * n);
+    const steps = finaleSteps('pusoy', { done: true, reveal }, ids);
+    expect(steps.slice(1, -2)).toEqual(['back', 'middle', 'front'].flatMap(row => [{ kind: 'row', row, ms: 800 }, { kind: 'marks', row, ms: 550 }]));
+    expect(elapsed(steps)).toBe(7550);
   });
 });
 
@@ -91,14 +85,47 @@ describe('finale playback', () => {
     vi.advanceTimersByTime(2000);
     expect(finale.phase).toBe('reveal');
     expect(finale.shown('b')).toBe(true);
-    expect(finale.shown('a')).toBe(false);
-    vi.advanceTimersByTime(7500);
+    expect(finale.shown('a')).toBe(true);
+    expect(finale.shown('c')).toBe(true);
+    vi.advanceTimersByTime(4000);
     expect(finale.phase).toBe('verdict');
     expect(finale.shown('a')).toBe(true);
     expect(finale.showRoom(room)).toBe(room);
     expect(finale.locked).toBe(true);
     vi.advanceTimersByTime(2500);
     expect(finale.locked).toBe(false);
+  });
+
+  it('shows the Tong-its winner presentation before turning any seat hands', () => {
+    vi.useFakeTimers();
+    const win = { ...tongIts, end: { ...tongIts.end, ending: 'tongits' } };
+    finale.updatePlay({ ...update, after: { ...after, view: win } });
+    vi.advanceTimersByTime(2000);
+    expect(finale.step).toEqual({ kind: 'tongits', ms: 3500 });
+    expect(['a', 'b', 'c'].map(id => finale.shown(id))).toEqual([false, false, false]);
+    vi.advanceTimersByTime(3500);
+    expect(finale.step?.kind).toBe('hands');
+    expect(['a', 'b', 'c'].map(id => finale.shown(id))).toEqual([true, true, true]);
+  });
+
+  it('keeps every Pusoy row hidden across all seats until its turn', () => {
+    vi.useFakeTimers();
+    const pusoyRoom = { ...room, gameId: 'pusoy' };
+    finale.updatePlay({ ...update, room: pusoyRoom, after: { ...after, view: { done: true } } });
+    vi.advanceTimersByTime(2000);
+    for (const row of ['back', 'middle', 'front'] as const) {
+      expect(finale.step?.kind).toBe('row');
+      for (const { id } of pusoyRoom.players) {
+        expect(finale.shown(id, 'back')).toBe(true);
+        expect(finale.shown(id, 'middle')).toBe(row !== 'back');
+        expect(finale.shown(id, 'front')).toBe(row === 'front');
+      }
+      expect(finale.compared(row)).toBe(false);
+      vi.advanceTimersByTime(800);
+      expect(finale.step?.kind).toBe('marks');
+      expect(finale.compared(row)).toBe(true);
+      vi.advanceTimersByTime(550);
+    }
   });
 
   it('holds an already-finished new deal until the deal flights are over', () => {

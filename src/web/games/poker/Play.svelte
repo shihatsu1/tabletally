@@ -2,7 +2,7 @@
   import { useFinale } from '../../lib/finale.svelte';
   import { reasoned } from '../../lib/reason';
   import Table from '../../components/Table.svelte';
-  import { cardMinimum, stageBasis } from '../../lib/card-layout';
+  import { CARD_RATIO, cardMinimum, stageBasis } from '../../lib/card-layout';
   import { orientation } from '../../lib/orientation.svelte';
   import type { PkMove, PkView } from '../../../games/poker/engine';
   import { t } from '../../lib/i18n.svelte';
@@ -23,6 +23,8 @@
 
 
   const board = $derived(cardMinimum(orientation.height, 'table', stageBasis(orientation)));
+  const resultWidth = $derived(cardMinimum(orientation.height, 'result', stageBasis(orientation)));
+  const showdown = $derived(Boolean(view.best?.length));
   const me = $derived(view.you);
   const myTurn = $derived(me !== null && view.toAct === me && !view.done);
   const mySeat = $derived(me ? view.seat[me] : undefined);
@@ -67,8 +69,12 @@
   const RULES = ['poker.rule.deal', 'poker.rule.act', 'poker.rule.win', 'poker.rule.sitOut', 'poker.rule.chips'];
 </script>
 
-<div class="pk">
-  <Table {room} {finished} decision={raiseOpen && myTurn}>
+  {#snippet resultLine()}
+    {#if !finale?.pending}<span class="result-line" role="status" title={status}>{status}</span>{/if}
+  {/snippet}
+
+<div class="pk" style="--result-card-height: {resultWidth * CARD_RATIO}px">
+  <Table {room} {finished} after={finished ? resultLine : undefined} decision={raiseOpen && myTurn}>
   {#snippet plaque()}
   <div class="status" class:mine={myTurn} aria-live="polite">
     <span class="msg">{#if !view.done && mySeat?.sittingOut}<strong>{t('poker.youSitOut')}</strong>{:else if !view.done && !myTurn && view.toAct}<strong>{nameOf(view.toAct)}</strong> <span class="phase-hint">{t('play.thinkingSuffix')}</span>{:else if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}<span class="phase-hint"> · {status}</span>{/if}{:else}{status}{/if}</span>
@@ -93,6 +99,18 @@
 
   </div>
 
+  {/snippet}
+  {#snippet seatReveal(id)}
+    {@const seat = view.seat[id]}
+    {@const shown = !showdown || finale?.shown(id) !== false}
+    {#if seat && !seat.folded && seat.shown?.length}
+      <div class="seat-result" data-animation-reveal={id} role="group" aria-label={nameOf(id)}>
+        {#each seat.shown as card (card)}
+          <PlayingCard card={shown ? card : null} size={resultWidth} flip={finale?.pending}
+            hint={!finale?.pending && (view.best?.includes(card) ?? false)} />
+        {/each}
+      </div>
+    {/if}
   {/snippet}
   {#snippet hand()}
   {#if me !== null && !finished && view.hole.length > 0}
@@ -185,5 +203,14 @@
     .felt { flex-direction: row; justify-content: center; align-items: center; gap: 14px; }
     .felt .info { flex-direction: column; align-items: flex-start; gap: 0; }
     .felt .pot strong { font-size: 1.35rem; }
+  }
+  .seat-result { display: flex; gap: 4px; }
+  .result-line { display: none; }
+  @container stage (aspect-ratio > 1) {
+    :global(.stage:not([data-large])) .pk .result-line {
+      display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+      overflow: hidden; text-align: center; font-size: .75rem; line-height: 1.15;
+      flex: 0 1 auto; min-width: 0; max-width: 45%;
+    }
   }
 </style>

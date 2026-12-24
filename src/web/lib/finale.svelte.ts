@@ -2,16 +2,14 @@ import { getContext } from 'svelte';
 import { isPlayRunning, type PlayEnvelope, type RoomView } from '../../shared/protocol';
 import type { TiView } from '../../games/tong-its/engine';
 import type { PdView } from '../../games/pusoy-dos/engine';
-import type { PsView } from '../../games/pusoy/engine';
 import type { PkView } from '../../games/poker/engine';
 import { dealAnimationMs, pace } from './pace';
 
 export type FinaleRow = 'back' | 'middle' | 'front';
 export type FinaleStep =
-  | { kind: 'deal' | 'lastPlay' | 'pause' | 'verdict'; ms: number }
-  | { kind: 'hand' | 'hidden' | 'natural'; player: string; ms: number }
-  | { kind: 'row'; player: string; row: FinaleRow; ms: number }
-  | { kind: 'marks'; row: FinaleRow; ms: number }
+  | { kind: 'deal' | 'lastPlay' | 'pause' | 'verdict' | 'hands' | 'tongits'; ms: number }
+  | { kind: 'hand'; player: string; ms: number }
+  | { kind: 'row' | 'marks'; row: FinaleRow; ms: number }
   | { kind: 'board'; card: number; ms: number };
 
 export function finaleSteps(game: string, view: unknown, players: readonly string[], previousBoard = 0): FinaleStep[] {
@@ -20,9 +18,8 @@ export function finaleSteps(game: string, view: unknown, players: readonly strin
   const winnerLast = (won: (id: string) => boolean) => [...players.filter(id => !won(id)), ...players.filter(won)];
   if (game === 'tong-its') {
     const v = view as TiView;
-    for (const player of winnerLast(id => v.end?.winner === id)) {
-      steps.push(v.hands?.[player] ? { kind: 'hand', player, ms: 2500 } : { kind: 'hidden', player, ms: 1000 });
-    }
+    if (v.end?.ending === 'tongits') steps.push({ kind: 'tongits', ms: pace.tongits });
+    steps.push({ kind: 'hands', ms: pace.declare });
   } else if (game === 'pusoy-dos') {
     const v = view as PdView;
     for (const player of winnerLast(id => v.out[0] === id)) {
@@ -40,16 +37,9 @@ export function finaleSteps(game: string, view: unknown, players: readonly strin
       }
     }
   } else if (game === 'pusoy') {
-    const v = view as PsView;
-    const units = v.outcome?.units ?? {};
-    const best = Math.max(0, ...players.map(id => units[id] ?? 0));
-    const order = winnerLast(id => best > 0 && units[id] === best);
     for (const row of ['back', 'middle', 'front'] as const) {
-      for (const player of order) {
-        if (v.reveal?.[player]?.arrangement) steps.push({ kind: 'row', player, row, ms: pace.flip });
-        else if (row === 'back' && v.reveal?.[player]?.natural) steps.push({ kind: 'natural', player, ms: 750 });
-      }
-      steps.push({ kind: 'marks', row, ms: 550 });
+      // the cards turn first; the marks and the row name follow once they can be seen
+      steps.push({ kind: 'row', row, ms: pace.flip }, { kind: 'marks', row, ms: 550 });
     }
   }
   if (steps.length > 1) steps.push({ kind: 'pause', ms: 1500 });
@@ -86,8 +76,8 @@ class Finale {
   shown(player: string, row?: FinaleRow) {
     if (!this.pending) return true;
     return this.#steps.slice(0, this.#index + 1).some(step => row
-      ? step.kind === 'row' && step.player === player && step.row === row
-      : (step.kind === 'hand' || step.kind === 'hidden' || step.kind === 'natural') && step.player === player);
+      ? step.kind === 'row' && step.row === row
+      : step.kind === 'hands' || (step.kind === 'row' && step.row === 'back') || (step.kind === 'hand' && step.player === player));
   }
   compared(row: FinaleRow) {
     return !this.pending || this.#steps.slice(0, this.#index + 1).some(step => step.kind === 'marks' && step.row === row);

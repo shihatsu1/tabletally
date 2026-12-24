@@ -24,7 +24,6 @@ export function movements(game: string, before: View, after: View): Movement[] {
       if (added.length) for (const card of added) out.push({ from: card === taken ? 'discard' : source, to: `meld:${meld.id}`, card });
       else if (!old && meld.hidden) for (let i = 0; i < meld.size; i++) out.push({ from: source, to: `meld:${meld.id}`, card: null });
     }
-    if (!before.done && after.done) for (const id of players.filter(id => id !== you)) for (const card of after.hands?.[id] ?? []) out.push({ from: `seat:${id}`, to: 'reveal', card });
   } else if (game === 'pusoy-dos') {
     if (after.lead && (before.lead?.by !== after.lead.by || JSON.stringify(before.lead?.cards) !== JSON.stringify(after.lead.cards))) {
       for (const card of after.lead.cards) out.push({ from: seat(after.lead.by, you), to: 'played', card });
@@ -32,7 +31,7 @@ export function movements(game: string, before: View, after: View): Movement[] {
     for (const id of after.passed) if (!before.passed.includes(id)) out.push({ from: `seat:${id}`, to: `seat:${id}`, pulse: true });
     // everyone passed: the pile goes to whoever won the trick
     if (before.lead && !after.lead) for (const card of before.lead.cards) out.push({ from: 'played', to: seat(before.lead.by, you), card });
-    if (!before.done && after.done) for (const id of players.filter(id => id !== you)) for (const card of after.hands?.[id] ?? []) out.push({ from: `seat:${id}`, to: 'reveal', card });
+    if (!before.done && after.done) for (const id of players.filter(id => id !== you)) for (const card of after.hands?.[id] ?? []) out.push({ from: `seat:${id}`, to: `reveal:${id}`, card });
   } else if (game === 'poker') {
     const actor = before.toAct as string | null;
     const oldActor = actor ? before.seat[actor] : null;
@@ -59,7 +58,7 @@ export function movements(game: string, before: View, after: View): Movement[] {
     for (const id of players) if (before.waiting.includes(id) && !after.waiting.includes(id)) out.push({ from: seat(id, you), to: `seat:${id}`, card: null });
     if (!before.done && after.done) for (const id of players) {
       const entry = after.reveal?.[id];
-      if (entry?.arrangement) for (const card of [...entry.arrangement.front, ...entry.arrangement.middle, ...entry.arrangement.back]) out.push({ from: `seat:${id}`, to: 'reveal', card });
+      if (entry?.arrangement) for (const card of [...entry.arrangement.front, ...entry.arrangement.middle, ...entry.arrangement.back]) out.push({ from: `seat:${id}`, to: `reveal:${id}`, card });
     }
   }
   return out;
