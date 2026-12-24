@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { session } from '../../lib/session.svelte';
+  import { useFinale } from '../../lib/finale.svelte';
   import { reasoned } from '../../lib/reason';
   import { untrack } from 'svelte';
   import Table from '../../components/Table.svelte';
@@ -18,7 +20,20 @@
     onmove: (move: PdMove) => void;
   }
   let { view, nameOf, onmove, room }: Props = $props();
+  const finale = useFinale();
+  const finished = $derived(view.done && finale?.phase !== 'lastPlay');
 
+
+  // Placement can continue after the first player goes out. Keep that public play for the result.
+  let winningLead = $state<PdView['lead']>(null);
+  let seenHand: number | undefined;
+  $effect(() => {
+    const handNo = finale ? session.play?.handNo : undefined;
+    if (handNo !== seenHand) winningLead = null;
+    seenHand = handNo;
+    if (view.lead?.by === view.out[0]) winningLead = view.lead;
+  });
+  const resultLead = $derived(winningLead ?? view.lead);
   let picked = $state<number[]>([]);
   // The play before the current one stays visible, dimmed, behind it until the trick ends.
   let prev = $state<number[]>([]);
@@ -78,6 +93,7 @@
     picked = [];
   }
   const status = $derived.by(() => {
+    if (finale?.pending) return t('play.revealing');
     if (view.done) return t(view.scoring === 'placement' ? 'play.handOverPlace' : 'play.handOver', { name: nameOf(view.out[0] ?? '') });
     if (problem && mine) return t(problem === 'cannotBeat' ? 'play.cannotBeat' : problem === 'mustInclude' ? 'play.leadFirst' : 'play.notPlay');
     if (mine) return '';
@@ -88,7 +104,7 @@
 </script>
 
 <div class="pd">
-  <Table {room} finished={view.done} decision={hintsOn && mine}>
+  <Table {room} {finished} decision={hintsOn && mine}>
   {#snippet plaque()}
   <div class="status" class:mine aria-live="polite">
     <span class="msg">{#if !view.done && !mine && view.turn}<strong>{nameOf(view.turn)}</strong> <span class="phase-hint">{t('play.thinkingSuffix')}</span>{:else if mine && !problem}<strong>{t('play.yourTurn')}</strong>{#if status}<span class="phase-hint"> · {status}</span>{/if}{:else}{status}{/if}</span>
@@ -110,18 +126,20 @@
     {/if}
   </div>
 
-  {#if view.done && view.hands}
+  {#if finished && view.hands}
     <div class="reveal">
-      {#each view.players.filter((id) => (view.hands?.[id]?.length ?? 0) > 0) as id (id)}
-        <div class="rv"><span class="dim small who">{nameOf(id)}</span><div class="rvfan"><CardFan cards={view.hands[id] ?? []} cardRole="result" maxW={100} label={nameOf(id)} /></div></div>
+      {#each view.players.filter((id) => (view.hands?.[id]?.length ?? 0) > 0 || resultLead?.by === id) as id (id)}
+        {@const lastPlay = resultLead?.by === id && !view.hands[id]?.length}
+        {@const shown = lastPlay || finale?.shown(id) !== false}
+        <div class="rv"><span class="dim small who">{nameOf(id)}</span><div class="rvfan"><CardFan cards={lastPlay ? resultLead!.cards : view.hands[id] ?? []} faceDown={!shown} flip={!lastPlay && finale?.pending} cardRole="result" maxW={100} label={nameOf(id)} /></div></div>
       {/each}
     </div>
   {/if}
 
   {/snippet}
   {#snippet hand()}
-  {#if view.you !== null && !view.done}
-    <div class="hand"><CardFan cards={view.hand} spread={0} selected={picked} onpick={toggle} maxW={200} label={t('play.yourHand')} /></div>
+  {#if view.you !== null && !finished}
+    <div class="hand"><CardFan cards={view.hand} spread={0} selected={view.done ? [] : picked} onpick={view.done ? undefined : toggle} maxW={200} label={t('play.yourHand')} /></div>
   {/if}
   {/snippet}
   {#snippet tools()}
@@ -185,17 +203,23 @@
   :global(.stage[data-large]) .reveal { overflow: visible; }
   :global(.stage[data-large]) .pd { max-height: none; }
   .pd :global(.finished .centre > .mat) { display: none; }
-  .reveal { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .rv { min-width: 0; flex-direction: column; align-items: stretch; }
-  .rvfan { flex: 1; min-height: 40px; }
+  /* one full-width row per player, so every card of a long hand can be read */
+  .reveal { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 3px; padding: 0 3%; }
+  /* above the felt art, which otherwise paints over the names in large text mode */
+  .rv { position: relative; z-index: 1; min-width: 0; min-height: 0; flex-direction: row; align-items: center; gap: 8px; }
+  .rv .who { flex: none; width: 4.5em; }
+  .rvfan { flex: 1; align-self: stretch; min-height: 0; height: auto; }
   .row button { min-height: 44px; padding: 6px 12px; }
   @container stage (height <= 460px) {
     .mat { padding: 0; border: 0; gap: 0; overflow: visible; }
     .by, .mat > .small { font-size: .625rem; line-height: 1; }
     .by { margin-top: 6px; }
+    /* four full-width rows do not fit a short screen: three or more hands go two to a row */
+    .reveal:has(> .rv:nth-child(3)) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; }
   }
   @container stage (height > 460px) {
-    .reveal { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); flex: 1 1 0; gap: 8px; padding: 22px 14px 6px; }
+    /* rows stop growing so each name stays next to its own cards */
+    .reveal { grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 150px); align-content: center; flex: 1 1 0; gap: 8px; padding: 22px 14px 6px; }
     .rv .who { width: auto; max-width: none; }
     .rv { display: flex; flex-direction: column; min-height: 0; }
     .rvfan { flex: 1; min-height: 0; height: auto; }

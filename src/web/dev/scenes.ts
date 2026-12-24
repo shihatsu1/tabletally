@@ -1,8 +1,9 @@
+import type { FinaleUpdate } from '../lib/finale.svelte';
 import { makeRng } from '../../core/rng';
 import { getEngine } from '../../games/engines';
 import { advancePlay, applyMessage, buildView, createRoom, playEnvelope, type RoomState } from '../../worker/roomLogic';
 
-interface Scene { id: string; game: string; players: number[]; label: string; predicate: (v: any, s: RoomState) => boolean; waiting?: boolean; naOrReason?: string; setup?: Record<string, unknown> }
+interface Scene { id: string; game: string; players: number[]; label: string; predicate: (v: any, s: RoomState) => boolean; waiting?: boolean; naOrReason?: string; setup?: Record<string, unknown>; finaleStep?: (n: number) => number }
 const scenes: Scene[] = [];
 const add = (game: string, players: number[], entries: Record<string, (v: any, s: RoomState) => boolean>) => {
   for (const [id, predicate] of Object.entries(entries)) scenes.push({ id, game, players, label: id, predicate });
@@ -36,8 +37,6 @@ add('pusoy', ps, {
   // royalties pay more than the three rows alone, so a pair settled by rows whose units exceed the rows won
   'ps-royalty': v => v.done && v.royalties && Object.values(v.outcome?.pairs ?? {}).some((r: any) => r.how === 'rows' && Math.abs(r.units) > Math.abs(r.rows.reduce((a: number, b: number) => a + b, 0)) + (r.rows.every((x: number) => x === r.rows[0]) ? 3 : 0)),
   // the reveal is staged by CSS delays after the hand ends: the driver takes these two at fixed times after load
-  'ps-reveal-row1': v => v.done,
-  'ps-reveal-row3': v => v.done,
 });
 add('tong-its', ti, {
   'ti-dealt': (_, s) => s.play?.moves === 0,
@@ -70,6 +69,15 @@ add('poker', pk, {
   'pk-result': v => v.done,
   'pk-side-pot': v => v.done && (v.wins?.length ?? 0) > 1,
 });
+for (const [id, game, players, predicate, finaleStep] of [
+  ['pd-finale-reveal', 'pusoy-dos', pd, (v: any) => v.done, () => 1],
+  ['ti-finale-reveal', 'tong-its', ti, (v: any) => v.done, () => 1],
+  ['pk-finale-reveal', 'poker', pk, (v: any) => v.done && v.best?.length > 0, () => 1],
+  ['ps-reveal-row1', 'pusoy', ps, (v: any) => v.done, () => 1],
+  ['ps-reveal-row3', 'pusoy', ps, (v: any) => v.done, (n: number) => 2 * (n + 1) + 1],
+] as const) {
+  scenes.push({ id, game, players, label: id, predicate, finaleStep });
+}
 // These are UI-local states, or need a deliberate move strategy beyond the normal bot policy.
 for (const [game, players, ids] of [
   ['poker', pk, ['pk-busted-rebuy']],
@@ -84,13 +92,18 @@ add('pusoy-dos', pd, {
 for (const s of scenes) if (s.id === 'lobby-waiting' || s.id === 'waiting-full-before-deal' || s.id === 'reconnecting') s.waiting = true;
 // Screens that need no hand: the home page, and what an unseated phone sees at the table door.
 for (const id of ['home', 'home-more', 'lobby-join-open', 'lobby-join-full', 'lobby-join-started']) scenes.push({ id, game: 'shared', players: [4], label: id, predicate: () => true, waiting: true });
-export const sceneList = scenes.map(({ id, game, players, label, naOrReason }) => ({ id, game, players, label, ...(naOrReason ? { naOrReason } : {}) }));
+export const sceneList = scenes.map(({ id, game, players, label, naOrReason, finaleStep }) => ({ id, game, players, label, ...(finaleStep ? { finaleStep: true } : {}), ...(naOrReason ? { naOrReason } : {}) }));
 
-export function reach(id: string, n: number, params: URLSearchParams): { room: ReturnType<typeof buildView>; play: ReturnType<typeof playEnvelope> } | null {
+export function reach(id: string, n: number, params: URLSearchParams): { room: ReturnType<typeof buildView>; play: ReturnType<typeof playEnvelope>; viewer: string; finale?: { update: FinaleUpdate; step: number } } | null {
   const scene = scenes.find(s => s.id === id && s.players.includes(n));
   if (scene?.game === 'shared') return null; // handled in SceneRoute
   if (!scene || scene.naOrReason) return null;
   const engine = getEngine(scene.game)!;
+  const requestedViewer = params.get('viewer');
+  const viewer = Array.from({ length: n }, (_, i) => `p${i + 1}`).find(id => id === requestedViewer) ?? 'p1';
+  const connected = new Set([viewer]);
+  const stepParam = params.get('finale');
+  const frozenStep = stepParam !== null && /^\d+$/.test(stepParam) ? Number(stepParam) : scene.finaleStep?.(n);
   for (let seed = 1; seed <= 400; seed++) {
     let now = 1_700_000_000_000;
     const created = createRoom({ name: 'Table', gameId: scene.game, playerCount: n, unit: 'pts', hostName: params.get('names') === 'long' ? 'WWWWWWWWWWWWWWWWWWWWWWW1' : 'A' }, 'DEVFIX', 'host', now);
@@ -115,7 +128,7 @@ export function reach(id: string, n: number, params: URLSearchParams): { room: R
         for (let step = 0; step < 600 && state.play && engine.toAct(state.play.state) !== null; step++) {
           const pending = engine.pending?.(state.play.state) ?? [engine.toAct(state.play.state)];
           if (pending.includes('p1')) apply({ t: 'move', move: engine.bot(engine.viewFor(state.play.state, 'p1'), 'normal', seed + step) });
-          else { now += 1500; state = advancePlay(state, now); }
+          else { now = state.play.botAt ?? now; state = advancePlay(state, now); }
         }
         const mine = buildView(state, new Set(['p1'])).totals['p1'] ?? 0;
         if (state.events.length > 0 && (totalsMode === 'big' || mine < 0)) break;
@@ -123,9 +136,19 @@ export function reach(id: string, n: number, params: URLSearchParams): { room: R
       }
       apply({ t: 'deal', stake: 10_000_000, turnSeconds: 0 });
     }
+    let previous: RoomState | null = null;
     for (let step = 0; step < 500; step++) {
       const view = state.play ? engine.viewFor(state.play.state, 'p1') : null;
-      if ((scene.waiting || view) && scene.predicate(view, state)) return { room: buildView(state, new Set(['p1'])), play: playEnvelope(state, 'p1') };
+      if ((scene.waiting || view) && scene.predicate(view, state)) {
+        const room = buildView(state, connected);
+        const play = playEnvelope(state, viewer);
+        const before = previous && playEnvelope(previous, viewer);
+        if (previous && before && play && frozenStep !== undefined) {
+          return { room, play, viewer, finale: { update: { before, after: play, beforeRoom: buildView(previous, connected), room }, step: frozenStep } };
+        }
+        return { room, play, viewer };
+      }
+      previous = state;
       if (!state.play) break;
       if (engine.toAct(state.play.state) === null) {
         if (id !== 'history-open') break;
@@ -138,7 +161,7 @@ export function reach(id: string, n: number, params: URLSearchParams): { room: R
         const v = engine.viewFor(state.play.state, 'p1');
         apply({ t: 'move', move: engine.bot(v, 'normal', seed + step) });
       } else {
-        now += 1500;
+        now = state.play.botAt ?? now;
         state = advancePlay(state, now);
       }
     }

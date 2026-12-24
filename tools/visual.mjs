@@ -126,7 +126,7 @@ async function sweep(browser) {
       await shot(page, `${key}_1-before-deal`, `${tag}: table before the deal`, gameId, true);
       if (await deal.count()) await deal.first().click();
       await page.locator('.hand, .holefan').first().waitFor({ timeout: 8000 });
-      await page.waitForTimeout(1500); // deal animation settles
+      await page.waitForTimeout(3200); // deal animation settles
       await shot(page, `${key}_2-hand`, `${tag}: hand in progress`, gameId);
       await inspect(page, tag);
       await geometry(page, key);
@@ -199,14 +199,14 @@ async function animations(browser) {
       await page.getByRole('button', { name: /^Deal/ }).click();
       await page.locator('.ps .hand').waitFor({ timeout: 8000 });
       const confirm = page.getByRole('button', { name: /Confirm|Ayos|Kumpirma/i }).last();
-      await page.waitForTimeout(1200);
+      await page.waitForTimeout(3200);
       if (!(await confirm.isEnabled().catch(() => false))) {
         await page.getByRole('button', { name: /Swap|Palitan/i }).first().click().catch(() => undefined);
         await page.waitForTimeout(300);
       }
       if (await confirm.isEnabled().catch(() => false)) {
         await confirm.click();
-        await page.locator('.ps .reveal').waitFor({ timeout: 10000 })
+        await page.locator('.ps .reveal').waitFor({ timeout: 25000 })
           .then(() => strip(page, 'pusoy_showdown', 'Pusoy: staged showdown', 'pusoy', [0, 0.2, 0.4, 0.6, 0.8, 1]))
           .then(() => { done = true; })
           .catch(() => note('animation showdown', 'the reveal never appeared'));
@@ -224,7 +224,7 @@ async function animations(browser) {
     await page.getByRole('button', { name: /^Deal/ }).click();
     await page.waitForFunction(() => document.querySelectorAll('.motion-layer *').length > 0, null, { timeout: 4000 }).catch(() => note('animation poker deal', 'nothing flew'));
     await strip(page, 'poker_deal-and-blinds', 'Poker: deal and blinds', 'poker');
-    await page.waitForTimeout(2200); // the deal flights are over
+    await page.waitForTimeout(3200); // the deal flights are over
     let flying = false;
     for (let i = 0; i < 80 && !flying; i++) { // act, and wait for a board card to be in flight
       await page.waitForTimeout(200);

@@ -1,3 +1,5 @@
+import { pace } from './pace';
+
 /** Big event banners ("TONG-ITS!", "SUNOG!") shown one after another over the table. */
 export type Tone = 'win' | 'bad' | 'info';
 export interface Banner {
@@ -12,7 +14,7 @@ export const banners = $state<{ current: Banner | null }>({ current: null });
 const queue: Banner[] = [];
 let nextId = 1;
 let timer: ReturnType<typeof setTimeout> | undefined;
-const SHOW_MS = 1200;
+const SHOW_MS = pace.cue;
 /** At most this many callouts per hand, so the table is never covered for long. */
 const PER_HAND = 3;
 
@@ -36,29 +38,17 @@ export function clearBanners(): void {
   banners.current = null;
 }
 
-export interface HandResult {
-  handNo: number;
-  winner: string | null;
-  mine: boolean;
-  amount: number;
-  unit: string;
-  details: boolean;
-}
 export const callouts = $state<{
-  result: HandResult | null;
+  result: { handNo: number; mine: boolean } | null;
   tags: Record<string, 'fold' | 'challenge'>;
   splash: boolean;
   ante: number;
   special: string | null;
 }>({ result: null, tags: {}, splash: false, ante: 0, special: null });
-let resultTimer: ReturnType<typeof setTimeout> | undefined;
-export function showResult(result: HandResult): void {
-  clearTimeout(resultTimer);
+export function showResult(result: { handNo: number; mine: boolean }): void {
   callouts.result = result;
-  resultTimer = setTimeout(() => { callouts.result = null; }, 4200);
 }
 export function resetCallouts(): void {
-  clearTimeout(resultTimer);
   callouts.result = null;
   callouts.tags = {};
   callouts.splash = false;

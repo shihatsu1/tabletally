@@ -101,7 +101,7 @@ try {
       const deal = page.getByRole('button', { name: /^Deal/ });
       if (await deal.count()) await deal.click();
       await page.locator('[role="group"][aria-label="Your hand"], .holefan, .hand').first().waitFor({ timeout: 8000 });
-      await page.waitForTimeout(600);
+      await page.waitForTimeout(3200);
       const tag = `${gameId} at ${size.width}x${size.height}`;
       check(`${tag}: no scrolling while a hand is on`, await fits(page));
       const clipped = await page.evaluate(() => [...document.querySelectorAll('.play button:not(:disabled):not(.card)')].filter((el) => {

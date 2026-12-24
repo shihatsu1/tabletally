@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pace } from '../lib/pace';
   import { reducedMotion } from '../lib/effects.svelte';
   import { fmt, plain } from '../lib/format';
 
@@ -20,7 +21,7 @@
       return;
     }
     // Count up with an ease-out curve. Only the display is rounded; the real value is never touched.
-    const DURATION_MS = 700;
+    const DURATION_MS = pace.score;
     const start = performance.now();
     let frame = requestAnimationFrame(function step(now) {
       const p = Math.min(1, (now - start) / DURATION_MS);

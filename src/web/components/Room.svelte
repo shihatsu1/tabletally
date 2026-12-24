@@ -1,6 +1,11 @@
 <script lang="ts">
+  import { finale } from '../lib/finale.svelte';
   import { displayName } from '../lib/format';
   import { onDestroy, onMount } from 'svelte';
+  import type { TiView } from '../../games/tong-its/engine';
+  import type { PdView } from '../../games/pusoy-dos/engine';
+  import type { PkView } from '../../games/poker/engine';
+  import type { PsView } from '../../games/pusoy/engine';
   import { isPlayRunning } from '../../shared/protocol';
   import { gameUis } from '../games';
   import { showResult, resetCallouts, callouts } from '../lib/banners.svelte';
@@ -31,19 +36,20 @@
 
   // Celebrate when a hand is recorded (not on first load, a void or a restore).
   let seenRounds: number | null = null;
+  let seenConnection = 0;
   $effect(() => {
-    const r = session.room;
-    if (!r) return;
+    const r = room;
+    if (!r || finale.pending) return;
     const n = r.rounds.length;
-    if (seenRounds !== null && n === seenRounds + 1 && r.history.at(-1)?.action === 'add') {
+    if (r.history.at(-1)?.action === 'undo') resetCallouts();
+    if (seenConnection === session.connection && seenRounds !== null && n === seenRounds + 1 && r.history.at(-1)?.action === 'add') {
       const last = r.rounds[n - 1];
       const winner = last ? gameUis[r.gameId]?.winnerOf(last, r.setup) ?? null : null;
-      const won = winner !== null && winner === session.you?.playerId;
-      // Pusoy compares its rows one at a time (about 4.5 s), so the cheer waits for the last row
-      if (r.gameId === 'pusoy') setTimeout(() => celebrateRound(won), 4600);
-      else celebrateRound(won);
+      const id = session.you?.playerId ?? '';
+      const won = r.gameId === 'poker' ? (session.play?.view as PkView | undefined)?.seat[id]?.winner === true : winner === id;
+      celebrateRound(won);
       const nameOf = (id: string) => displayName(r.players.find((p) => p.id === id)?.name ?? id);
-      if (last) showResult({ handNo: session.play?.handNo ?? n, winner, mine: winner !== null && winner === session.you?.playerId, amount: last.delta[session.you?.playerId ?? ''] ?? 0, unit: r.unit, details: r.gameId === 'pusoy' || r.gameId === 'poker' });
+      if (last) showResult({ handNo: session.play?.handNo ?? n, mine: won });
       if (last) {
         const items = gameUis[r.gameId]?.banners(last, r.setup, nameOf, t) ?? [];
         callouts.special = items.slice(1).map(item => item.text).join(' · ') || null;
@@ -60,9 +66,27 @@
       }
     }
     seenRounds = n;
+    seenConnection = session.connection;
   });
 
-  const room = $derived(session.room);
+  $effect(() => {
+    const update = finale.update;
+    if (finale.phase !== 'verdict' || !update?.after.unscored) return;
+    const { after, room } = update;
+    const id = session.you?.playerId ?? '';
+    let won = false;
+    if (room.gameId === 'tong-its') won = (after.view as TiView).end?.winner === id;
+    else if (room.gameId === 'pusoy-dos') won = (after.view as PdView).out[0] === id;
+    else if (room.gameId === 'poker') won = (after.view as PkView).seat[id]?.winner === true;
+    else if (room.gameId === 'pusoy') {
+      const units = (after.view as PsView).outcome?.units ?? {};
+      won = (units[id] ?? 0) > 0 && units[id] === Math.max(...Object.values(units));
+    }
+    celebrateRound(won);
+    showResult({ handNo: after.handNo, mine: won });
+  });
+
+  const room = $derived(finale.showRoom(session.room));
   const isHost = $derived(session.you?.isHost ?? false);
   const live = $derived(session.status === 'live');
   const full = $derived(room ? room.players.length >= room.playerCount : false);

@@ -55,7 +55,7 @@ async function runCell(cell) {
   console.log(`  STUCK ${where}`);
   void context?.close().catch(() => undefined);
 }
-async function drive({ scene, n, size, query = '', tag = '', after, atMs }, opened) {
+async function drive({ scene, n, size, query = '', tag = '', after }, opened) {
   const [width, height] = size.split('x').map(Number);
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: size !== '1280x800', isMobile: false });
   opened(context);
@@ -70,11 +70,8 @@ async function drive({ scene, n, size, query = '', tag = '', after, atMs }, open
     await page.goto(`${base}/#/dev/scene?id=${encodeURIComponent(scene.id)}&n=${n}${query}`, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => window.__ttReady === true, null, { timeout: 120000 });
     if (await page.evaluate(() => window.__ttUnreachable)) { cellsOf.set(key, 'UNREACHABLE'); return; }
-    if (atMs) await page.waitForTimeout(atMs);
-    else {
-      await page.waitForFunction(() => !document.querySelector('.motion-layer *'), null, { timeout: 15000 }).catch(() => undefined);
-      await page.waitForTimeout(500);
-    }
+    await page.waitForFunction(() => !document.querySelector('.motion-layer *'), null, { timeout: 15000 }).catch(() => undefined);
+    await page.waitForTimeout(scene.finaleStep ? 900 : 500);
     if (after) { const ok = await after(page); if (ok === false) { cellsOf.set(key, 'N/A:control not found'); return; } await page.waitForTimeout(400); }
     const image = `${scene.id}_n${n}_${size}${tag ? `_${tag}` : ''}.png`;
     await page.screenshot({ path: join(out, image) });
@@ -117,17 +114,21 @@ const DOM_STEPS = {
   'home-more': async (page) => { const b = page.getByRole('button', { name: /^(change|palitan)$/i }).first(); if (!(await b.count())) return false; await b.click().catch(() => undefined); return true; },
   'ps-foul-warning': async (page) => { const c = page.locator('.ps [data-held-card]'); if ((await c.count()) < 8) return false; await c.nth(0).click().catch(() => undefined); await c.nth(7).click().catch(() => undefined); await c.nth(2).click().catch(() => undefined); await c.nth(12).click().catch(() => undefined); return true; },
 };
-// The Pusoy reveal is staged by CSS delays: these two are photographed at fixed times after the result appears.
-const AT_MS = { 'ps-reveal-row1': 1200, 'ps-reveal-row3': 3600 };
 const picked = scenes.filter(s => s.id.startsWith(only) && (!games.length || games.includes(s.game)));
 const crowded = new Set(['pd-my-turn-five', 'ps-result', 'ti-many-melds', 'pk-side-pot', 'pk-result']);
 for (const scene of picked) for (const n of scene.players) {
   for (const size of SIZES) {
     if (scene.naOrReason) { cellsOf.set(`${scene.id}|${n}|${size}`, `N/A:${scene.naOrReason}`); continue; }
-    jobs.push(() => runCell({ scene, n, size, after: DOM_STEPS[scene.id], atMs: AT_MS[scene.id] }));
+    jobs.push(() => runCell({ scene, n, size, after: DOM_STEPS[scene.id] }));
+  }
+  if (variants && scene.finaleStep && n === Math.max(...scene.players)) {
+    for (const size of ['844x390', '1180x820']) {
+      jobs.push(() => runCell({ scene, n, size, query: '&viewer=p2', tag: 'other-seat' }));
+      jobs.push(() => runCell({ scene, n, size, query: '&finale=0', tag: 'last-play' }));
+    }
   }
   if (variants && !scene.naOrReason && (crowded.has(scene.id) || ['waiting-full-before-deal', 'lobby-waiting', 'home', 'home-more'].includes(scene.id))) {
-    for (const size of ['568x320', '932x430']) for (const lang of ['en', 'fil']) jobs.push(() => runCell({ scene, n, size, query: `&large=1&lang=${lang}`, tag: `large-${lang}`, after: DOM_STEPS[scene.id], atMs: AT_MS[scene.id] }));
+    for (const size of ['568x320', '932x430']) for (const lang of ['en', 'fil']) jobs.push(() => runCell({ scene, n, size, query: `&large=1&lang=${lang}`, tag: `large-${lang}`, after: DOM_STEPS[scene.id] }));
   }
   if (variants && !scene.naOrReason && crowded.has(scene.id) && n === Math.max(...scene.players)) {
     for (const size of ['568x320', '932x430']) {

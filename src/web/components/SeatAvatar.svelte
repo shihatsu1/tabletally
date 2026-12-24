@@ -1,11 +1,13 @@
 <script lang="ts">
+  import { useFinale } from '../lib/finale.svelte';
+  import { pace } from '../lib/pace';
   import PlayingCard from './PlayingCard.svelte';
   import { cardMinimum, stageBasis } from '../lib/card-layout';
   import { orientation } from '../lib/orientation.svelte';
   import type { PkView } from '../../games/poker/engine';
   import { displayName } from '../lib/format';
-  import { onDestroy } from 'svelte';
-  import { isPlayRunning, type RoomView } from '../../shared/protocol';
+  import { getContext, onDestroy } from 'svelte';
+  import { isPlayRunning, type PlayEnvelope, type RoomView } from '../../shared/protocol';
   import { gameUis } from '../games';
   import { fmt, formatCompact } from '../lib/format';
   import { t } from '../lib/i18n.svelte';
@@ -17,11 +19,14 @@
   import { potContender } from '../games/tong-its/pot';
 
   let { room, youId, playerId, tableBadge = false }: { room: RoomView; youId: string | null; playerId: string; tableBadge?: boolean } = $props();
+  const finale = useFinale();
+  const inSheet = getContext<{ play: PlayEnvelope } | undefined>('tt-in-sheet');
+  const play = $derived(inSheet?.play ?? session.play);
   const p = $derived(room.players.find(player => player.id === playerId)!);
 
   const gameUi = $derived(gameUis[room.gameId]);
-  const pending = $derived(new Set(session.play?.toAct === null ? [] : session.play?.pending ?? []));
-  const view = $derived(session.play?.view ?? null);
+  const pending = $derived(new Set(play?.toAct === null ? [] : play?.pending ?? []));
+  const view = $derived(play?.view ?? null);
   const leader = $derived.by(() => {
     const totals = room.players.map((p) => ({ id: p.id, v: room.totals[p.id] ?? 0 }));
     const top = Math.max(...totals.map((x) => x.v));
@@ -29,7 +34,7 @@
     return top > 0 && tied.length === 1 ? tied[0]!.id : null;
   });
 
-  const handWinner = $derived(session.play !== null && !isPlayRunning(session.play) && room.rounds.length ? gameUi?.winnerOf(room.rounds.at(-1)!, room.setup) : null);
+  const handWinner = $derived(!finale?.pending && play !== null && !play.unscored && !isPlayRunning(play) && room.history.at(-1)?.action !== 'undo' && room.rounds.length ? gameUi?.winnerOf(room.rounds.at(-1)!, room.setup) : null);
   const crown = $derived(room.gameId === 'tong-its' ? potContender(room.rounds) : leader);
 
   // After a hand is recorded, show each seat's gain or loss for a moment.
@@ -41,7 +46,7 @@
     if (seen !== null && n === seen + 1 && room.history.at(-1)?.action === 'add') {
       deltas = { ...room.rounds[n - 1]!.delta };
       clearTimeout(timer);
-      timer = setTimeout(() => (deltas = {}), 3500);
+      timer = setTimeout(() => (deltas = {}), pace.delta);
     }
     seen = n;
   });
@@ -57,12 +62,27 @@
   });
   const total = $derived(room.totals[p.id] ?? 0);
   /** The turn timer lives inside the avatar circle (no limit: just the bright ring and the initial). */
-  const counting = $derived(pending.has(p.id) && session.play?.turnEndsAt != null);
+  const counting = $derived(pending.has(p.id) && play?.turnEndsAt != null);
   const pokerView = $derived(room.gameId === 'poker' ? view as PkView | null : null);
-  const pokerResult = $derived(pokerView?.done ? pokerView.seat[playerId] : undefined);
+  const pokerSeat = $derived.by(() => {
+    const seat = pokerView?.seat[playerId];
+    if (!seat || !finale?.pending) return seat;
+    const update = finale.update;
+    const before = update?.before;
+    const previous = before && before.handNo === update?.after.handNo ? (before.view as PkView).seat[playerId] : undefined;
+    return { ...seat, stack: previous?.stack ?? seat.stack, winner: false, handName: null };
+  });
+  const pokerResult = $derived(pokerView?.done && !tableBadge ? pokerSeat : undefined);
   const resultSize = $derived(cardMinimum(orientation.height, 'result', stageBasis(orientation)));
   const kinds = ['high', 'pair', 'twoPair', 'trips', 'straight', 'flush', 'fullHouse', 'quads', 'straightFlush'];
-  const info = $derived(view ? gameUi?.seat?.(view, p.id, t) ?? null : null);
+  const info = $derived.by(() => {
+    if (pokerView && pokerSeat && finale?.pending) {
+      const info = gameUi?.seat?.({ ...pokerView, seat: { [playerId]: pokerSeat } }, playerId, t);
+      return info && finale.update?.before?.handNo !== finale.update?.after.handNo ? { ...info, text: undefined } : info ?? null;
+    }
+    if (finale?.pending) return null;
+    return view ? gameUi?.seat?.(view, p.id, t) ?? null : null;
+  });
 </script>
 
 
@@ -77,14 +97,14 @@
       <span class="live" class:tagged={!!info?.tag} aria-hidden="true">
         {#if pokerResult?.winner || (!pokerResult && handWinner === p.id)}<span class="winner-tag"><img src="/art/crown.webp" alt="" aria-hidden="true" width="18" height="18" decoding="async" /><span class="wl">{t('callout.winner')}</span>{#if pokerResult?.handName != null}<span class="wsep"> · </span>{t(`pusoy.play.hand.${kinds[pokerResult.handName]}`)}{/if}</span>{/if}
         {#if info?.cards !== undefined && handWinner !== p.id}<span class="sub" title={t('seat.cards', { n: info.cards })}><img src="/art/cards-left.webp" alt="" aria-hidden="true" width="22" height="22" decoding="async" />{info.cards}</span>{/if}
-        {#if info?.text && handWinner !== p.id}<small class="live-text" title={info.text}>{#if pokerView?.seat[playerId]?.sittingOut}{t('poker.sittingOut')}{:else if room.gameId === 'poker'}<img src="/art/chips-1.webp" alt="" aria-hidden="true" width="20" height="20" decoding="async" /><span class="chip-label">{t('poker.opt.chips')} </span>{pokerView?.seat[playerId]?.stack}{:else}{info.text}{/if}</small>{/if}
+        {#if info?.text && handWinner !== p.id}<small class="live-text" title={info.text}>{#if pokerView?.seat[playerId]?.sittingOut}{t('poker.sittingOut')}{:else if room.gameId === 'poker'}<img src="/art/chips-1.webp" alt="" aria-hidden="true" width="20" height="20" decoding="async" /><span class="chip-label">{t('poker.opt.chips')} </span>{pokerSeat?.stack}{:else}{info.text}{/if}</small>{/if}
         {#if info?.tag}<small class="state-tag" title={info.tag}>{#if room.gameId === 'poker' && pokerView?.seat[playerId]?.bet && !pokerView.seat[playerId].folded && !pokerView.seat[playerId].allIn}<img src="/art/chips-1.webp" alt="" aria-hidden="true" width="20" height="20" decoding="async" />{/if}{info.tag}</small>{/if}
       </span>
       {#if pokerResult}
         <span class="result-cards" data-animation-reveal={p.id} aria-label={t('poker.allHands')}>
           {#each [0, 1] as i (i)}
-            {@const card = pokerResult.shown?.[i] ?? null}
-            <PlayingCard {card} size={resultSize} hint={card !== null && (pokerView?.best?.includes(card) ?? false)} />
+            {@const card = finale?.shown(playerId) === false ? null : pokerResult.shown?.[i] ?? null}
+            <PlayingCard {card} flip={finale?.pending} size={resultSize} hint={!finale?.pending && card !== null && (pokerView?.best?.includes(card) ?? false)} />
           {/each}
         </span>
       {/if}
@@ -128,6 +148,8 @@
     .pokerResult .delta { display: none; } /* the score beside it already shows the change; the pill would cover the winner tag */
   }
   .pokerResult .winner-tag { flex: 0 1 auto; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: normal; word-break: keep-all; line-height: 1.1; }
+  /* my tile shares its row with the score and cards, so "Winner · Two pair" does not fit: the crown says winner */
+  .pokerResult.mine .winner-tag .wsep, .pokerResult.mine .winner-tag:has(.wsep) .wl { display: none; }
   .seat.mine { border: 2px solid var(--brass); }
   .seat.out { border-style: solid; opacity: .88; }
   .seat.turn { box-shadow: 0 0 0 2px var(--brass-soft, var(--brass)); animation: glow 1.4s var(--ease) 3; }
@@ -186,12 +208,12 @@
   :global(.stage[data-large]) .total .cap { display: block; }
   :global(.stage[data-large]) .live.tagged .live-text { display: inline; }
   /* below the seat: seats sit at the top edge of a landscape table, so anything above them is cut off */
-  .delta { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); white-space: nowrap; padding: 0 8px; border-radius: 999px; background: rgba(5, 30, 23, .92); font-weight: 800; font-size: 1rem; animation: rise 3.5s ease-out forwards; pointer-events: none; z-index: 3; }
-  .pokerResult .delta:not(.ante) { position: static; grid-area: total; align-self: end; justify-self: end; transform: none; font-size: .72rem; padding: 0 5px; animation: result-rise 3.5s ease-out forwards; }
+  .delta { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); white-space: nowrap; padding: 0 8px; border-radius: 999px; background: rgba(5, 30, 23, .92); font-weight: 800; font-size: 1rem; animation: rise var(--pace-delta) ease-out forwards; pointer-events: none; z-index: 3; }
+  .pokerResult .delta:not(.ante) { position: static; grid-area: total; align-self: end; justify-self: end; transform: none; font-size: .72rem; padding: 0 5px; animation: result-rise var(--pace-delta) ease-out forwards; }
   .pokerResult:has(.delta:not(.ante)) .total { align-self: start; padding-bottom: 1.3em; }
   .pokerResult:has(.delta:not(.ante)) .total .cap { visibility: hidden; }
   @keyframes result-rise { 0% { opacity: 0; } 10%, 80% { opacity: 1; } 100% { opacity: 0; } }
-  .delta.ante { color: #d8d9e2; animation-duration: .75s; }
+  .delta.ante { color: #d8d9e2; animation-duration: var(--pace-splash); }
   .delta.pos { color: var(--pos); }
   .delta.neg { color: var(--neg); }
   .react { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); display: grid; place-items: center; min-width: 38px; min-height: 38px; padding: 2px; border: 1px solid var(--brass-soft, #e3c77f); border-radius: 50%; background: var(--felt-800, #0b3b2e); box-shadow: 0 3px 8px #0009; font-size: 1.6rem; pointer-events: none; animation: bubble 2.4s ease-out forwards; z-index: 4; }

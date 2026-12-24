@@ -59,7 +59,7 @@
   .lab.foul { color: #ffb79e; font-weight: 700; }
   .lab.fine { color: var(--pos, #6fd49a); }
   .held.bad { outline: 2px solid color-mix(in srgb, #ff9a78 75%, transparent); outline-offset: 3px; }
-  .slot { position: absolute; transition: left .14s ease, top .14s ease; }
+  .slot { position: absolute; transition: left var(--pace-rearrange) ease, top var(--pace-rearrange) ease; }
   .lab { position: absolute; z-index: 100; width: min(110px, 22%); overflow-wrap: anywhere; padding: 2px; border-radius: 4px; background: var(--felt-900); font-size: .74rem; line-height: 1.25; color: var(--accent); }
   @media (prefers-reduced-motion: reduce) { .slot { transition: none; } }
 </style>

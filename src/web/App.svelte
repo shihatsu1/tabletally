@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { paceStyle } from './lib/pace';
   import { onMount } from 'svelte';
   import { attachOrientation, orientation } from './lib/orientation.svelte';
   import ActionAnimations from './components/ActionAnimations.svelte';
@@ -38,7 +39,7 @@
   });
 </script>
 
-<div class="stage" class:rotated={orientation.rotated} data-large={ui.largeText ? "true" : undefined}>
+<div class="stage" style={paceStyle} class:rotated={orientation.rotated} data-large={ui.largeText ? "true" : undefined}>
 <audio bind:this={voiceAudio} preload="auto"></audio>
 <main>
   <nav class="row">

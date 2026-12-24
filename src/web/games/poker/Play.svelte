@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { useFinale } from '../../lib/finale.svelte';
   import { reasoned } from '../../lib/reason';
   import Table from '../../components/Table.svelte';
   import { cardMinimum, stageBasis } from '../../lib/card-layout';
@@ -17,6 +18,9 @@
     onmove: (move: PkMove) => void;
   }
   let { view, nameOf, onmove, room }: Props = $props();
+  const finale = useFinale();
+  const finished = $derived(view.done && finale?.phase !== 'lastPlay');
+
 
   const board = $derived(cardMinimum(orientation.height, 'table', stageBasis(orientation)));
   const me = $derived(view.you);
@@ -51,6 +55,7 @@
   const blindLine = $derived(`${view.blinds.sb}/${view.blinds.bb}`);
 
   const status = $derived.by(() => {
+    if (finale?.pending) return t('play.revealing');
     if (view.done) {
       const w = view.wins ?? [];
       return w.length === 0 ? t('poker.handOver') : w.map((x) => t('poker.wins', { name: nameOf(x.id), n: x.amount })).join(' · ');
@@ -63,7 +68,7 @@
 </script>
 
 <div class="pk">
-  <Table {room} finished={view.done} decision={raiseOpen && myTurn}>
+  <Table {room} {finished} decision={raiseOpen && myTurn}>
   {#snippet plaque()}
   <div class="status" class:mine={myTurn} aria-live="polite">
     <span class="msg">{#if !view.done && mySeat?.sittingOut}<strong>{t('poker.youSitOut')}</strong>{:else if !view.done && !myTurn && view.toAct}<strong>{nameOf(view.toAct)}</strong> <span class="phase-hint">{t('play.thinkingSuffix')}</span>{:else if myTurn}<strong>{t('play.yourTurn')}</strong>{#if status}<span class="phase-hint"> · {status}</span>{/if}{:else}{status}{/if}</span>
@@ -73,14 +78,16 @@
   {#snippet centre()}
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex: showdown results can scroll on short screens -->
-  <div class="felt" class:done={view.done} role="region" aria-label={t('poker.board')} tabindex="0">
+  <div class="felt" class:done={finished} role="region" aria-label={t('poker.board')} tabindex="0">
     <div class="info">
       <span class="pot"><img class="pot-art" src="/art/pot.webp" alt="" aria-hidden="true" width="36" height="36" decoding="async" /><span>{t('poker.pot')} <strong>{view.pot}</strong></span><img class="chip-stack" src={view.pot <= 2 * view.blinds.bb ? '/art/coins-heap.webp' : view.pot <= 6 * view.blinds.bb ? '/art/chips-1.webp' : view.pot <= 15 * view.blinds.bb ? '/art/chips-2.webp' : '/art/chips-3.webp'} alt="" aria-hidden="true" width="42" height="42" decoding="async" /></span>
-      <span class="dim small">{t(`poker.street.${view.street}`)} · {blindLine}</span>
+      <span class="dim small">{#if !finale?.pending}{t(`poker.street.${view.street}`)} · {/if}{blindLine}</span>
     </div>
     <div class="board" role="group" aria-label={t('poker.board')}>
       {#each slots as i (i)}
-        {#if view.board[i] !== undefined}<PlayingCard card={view.board[i] as number} size={board} hint={view.best?.includes(view.board[i] as number) ?? false} />{:else}<span class="empty" style="width: {board}px; height: {Math.round(board * 1.4)}px"></span>{/if}
+        {@const pending = finale?.pending === true}
+        {@const shown = !pending || i < finale.boardCount}
+        {#if view.board[i] !== undefined && (finished || shown)}<PlayingCard card={shown ? view.board[i]! : null} size={board} flip={pending && i >= finale.previousBoard} hint={!pending && (view.best?.includes(view.board[i]!) ?? false)} />{:else}<span class="empty" style="width: {board}px; height: {Math.round(board * 1.4)}px"></span>{/if}
       {/each}
     </div>
 
@@ -88,7 +95,7 @@
 
   {/snippet}
   {#snippet hand()}
-  {#if me !== null && !view.done && view.hole.length > 0}
+  {#if me !== null && !finished && view.hole.length > 0}
     <div class="hole">
       <div class="holefan" class:folded={mySeat?.folded}><CardFan cards={view.hole} spread={0} maxW={200} label={t('play.yourHand')} /></div>
     </div>

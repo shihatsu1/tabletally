@@ -19,7 +19,7 @@
     color: #1d1608; background: linear-gradient(180deg, #f6dc98, #d4a548 70%, #b98a2e); border: 3px solid #fff1c2;
     text-shadow: 1px 1px 0 rgba(255, 241, 194, .7);
     box-shadow: 5px 5px 0 var(--felt-950), 0 14px 40px rgba(0,0,0,.5);
-    animation: slam 1.2s cubic-bezier(.2, 1.3, .4, 1) both;
+    animation: slam var(--pace-cue) cubic-bezier(.2, 1.3, .4, 1) both;
   }
   .banner.bad { color: #fff7ee; background: linear-gradient(180deg, #f07a5c, #c83c1e); border-color: #ffd8c8; text-shadow: 2px 2px 0 #6e1a08; }
   .banner.info { color: var(--cream); background: var(--felt-700); border-color: var(--brass); text-shadow: var(--sign-shadow); font-size: clamp(1.25rem, 5.5cqw, 1.9rem); }

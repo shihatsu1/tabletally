@@ -450,8 +450,9 @@ function rename(s: RoomState, actor: Actor, rawName: string, target: string | un
 // ---------------------------------------------------------------------------------------------
 // Digital play
 
-const BOT_MIN_MS = 800;
-const BOT_SPREAD_MS = 700;
+const BOT_MIN_MS = 1500;
+const BOT_DEAL_MS = 2500;
+const BOT_SPREAD_MS = 800;
 
 /** True for a digital table whose hands depend on each other (poker stacks carry over). */
 export const isLinked = (s: RoomState): boolean => getEngine(s.gameId)?.linkedHands === true;
@@ -482,13 +483,13 @@ function turnLimitMs(s: RoomState): number {
 }
 
 /** Set (or clear) the computer-move time and the turn clock after anything changed the hand. */
-function schedule(s: RoomState, now: number, previousActor: string | null = null): RoomState {
+function schedule(s: RoomState, now: number, previousActor: string | null = null, botDelay = 0): RoomState {
   if (!s.play) return s;
   const engine = getEngine(s.gameId);
   const pending = pendingOf(s);
   const bots = pending.filter((id) => s.players.find((pl) => pl.id === id)?.bot);
   const humans = pending.length - bots.length;
-  const botAt = bots.length > 0 ? now + BOT_MIN_MS + (mixSeed(s.play.seed, s.play.moves) % BOT_SPREAD_MS) : null;
+  const botAt = bots.length > 0 ? now + botDelay + BOT_MIN_MS + (mixSeed(s.play.seed, s.play.moves) % BOT_SPREAD_MS) : null;
   // Simultaneous players share a clock; multi-move turns keep it until the acting player changes.
   const keep = s.play.turnStartedAt !== null && (engine?.simultaneous === true || (engine?.finishTurnOnTimeout === true && previousActor !== null && previousActor === engine.toAct(s.play.state)));
   const turnStartedAt = humans > 0 && s.play.turnMs > 0 ? (keep ? s.play.turnStartedAt : now) : null;
@@ -538,7 +539,7 @@ function deal(s: RoomState, stake: number, turnSeconds: number, now: number, see
   };
   const dealt: RoomState = { ...s, play, lastActivityAt: now };
   // A hand can be over the moment it is dealt (for example when the blinds put everyone all in): record it now.
-  return { ok: true, value: schedule(recordFinishedHand(s, dealt, now), now) };
+  return { ok: true, value: schedule(recordFinishedHand(s, dealt, now), now, null, BOT_DEAL_MS) };
 }
 
 /**

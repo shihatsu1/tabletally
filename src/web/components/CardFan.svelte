@@ -22,8 +22,10 @@
     groups?: readonly (readonly number[])[];
     dimmed?: readonly number[];
     aceTag?: string;
+    faceDown?: boolean;
+    flip?: boolean;
   }
-  let { cards, selected = [], hinted = [], onpick, maxW = 200, cardRole = 'hand', label, groups = [], dimmed = [], aceTag }: Props = $props();
+  let { cards, selected = [], hinted = [], onpick, maxW = 200, cardRole = 'hand', label, groups = [], dimmed = [], aceTag, faceDown = false, flip = false }: Props = $props();
 
   // Every hand and reveal is a level row. The legacy spread/gaps props are accepted for callers.
   const LIFT = CARD_RATIO * .1376;
@@ -94,7 +96,7 @@
       {@const sel = c !== null && selected.includes(c)}
       {@const hint = c !== null && !sel && hinted.includes(c)}
       <span class="slot" class:muted={c !== null && dimmed.includes(c)} style="--tint: {['#e86a9470', '#4aadeb70', '#ac83e570', '#e9ba5370'][Math.max(0, groups.findIndex(g => c !== null && g.includes(c))) % 4]}; width: {p.cw}px; transform: translate({p.x}px, {p.y - (sel ? p.cw * LIFT : hint ? p.cw * LIFT * 0.6 : 0)}px); z-index: {i}">
-        <PlayingCard card={c} size={p.cw} selected={sel} {hint} onclick={onpick && c !== null ? () => onpick(c) : undefined} />
+        <PlayingCard card={faceDown ? null : c} {flip} size={p.cw} selected={sel} {hint} onclick={onpick && c !== null ? () => onpick(c) : undefined} />
         {#if groups.some(g => c !== null && g.includes(c))}<span class="group-tint" aria-hidden="true"></span>{/if}
         {#if aceTag && c !== null && c % 13 === 0}<span class="ace-tag" title={aceTag}><span class="sr-only">{aceTag}</span><span aria-hidden="true">●</span></span>{/if}
       </span>
@@ -113,6 +115,6 @@
   .muted { opacity: .4; }
   /* while the flying copy is on its way, the tint and the tag wait with the hidden card */
   .slot:has(:global(.animation-arriving)) > .group-tint, .slot:has(:global(.animation-arriving)) > .ace-tag { visibility: hidden; }
-  .slot { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; transition: transform .18s cubic-bezier(.34, 1.56, .64, 1); }
+  .slot { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; transition: transform var(--pace-rearrange) cubic-bezier(.34, 1.56, .64, 1); }
   @media (prefers-reduced-motion: reduce) { .slot { transition: none; } }
 </style>

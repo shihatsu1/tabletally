@@ -253,14 +253,16 @@ describe('playing a hand', () => {
 
   it('computers move when due, and a whole hand plays out to a scored round', () => {
     let d = dealt(7);
-    let now = T0 + 100;
+    let now = T0 + 10;
     let steps = 0;
     while (d.play && playEnvelope(d, null)!.toAct !== null) {
       const who = playEnvelope(d, null)!.toAct!;
       const isBot = d.players.find((p) => p.id === who)!.bot !== undefined;
       if (isBot) {
         expect(d.play.botAt).not.toBeNull();
-        expect(d.play.botAt!).toBeGreaterThan(now);
+        const openingDelay = steps === 0 ? 2500 : 0;
+        expect(d.play.botAt! - now).toBeGreaterThanOrEqual(1500 + openingDelay);
+        expect(d.play.botAt! - now).toBeLessThan(2300 + openingDelay);
         const early = advancePlay(d, now); // not due yet
         expect(early).toBe(d);
         now = d.play.botAt!;

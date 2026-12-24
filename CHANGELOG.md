@@ -1,3 +1,12 @@
+## Slower round endings
+
+- All four games hold the last play, reveal hands in sequence and show scores and payouts at the verdict. Pusoy compares the bottom, middle and top rows in order.
+- All-in Poker turns the remaining board over one street at a time. Reduced motion keeps the same pacing with instant card swaps.
+- Deals, card movement, callouts and score changes move more slowly. Computer players wait longer between moves and after a deal.
+- After the last hand is shown, a large sign names the winner for 2.5 seconds; the cards stay on screen.
+- Pusoy Dos results give each player a full-width row, so long hands can be read (two to a row on short screens with three or four players). Cards no longer paint blank after flipping.
+- Poker: your own winning tile shows the hand name under the crown instead of a cut-off "Winner".
+
 ## Pusoy Dos and Poker house rules
 
 - Pusoy Dos starts the first hand with the lowest dealt card. The previous winner leads later hands with any legal play.

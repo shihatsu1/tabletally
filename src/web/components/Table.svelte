@@ -35,7 +35,7 @@
   let { room, plaque, centre, children, actions, tools, hand, finished = false, after, expandedHand = false, decision = false, hideTools = decision }: Props = $props();
   const youId = $derived(session.you?.playerId ?? null);
   const banner = getContext<BannerSlot | undefined>('tt-banner');
-  const inSheet = getContext<boolean | undefined>('tt-in-sheet') === true;
+  const inSheet = Boolean(getContext('tt-in-sheet'));
   const afterCtx = getContext<{ snippet: Snippet | null } | undefined>('tt-after');
   const afterSnippet = $derived(after ?? afterCtx?.snippet ?? null);
   // Tong-its is played counter-clockwise: the player after me sits on my right

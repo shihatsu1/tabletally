@@ -1,3 +1,4 @@
+import { finale } from './finale.svelte';
 import { enqueueVoice, clearVoice } from './voice.svelte';
 import type { BotLevel } from '../../core/play';
 import type { ClientMessage, PhraseId, LobbyInfo, PlayEnvelope, PlayForOffer, RoomView, ServerMessage } from '../../shared/protocol';
@@ -53,13 +54,20 @@ function connect(): void {
     if (ws !== socket || !wanted) return;
     const msg = JSON.parse(e.data) as ServerMessage;
     if (msg.t === 'state') {
+      const hadState = receivedState;
       if (!receivedState) {
         receivedState = true;
         session.connection += 1;
       }
       if (session.play?.handNo !== msg.play?.handNo) session.reactions = [];
-      if (session.status === 'live' && session.room?.code === msg.room.code && msg.play) {
-        window.dispatchEvent(new CustomEvent('tt:play-update', { detail: { before: session.play, after: msg.play, beforeRoom: session.room, room: msg.room } }));
+      if (hadState && session.status === 'live' && session.room?.code === msg.room.code && msg.play) {
+        const detail = { before: session.play, after: msg.play, beforeRoom: session.room, room: msg.room };
+        // A live waiting table can receive its first deal already finished. A socket's first state is never a deal event.
+        const dealtFromWaiting = session.play === null && msg.play.handNo === 1 && msg.play.revision === 0;
+        finale.updatePlay(detail, { dealtFromWaiting });
+        window.dispatchEvent(new CustomEvent('tt:play-update', { detail }));
+      } else {
+        finale.cancel();
       }
       session.room = msg.room;
       session.play = msg.play;
@@ -72,6 +80,7 @@ function connect(): void {
     } else if (msg.t === 'lobby') {
       // Not seated (new here, or the host took this seat away): show the table preview and the name form.
       clearVoice();
+      finale.cancel();
       Object.assign(session, { lobby: msg.lobby, room: null, play: null, playFor: [], you: null, status: 'live' });
     } else if (msg.t === 'voice') {
       if (session.you?.playerId) enqueueVoice(msg, session.you.playerId);
@@ -149,6 +158,7 @@ export function leaveRoom(): void {
  * themselves while the status is not 'live', so this is the last line of defence.
  */
 export function send(msg: ClientMessage): boolean {
+  if (finale.locked && (msg.t === 'deal' || msg.t === 'pokerSitOut')) return false;
   if (ws?.readyState === 1) {
     session.error = null;
     ws.send(JSON.stringify(msg));

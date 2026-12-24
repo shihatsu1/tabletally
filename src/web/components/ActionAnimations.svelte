@@ -3,11 +3,12 @@
   import { cardBackSvg, cardFaceSvg } from '../lib/card-art';
   import { cardMinimum, CARD_RATIO, stageBasis } from '../lib/card-layout';
   import { orientation, toStage } from '../lib/orientation.svelte';
-  import type { PlayEnvelope, RoomView } from '../../shared/protocol';
   import { dealMovements, movements, payoutMovements, type Movement } from '../lib/action-animations';
+  import { finale, type FinaleUpdate as Update } from '../lib/finale.svelte';
+  import { pace } from '../lib/pace';
+  import type { PkView } from '../../games/poker/engine';
   import { t } from '../lib/i18n.svelte';
 
-  interface Update { before: PlayEnvelope | null; after: PlayEnvelope; beforeRoom: RoomView; room: RoomView }
   let root: HTMLDivElement;
   let active = true;
   let sequence = 0;
@@ -31,7 +32,8 @@
     };
   }
   function destination(m: Movement): Element | null {
-    const container = find(m.to);
+    const viewer = finale.update?.after.view as { you?: string } | undefined;
+    const container = find(m.to) ?? (m.deal && m.to === 'hand' && viewer?.you ? find(`seat:${viewer.you}`) : null);
     if (!container) return null;
     if (m.card == null) return container.querySelector('[data-animation-card]') ?? container;
     return container.querySelector(`[data-animation-card="${m.card}"]`) ?? container;
@@ -70,13 +72,13 @@
         { transform: `translate(${to.x}px, ${below}px) translate(-50%, -50%) scale(.8)`, opacity: 0 },
         { opacity: 1, offset: .2 },
         { transform: `translate(${to.x}px, ${below + 6}px) translate(-50%, -50%) scale(1)`, opacity: 0 },
-      ], { duration: 1100, delay, fill: 'both', easing: 'ease-out' });
+      ], { duration: pace.cue, delay, fill: 'both', easing: 'ease-out' });
       effects.add(anim);
       void anim.finished.catch(() => undefined).then(() => { effects.delete(anim); node.remove(); });
       return;
     }
     if (m.pulse) {
-      const pulse = find(m.to)?.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(2)' }, { filter: 'brightness(1)' }], { duration: 400, delay });
+      const pulse = find(m.to)?.animate([{ filter: 'brightness(1)' }, { filter: 'brightness(2)' }, { filter: 'brightness(1)' }], { duration: pace.play, delay });
       if (pulse) { effects.add(pulse); void pulse.finished.catch(() => undefined).then(() => effects.delete(pulse)); }
       return;
     }
@@ -100,9 +102,7 @@
     if (!coin) node.append(svg(m.card != null && !flip ? cardFaceSvg(m.card % 13 + 1, Math.floor(m.card / 13)) : cardBackSvg()));
     root.append(node);
     const release = !coin && m.card != null && target instanceof HTMLElement && target.hasAttribute('data-animation-card') ? conceal(target) : () => {};
-    // Timings follow what four commercial apps do (60 fps measurement, 2026-12-03): a dealt card flies about 0.35-0.45 s, a draw about
-    // 0.4-0.65 s with its turn-over, a discard or play about 0.25 s.
-    const duration = m.deal ? 450 : draw ? 650 : coin ? 500 : flip ? 420 : 260;
+    const duration = m.deal ? pace.deal : draw ? pace.draw : coin ? pace.coin : flip ? pace.flip : pace.play;
     const peakOpacity = m.from.startsWith('seat:') && !coin ? .65 : 1;
     if (m.to.startsWith('seat:') && !coin) {
       const rect = toStage(target.getBoundingClientRect(), orientation.rotated, orientation.viewportWidth);
@@ -145,13 +145,13 @@
           { transform: transform(point.x, point.y), opacity: 0 },
           { opacity: 1, offset: .3 },
           { transform: transform(point.x - 9, point.y + 12, '.2'), opacity: 0 },
-        ], { duration: 180, delay: delay + k * 25, fill: 'both' });
+        ], { duration: pace.play / 2, delay: delay + k * 45, fill: 'both' });
         effects.add(sparkle);
         void sparkle.finished.catch(() => undefined).then(() => { effects.delete(sparkle); spark.remove(); });
       }
     }
     if (!coin && (m.to === 'discard' || m.to.startsWith('meld:'))) {
-      const shimmer = node.animate([{ boxShadow: '0 0 0 transparent' }, { boxShadow: '0 0 14px 5px #e3c77f', offset: .55 }, { boxShadow: '0 0 0 transparent' }], { duration: 300, delay, fill: 'both' });
+      const shimmer = node.animate([{ boxShadow: '0 0 0 transparent' }, { boxShadow: '0 0 14px 5px #e3c77f', offset: .55 }, { boxShadow: '0 0 0 transparent' }], { duration: pace.play, delay, fill: 'both' });
       effects.add(shimmer);
       void shimmer.finished.catch(() => undefined).then(() => effects.delete(shimmer));
     }
@@ -171,9 +171,8 @@
     void anim.finished.catch(() => undefined).then(() => { effects.delete(anim); release(); node.remove(); });
   }
   function onUpdate(event: Event) {
-    const { before, after, beforeRoom, room } = (event as CustomEvent<Update>).detail;
+    const { before, after, room } = (event as CustomEvent<Update>).detail;
     if (document.querySelector('.lastview')) return;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const items: Movement[] = [];
     if (!before || before.handNo !== after.handNo) {
       const view = after.view as { players: string[]; you: string | null; hand?: number[]; hole?: number[] };
@@ -191,23 +190,38 @@
       } else if (after.revision === undefined || before.revision === undefined) {
         items.push(...movements(room.gameId, before.view as Record<string, unknown>, after.view as Record<string, unknown>));
       }
-      if (room.gameId !== 'poker' && room.rounds.length === beforeRoom.rounds.length + 1 && room.history.at(-1)?.action === 'add') {
-        const round = room.rounds.at(-1)!;
-        const input = round.input as { winner?: string; potDeals?: number };
-        const winner = input.winner;
-        const setup = room.setup as { potAnte?: number };
-        const pot = room.gameId === 'tong-its' ? (input.potDeals ?? 0) * (setup.potAnte ?? 0) * room.players.length * after.stake : 0;
-        if (winner && pot > 0) items.push({ from: 'pot', to: `seat:${winner}`, coin: pot });
-        const delta = { ...round.delta };
-        if (winner && pot > 0) {
-          // The pot already collected the ante on each deal; do not charge those coins to a losing seat again.
-          for (const id of Object.keys(delta)) delta[id] = delta[id]! + pot / room.players.length - (id === winner ? pot : 0);
-        }
-        items.push(...payoutMovements(delta));
-      }
     }
-    // A new hand or rapid next action cancels obsolete copies and releases hidden real cards first.
     if (!before || before.handNo !== after.handNo) clearEffects();
+    const finishing = finale.pending;
+    animate(finishing ? items.filter(m => !isReveal(m.to) && m.from !== 'pot' && m.to !== 'board') : items);
+  }
+
+  function payouts({ after, beforeRoom, room }: Update): Movement[] {
+    if (room.gameId === 'poker') {
+      return ((after.view as PkView).wins ?? []).filter(win => win.amount > 0)
+        .map(win => ({ from: 'pot', to: `seat:${win.id}`, coin: win.amount }));
+    }
+    if (room.rounds.length !== beforeRoom.rounds.length + 1 || room.history.at(-1)?.action !== 'add') return [];
+    const round = room.rounds.at(-1)!;
+    const { winner, potDeals } = round.input as { winner?: string; potDeals?: number };
+    const setup = room.setup as { potAnte?: number };
+    const pot = room.gameId === 'tong-its' ? (potDeals ?? 0) * (setup.potAnte ?? 0) * room.players.length * after.stake : 0;
+    const delta = { ...round.delta };
+    if (winner && pot > 0) {
+      // Antes have already reached the pot. Charge each remaining movement only once.
+      for (const id of Object.keys(delta)) delta[id] = delta[id]! + pot / room.players.length - (id === winner ? pot : 0);
+      return [{ from: 'pot', to: `seat:${winner}`, coin: pot }, ...payoutMovements(delta)];
+    }
+    return payoutMovements(delta);
+  }
+
+  // Capture the pot's position before the verdict removes the Tong-its pot from the header.
+  function onVerdict(event: Event) {
+    animate(payouts((event as CustomEvent<Update>).detail));
+  }
+
+  function animate(items: Movement[]) {
+    if (!items.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const sources = items.map(m => {
       const origin = find(m.from);
       const card = m.card != null ? origin?.querySelector(`[data-animation-card="${m.card}"]`) : null;
@@ -216,15 +230,14 @@
     const generation = sequence;
     void tick().then(() => {
       if (!active || generation !== sequence) return;
-      if (reduced) return;
       items.forEach((m, i) => {
         const from = sources[i] ?? center(find(m.from));
         const target = destination(m);
         const to = center(target);
-        if (from && to && target) fly(m, from, to, m.deal ? 750 + i * Math.min(18, 700 / items.length) : Math.min(600, queue + i * 20), target);
+        if (from && to && target) fly(m, from, to, m.deal ? pace.splash + i * Math.min(pace.dealStagger, pace.dealSpread / items.length) : Math.min(pace.play, queue + i * 35), target);
       });
-      queue = Math.min(400, queue + items.length * 35);
-      later(() => { queue = 0; }, 500);
+      queue = Math.min(pace.play, queue + items.length * 55);
+      later(() => { queue = 0; }, pace.coin);
     });
   }
   function clearEffects() {
@@ -242,11 +255,13 @@
     const onPreference = () => { if (reduced.matches) clearEffects(); };
     reduced.addEventListener('change', onPreference);
     window.addEventListener('tt:play-update', onUpdate);
+    window.addEventListener('tt:finale-verdict', onVerdict);
     window.addEventListener('tt:animation-reset', clearEffects);
     return () => {
       active = false;
       reduced.removeEventListener('change', onPreference);
       window.removeEventListener('tt:play-update', onUpdate);
+      window.removeEventListener('tt:finale-verdict', onVerdict);
       window.removeEventListener('tt:animation-reset', clearEffects);
       clearEffects();
     };

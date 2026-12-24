@@ -23,13 +23,15 @@ function connect(code, tok, name) {
     if (w >= 0) waiters.splice(w, 1)[0].resolve(m);
     else inbox.push(m);
   });
-  const next = (pred = () => true, ms = 4000) =>
+  const next = (pred = () => true, ms = 10_000) =>
     new Promise((resolve, reject) => {
       const i = inbox.findIndex(pred);
       if (i >= 0) return resolve(inbox.splice(i, 1)[0]);
-      const t = setTimeout(() => reject(new Error('timeout waiting for message')), ms);
+      const t = setTimeout(() => reject(new Error(`timeout waiting for message (socket ${ws.readyState === 1 ? 'open' : 'closed'}${closed})`)), ms);
       waiters.push({ pred, resolve: (m) => (clearTimeout(t), resolve(m)) });
     });
+  let closed = '';
+  ws.addEventListener('close', (e) => (closed = `, code ${e.code} ${e.reason}`));
   const open = new Promise((res, rej) => {
     ws.addEventListener('open', res);
     ws.addEventListener('error', () => rej(new Error('ws error')));

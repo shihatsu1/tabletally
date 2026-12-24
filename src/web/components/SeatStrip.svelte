@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pace } from '../lib/pace';
   import { displayName } from '../lib/format';
   import { onDestroy } from 'svelte';
   import type { RoomView } from '../../shared/protocol';
@@ -33,7 +34,7 @@
     if (seen !== null && n === seen + 1 && room.history.at(-1)?.action === 'add') {
       deltas = { ...room.rounds[n - 1]!.delta };
       clearTimeout(timer);
-      timer = setTimeout(() => (deltas = {}), 3500);
+      timer = setTimeout(() => (deltas = {}), pace.delta);
     }
     seen = n;
   });
@@ -90,7 +91,7 @@
   .total.neg { color: #ff9a78; }
   /* the seat chip stays dark in light mode, so the number inside keeps the chip's own bright colours */
   .total.pos :global(.num), .total.neg :global(.num) { color: inherit; }
-  .delta { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-weight: 800; font-size: 1rem; text-shadow: 0 2px 6px rgba(0,0,0,.8); animation: rise 3.5s ease-out forwards; pointer-events: none; z-index: 3; }
+  .delta { position: absolute; left: 50%; top: -14px; transform: translateX(-50%); font-weight: 800; font-size: 1rem; text-shadow: 0 2px 6px rgba(0,0,0,.8); animation: rise var(--pace-delta) ease-out forwards; pointer-events: none; z-index: 3; }
   .delta.pos { color: var(--mint, #6fd49a); }
   .delta.neg { color: #ff9a78; }
   .react { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); display: grid; place-items: center; min-width: 38px; min-height: 38px; padding: 2px; border: 1px solid var(--brass-soft, #e3c77f); border-radius: 50%; background: var(--felt-800, #0b3b2e); box-shadow: 0 3px 8px #0009; font-size: 1.6rem; pointer-events: none; animation: bubble 2.4s ease-out forwards; z-index: 4; }

@@ -10,7 +10,7 @@ const { chromium } = require(process.cwd() + '/node_modules/playwright-core');
   await page.goto(`http://localhost:8787/#/r/${code}`);
   await page.getByRole('button', { name: /^Deal/ }).click();
   await page.locator('.ti .hand [data-animation-card]').first().waitFor();
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(3200);
   async function emit() {
     await page.evaluate(() => {
       const card = Number(document.querySelector('.ti .hand [data-animation-card]').getAttribute('data-animation-card'));
@@ -35,7 +35,7 @@ const { chromium } = require(process.cwd() + '/node_modules/playwright-core');
   await emit();
   await page.locator('.animation-highlight').first().waitFor({ timeout: 1000 });
   if (await page.locator('.moving-card').count()) throw Error('card moved with reduced motion');
-  await page.waitForTimeout(650);
+  await page.waitForTimeout(1300);
   if (await page.locator('.animation-highlight').count()) throw Error('highlight did not clear');
   console.log('PASS arrival concealment, reset cleanup, and reduced-motion feedback');
   await browser.close();

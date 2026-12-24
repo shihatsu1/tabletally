@@ -69,7 +69,7 @@ async function pusoyDos(browser, size) {
   await settle(page, 800);
   await shot(page, size, 'pusoy-dos', '1-dealt');
   let seenLead = false, hintsShown = false, result = false;
-  for (let i = 0; i < 160 && !result; i++) {
+  for (let i = 0; i < 330 && !result; i++) {
     await page.waitForTimeout(450);
     if (await btn(page, /Deal the next/).count()) { result = true; break; }
     const play = btn(page, /^Play$/).first();
@@ -100,7 +100,7 @@ async function pusoy(browser, size) {
   page.on('close', () => console.log('  (page closed)'));
   page.on('crash', () => console.log('  (page crashed)'));
   await btn(page, /^Deal/).click();
-  await settle(page, 1500);
+  await settle(page, 2000);
   await shot(page, size, 'pusoy', '1-arrange');
   // move two cards so the row marks appear
   const cards = page.locator('.ps [data-held-card]');
@@ -123,13 +123,10 @@ async function pusoy(browser, size) {
     await page.waitForTimeout(150);
   }
   await clickIf(page, /Confirm my hand/);
-  await page.waitForTimeout(1500);
+  await page.locator('.ps .reveal').waitFor({ timeout: 25_000 });
   await shot(page, size, 'pusoy', '4-reveal-start');
-  for (let i = 0; i < 40 && !(await btn(page, /Deal the next|Details/).count()); i++) await page.waitForTimeout(500);
+  await btn(page, /Deal the next/).waitFor({ timeout: 25_000 });
   await shot(page, size, 'pusoy', '5-result');
-  await clickIf(page, /^Details$/);
-  await settle(page, 600);
-  await shot(page, size, 'pusoy', '6-reveal-details');
   if (errors.length) note(`pusoy ${label(size)}`, `console errors: ${errors.slice(0, 2).join(' | ')}`);
   await ctx.close();
 }
@@ -137,7 +134,7 @@ async function pusoy(browser, size) {
 async function tongIts(browser, size) {
   const { ctx, page, errors } = await open(browser, size, 'tong-its', 3, ['normal', 'normal']);
   await btn(page, /^Deal/).click();
-  await settle(page, 1500);
+  await settle(page, 2000);
   await shot(page, size, 'tong-its', '1-dealt');
   for (let i = 0; i < 40; i++) { // draw when it is my turn, then discard the first card
     await page.waitForTimeout(500);
@@ -153,10 +150,10 @@ async function tongIts(browser, size) {
 async function poker(browser, size) {
   const { ctx, page, errors } = await open(browser, size, 'poker', 5, ['normal', 'normal', 'normal', 'normal']);
   await btn(page, /^Deal/).click();
-  await settle(page, 1500);
+  await settle(page, 2000);
   await shot(page, size, 'poker', '1-dealt-waiting');
   let street = 0, finished = false;
-  for (let i = 0; i < 120 && !finished; i++) {
+  for (let i = 0; i < 240 && !finished; i++) {
     await page.waitForTimeout(500);
     if (await btn(page, /Deal the next|Deal/).count() && !(await btn(page, /^(Fold|Check|Call)/).count())) { finished = true; break; }
     const act = page.locator('button.go:not(:disabled)').first();

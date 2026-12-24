@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { finale } from '../lib/finale.svelte';
+  import type { TiView } from '../../games/tong-its/engine';
   import { displayName } from '../lib/format';
   import { getContext, setContext, type Snippet } from 'svelte';
   import type { BannerSlot } from '../lib/banner.svelte';
@@ -10,7 +12,7 @@
   import { callouts } from '../lib/banners.svelte';
   import Table from './Table.svelte';
   import { gameUis } from '../games';
-  import type { RoomView } from '../../shared/protocol';
+  import type { PlayEnvelope, RoomView } from '../../shared/protocol';
   import { t } from '../lib/i18n.svelte';
   import { send, session } from '../lib/session.svelte';
   import type { PkView } from '../../games/poker/engine';
@@ -19,31 +21,24 @@
 
   const gameUi = $derived(gameUis[room.gameId]);
   const play = $derived(session.play);
-  const winner = $derived(room.rounds.length ? gameUi?.winnerOf(room.rounds.at(-1)!, room.setup) : null);
+  const winner = $derived(!finale.pending && !play?.unscored && room.history.at(-1)?.action !== 'undo' && room.rounds.length ? gameUi?.winnerOf(room.rounds.at(-1)!, room.setup) : null);
   const over = $derived(play !== null && !isPlayRunning(play));
   const pokerBusted = $derived.by(() => {
     const id = session.you?.playerId;
-    if (!id || !play || !over || room.gameId !== 'poker' || room.players.find((p) => p.id === id)?.bot) return false;
+    if (finale.locked || !id || !play || !over || room.gameId !== 'poker' || room.players.find((p) => p.id === id)?.bot) return false;
     return (play.view as PkView).seat[id]?.stack === 0;
   });
-  // Pusoy: the win/loss phrases would give the result away before the rows are compared
-  let phrasesReady = $state(true);
-  $effect(() => {
-    if (!over || room.gameId !== 'pusoy') { phrasesReady = true; return; }
-    phrasesReady = false;
-    const timer = setTimeout(() => (phrasesReady = true), 4600);
-    return () => clearTimeout(timer);
-  });
+  const won = $derived(callouts.result && callouts.result.handNo === play?.handNo ? callouts.result.mine : winner === session.you?.playerId);
   const nameOf = (id: string) => displayName(room.players.find((p) => p.id === id)?.name ?? id);
 
   // svelte-ignore state_referenced_locally
   const ctl = new DealControls(room.gameId);
 
   // Keep the last finished hand so anyone can look at it again once the next one is dealt.
-  let lastDone = $state<{ handNo: number; view: unknown; stake: number } | null>(null);
+  let lastDone = $state.raw<PlayEnvelope | null>(null);
   let showLast = $state(false);
   $effect(() => {
-    if (play && over && lastDone?.handNo !== play.handNo) lastDone = { handNo: play.handNo, view: play.view, stake: play.stake };
+    if (play && over && !finale.pending && lastDone?.handNo !== play.handNo) lastDone = play;
   });
   const canShowLast = $derived(lastDone !== null && play !== null && !over && lastDone.handNo !== play.handNo);
 
@@ -53,23 +48,23 @@
   let phrasesOpen = $state(false);
   $effect(() => {
     if (!banner) return;
-    banner.handover = !play || over ? handover : null;
+    banner.handover = !play || (over && !finale.locked) ? handover : null;
     banner.lastHand = canShowLast ? lastBtn : null;
     return () => { banner.handover = null; banner.lastHand = null; };
   });
   // The result total and the quick phrases are drawn by the table, in the result strip.
-  setContext('tt-after', { get snippet(): Snippet | null { return over && (callouts.result || session.you?.playerId) ? afterRow : null; } });
+  setContext('tt-after', { get snippet(): Snippet | null { return over && !finale.pending && !(showLast && canShowLast) ? afterRow : null; } });
 
 </script>
 
 {#snippet lastBtn()}<button type="button" class="ghost last" aria-expanded={showLast} onclick={() => (showLast = !showLast)}>{t('play.lastHand')}</button>{/snippet}
-<div class="pt" class:summary={over && callouts.result !== null && !callouts.result.details}>
-  {#if play?.unscored}<p class="error" role="alert">{t('play.unscored')}</p>{/if}
+<div class="pt">
+  {#if play?.unscored && !finale.pending}<p class="error" role="alert">{t('play.unscored')}</p>{/if}
 
   {#if showLast && canShowLast && lastDone && gameUi}
     <div class="lastview" role="dialog" aria-label={t('play.lastHand')}>
       <div class="lasthead"><strong>{t('play.lastHand')}</strong><button type="button" class="ghost" onclick={() => (showLast = false)}>{t('room.closeMenu')}</button></div>
-      <InSheet><gameUi.Play view={lastDone.view} stake={lastDone.stake} {nameOf} {room} onmove={() => undefined} /></InSheet>
+      <InSheet play={lastDone}><gameUi.Play view={lastDone.view} stake={lastDone.stake} {nameOf} {room} onmove={() => undefined} /></InSheet>
     </div>
   {:else if play && gameUi}
     <gameUi.Play view={play.view} stake={play.stake} {nameOf} {room} onmove={(move: unknown) => send({ t: 'move', move })} />
@@ -81,9 +76,17 @@
 </div>
 
 {#snippet afterRow()}
-  {#if session.you?.playerId && phrasesReady}
+  {#if callouts.result && callouts.result.handNo === play?.handNo}
+    {@const tongits = room.gameId === 'tong-its' && (play?.view as TiView).end?.ending === 'tongits'}
+    <div class="ribbon" class:loss={!callouts.result.mine} role="status" title={callouts.special ?? undefined}>
+      {#if tongits}<span class="medal">{t('banner.tongits')}</span>{/if}
+      <strong>{t(callouts.result.mine ? 'callout.winner' : 'callout.lose')}</strong>
+      {#if callouts.special}<small>{callouts.special}</small>{/if}
+    </div>
+  {/if}
+  {#if session.you?.playerId}
     <div class="phrases" role="group" aria-label={t('callout.phrases')}>
-      {#each PHRASES[winner === session.you.playerId ? 'win' : 'loss'] as phrase (phrase)}
+      {#each PHRASES[won ? 'win' : 'loss'] as phrase (phrase)}
         <button type="button" onclick={() => send({ t: 'react', phrase })}>{t(`phrase.${phrase}`)}</button>
       {/each}
     </div>
@@ -106,17 +109,17 @@
   </div>
 {/snippet}
 
-{#if phrasesOpen && session.you?.playerId}
+{#if phrasesOpen && over && !finale.pending && session.you?.playerId}
   <Sheet title={t('callout.phrases')} onclose={() => (phrasesOpen = false)}>
     <div class="phrasesheet">
-      {#each PHRASES[winner === session.you.playerId ? 'win' : 'loss'] as phrase (phrase)}
+      {#each PHRASES[won ? 'win' : 'loss'] as phrase (phrase)}
         <button type="button" onclick={() => { send({ t: 'react', phrase }); phrasesOpen = false; }}>{t(`phrase.${phrase}`)}</button>
       {/each}
     </div>
   </Sheet>
 {/if}
 
-{#if optionsOpen}
+{#if optionsOpen && !finale.locked}
   <Sheet title={t('play.handOptions')} onclose={() => (optionsOpen = false)}>
     <fieldset class="turns">
       <legend>{t('play.turnTime')}</legend>
@@ -137,7 +140,11 @@
 
 <style>
   .predeal { margin: 0; height: 100%; display: grid; place-items: center; padding: 0 12px; text-align: center; color: var(--cream, #f3e9d2); font: 600 var(--step-0)/1.3 var(--font-ui); text-wrap: balance; }
-  .summary :global(.finished .centre), .summary :global(.pk .felt), .summary :global(.ps .reveal), .summary :global(.pd .reveal) { visibility: hidden; }
+  .ribbon { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 2px 8px; border-radius: 8px; background: var(--brass-soft); color: var(--felt-950); font-size: var(--step--1); }
+  .ribbon.loss { background: #3a3655; color: #f4f0ff; }
+  .ribbon small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; }
+  .medal { animation: medal var(--pace-medal) ease both; font-weight: 900; }
+  @keyframes medal { 0% { opacity: 0; transform: scale(.85); } 15%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; } }
   .phrases { flex: 1 1 auto; display: flex; justify-content: center; gap: 4px; min-width: 0; }
   .phrasebtn { display: none; min-width: 44px; min-height: 44px; padding: 0; border-radius: 999px; font-size: 1.2rem; }
   .phrasesheet { display: flex; flex-wrap: wrap; gap: 8px; }

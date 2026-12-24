@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { pace } from '../../lib/pace';
+  import { useFinale } from '../../lib/finale.svelte';
   import { reasoned } from '../../lib/reason';
   import { untrack, tick } from 'svelte';
   import AnimatedNumber from '../../components/AnimatedNumber.svelte';
@@ -31,11 +33,14 @@
     room: RoomView;
   }
   let { view, stake = 1, nameOf, onmove, room }: Props = $props();
+  const finale = useFinale();
+  const finished = $derived(view.done && finale?.phase !== 'lastPlay');
+
 
   // The pot on the table: one ante from each player for every deal since it was last collected, this deal included.
   // Only while the hand is on: once it is over the room history already holds it (and "Last hand" is an old view).
   const pot = $derived.by(() => {
-    if (!room || view.done) return null;
+    if (!room || (view.done && !finale?.pending)) return null;
     const ante = (room.setup as TongItsSetup).potAnte;
     if (!ante) return null;
     const chips = (potDealsSince(room.rounds) + 1) * ante * view.players.length;
@@ -57,7 +62,7 @@
   $effect(() => {
     if (!fightDecision) { fightFlash = false; return; }
     fightFlash = true;
-    const timer = setTimeout(() => (fightFlash = false), 750);
+    const timer = setTimeout(() => (fightFlash = false), pace.cue);
     return () => clearTimeout(timer);
   });
   const fightDecision = $derived(view.phase === 'fight' && !!view.fight && !view.done);
@@ -149,6 +154,7 @@
     picked = [];
   }
   const status = $derived.by(() => {
+    if (finale?.pending) return t('play.revealing');
     if (view.done) return t('tong.play.over', { name: nameOf(view.end?.winner ?? '') });
     if (view.phase === 'fight' && view.fight) {
       return myTurn ? '' : t('tong.play.called', { name: nameOf(view.fight.caller) });
@@ -204,7 +210,7 @@
 </script>
 
 <svelte:window onkeydown={(e) => e.key === 'Escape' && (pileOpen = false)} />
-<div class="ti" class:finished={view.done} style="--card-ratio: {CARD_RATIO}">
+<div class="ti" class:finished style="--card-ratio: {CARD_RATIO}">
   {#if pileOpen}
     <div class="pilelist" role="dialog" aria-label={t('tong.play.pileTitle', { n: view.discards.length })}>
       <div class="pilehead"><strong>{t('tong.play.pileTitle', { n: view.discards.length })} <span class="dim small">· {t('tong.play.pileOrder')}</span></strong><button type="button" class="ghost" onclick={() => (pileOpen = false)}>{t('room.closeMenu')}</button></div>
@@ -212,7 +218,7 @@
       <div class="pilefan" style="--floor: {Math.ceil(cardMinimum(orientation.height, 'hand', stageBasis(orientation)) * CARD_RATIO) + 6}px"><div class="pilescroll" use:newestInView style="min-width: {pileNeed}px"><CardFan cards={view.discards} maxW={200} label={t('tong.play.pileTitle', { n: view.discards.length })} /></div></div>
     </div>
   {/if}
-  <Table {room} finished={view.done} decision={fightDecision} hideTools={fightDecision && myTurn}>
+  <Table {room} {finished} decision={fightDecision} hideTools={fightDecision && myTurn}>
   {#snippet plaque()}
   <div class="status" class:yourturn={myTurn} aria-live="polite">
     {#if pot}
@@ -264,22 +270,23 @@
     </div>
   </div>
 
-  {#if view.done && view.hands}
+  {#if finished && view.hands}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex: keyboard users can focus the result region -->
     <div class="reveal" role="region" aria-label={t('tong.play.results')} tabindex="0">
       {#each view.players as id (id)}
+        {@const shown = finale?.shown(id) !== false}
         {#if !view.hands[id]}
-          <div class="rv"><div class="rvhead"><span class="who">{nameOf(id)}</span></div><p class="rvnote dim small">{view.end?.folded?.includes(id) ? t('tong.play.hiddenHand') : t('tong.play.hiddenToYou')}</p></div>
+          <div class="rv"><div class="rvhead"><span class="who">{nameOf(id)}</span></div><p class="rvnote dim small">{shown ? t(view.end?.folded?.includes(id) ? 'tong.play.hiddenHand' : 'tong.play.hiddenToYou') : ''}</p></div>
         {:else}
         {@const cards = view.hands[id]}
         {@const tongitsWinner = view.end?.winner === id && view.end.ending === 'tongits'}
         {@const result = resultArrangement(cards, true)}
         {@const splitSecrets = tongitsWinner ? [] : RANK_LABELS.filter((_, i) => cards.filter((c) => rankOf(c) === i + 1).length === 4 && !result.melds.some((m) => m.kind === 'set' && m.cards.length === 4 && rankOf(m.cards[0]!) === i + 1))}
         <div class="rv">
-          <div class="rvhead"><span class="who">{nameOf(id)}</span><span class="card-count">{t('tong.play.points', { n: result.points })}</span></div>
-          {#if splitSecrets.length > 0}<p class="rvnote dim small">{t('tong.play.resultSplitSecrets', { ranks: splitSecrets.join(', ') })}</p>
-          {:else if !tongitsWinner && concealedSecrets(cards) > secretMelds(result)}<p class="rvnote dim small">{t('tong.play.resultSplitRun')}</p>{/if}
-          <div class="result-hand"><CardFan cardRole="result" maxW={110} cards={[...result.melds.flatMap(m => [...m.cards].sort(byRank)), ...result.deadwood]} groups={result.melds.map(m => m.cards)} label={`${nameOf(id)}: ${result.melds.map(m => t(isSecretMeld(m.kind, m.cards.length) ? 'tong.play.resultSecret' : 'tong.play.resultMeld')).join(', ')}`} /></div>
+          <div class="rvhead"><span class="who">{nameOf(id)}</span><span class="card-count">{shown ? t('tong.play.points', { n: result.points }) : '\u00a0'}</span></div>
+          {#if splitSecrets.length > 0}<p class="rvnote dim small" aria-hidden={!shown}>{shown ? t('tong.play.resultSplitSecrets', { ranks: splitSecrets.join(', ') }) : '\u00a0'}</p>
+          {:else if !tongitsWinner && concealedSecrets(cards) > secretMelds(result)}<p class="rvnote dim small" aria-hidden={!shown}>{shown ? t('tong.play.resultSplitRun') : '\u00a0'}</p>{/if}
+          <div class="result-hand"><CardFan cardRole="result" maxW={110} faceDown={!shown} flip={finale?.pending} cards={[...result.melds.flatMap(m => [...m.cards].sort(byRank)), ...result.deadwood]} groups={shown ? result.melds.map(m => m.cards) : []} label={!shown ? nameOf(id) : `${nameOf(id)}: ${result.melds.map(m => t(isSecretMeld(m.kind, m.cards.length) ? 'tong.play.resultSecret' : 'tong.play.resultMeld')).join(', ')}`} /></div>
         </div>
         {/if}
       {/each}
@@ -289,7 +296,7 @@
   {/snippet}
   {#snippet hand()}
   {#if me !== null}
-    {#if !view.done}<div class="hand"><CardFan cards={held.cards} spread={0} groups={held.melds} selected={picked} hinted={choosing ? useWith : []} dimmed={choosing ? view.hand.filter(c => !useWith.includes(c)) : []} aceTag={(room.setup as TongItsSetup).aceChips > 0 ? t('tong.play.aceChip', { n: (room.setup as TongItsSetup).aceChips }) : undefined} onpick={toggle} maxW={200} label={t('play.yourHand')} /></div>{/if}
+    {#if !finished}<div class="hand"><CardFan cards={held.cards} spread={0} groups={held.melds} selected={view.done ? [] : picked} hinted={choosing ? useWith : []} dimmed={choosing ? view.hand.filter(c => !useWith.includes(c)) : []} aceTag={(room.setup as TongItsSetup).aceChips > 0 ? t('tong.play.aceChip', { n: (room.setup as TongItsSetup).aceChips }) : undefined} onpick={view.done ? undefined : toggle} maxW={200} label={t('play.yourHand')} /></div>{/if}
   {/if}
   {/snippet}
   {#snippet tools()}
@@ -346,7 +353,7 @@
   .hand { flex: 1; min-height: 0; height: 100%; }
   .fight-actions { display: flex; align-items: center; gap: 4px; min-width: 0; }
   .fight-text { position: relative; }
-  .fight-flash { position: absolute; inset: 0; background: var(--felt-800); display: block; text-align: center; pointer-events: none; color: #ffdc83; animation: fight-flash .75s ease both; }
+  .fight-flash { position: absolute; inset: 0; background: var(--felt-800); display: block; text-align: center; pointer-events: none; color: #ffdc83; animation: fight-flash var(--pace-cue) ease both; }
   @keyframes fight-flash { 0%, 100% { opacity: 0; } 25%, 75% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { .fight-flash { animation: none; } }
   .fight-actions span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
